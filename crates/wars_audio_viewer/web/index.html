@@ -68,7 +68,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red)}
 </div>
 <div class="sides" id="sides"></div>
 <section class="band" id="more">
-  <h2>The other 35 tools and shields, the parcel and the end</h2><p>Each button plays the tool as it will sound in a fight: first the warning, then the attack. “Parcel” goes from its bell to the end of the shelter, and “The last 15 seconds” is what follows when you win.</p>
+  <h2>The other 35 tools and shields, the parcel, the special move and the end</h2><p>Each button plays the tool as it will sound in a fight: first the warning, then the attack. “Parcel” goes from its bell to the end of the shelter. In “Special move” a rock spoils a warning of six seconds, the next one reaches the start, and after one of three seconds you stop the move. “The last 15 seconds” is what follows when you win.</p>
   <div class="row" role="group" aria-label="Who uses the tool"><button data-who="1" aria-pressed="true">The neighbour uses it</button><button data-who="0" aria-pressed="false">You use it</button></div>
   <div class="row" id="new"></div>
   <h2 class="next">The ten neighbours</h2><p>Each one has a pitch and a line of their own, without words. The neighbour you choose keeps talking in the rest of this page.</p>
@@ -302,6 +302,13 @@ const NEW = [
     at(w, [sounds(12, "machines are ready", news), sounds(14, "a free call", news), sounds(16, "shelter closes", news), sounds(19, "shelter pops", news)]);
     at(w, [...comes(21), [28, () => throwRock(w, a, 1 - by, { side: by, caught: true, at: [x, .4] })], sounds(28.85, "smashed")]);
   }],
+  // A warning of six seconds is spoiled, the whole one starts the move, and one of three seconds starts a move that is stopped.
+  ["special", "Special move", (w, a, by) => {
+    const x = way(by) * STAND, name = "Special move: ";
+    const warns = (d, of, lasts = of) => [d, () => { warn(w, a, name + "watch out", x, 1.5, of); run(w, a, name + "drum roll", lasts, (k) => { const done = k * lasts / of; return [x, 1.5, .8 + .45 * done, .5 + .5 * done]; }, "Drums"); }];
+    const starts = (d) => [d, () => warn(w, a, name + "here it comes", x, 1.5, 4)];
+    at(w, [warns(0, 6, 4), [4, () => { mk(w, a, name + "falters", x, 1.5); knock(w, a, by); }], warns(8, 6), starts(14), warns(18, 3), starts(21), [23.5, () => { knock(w, a, by); mk(w, a, name + "stopped", x, 1.5); }]]);
+  }],
   // You have won, and all that you have fires without a break.
   ["end", "The last 15 seconds", (w, a) => {
     const LAST = 15; w.won = w.over = true; w.falling = 1; send(w, a, "collapse", "", 8.3, 3, .6); send(w, a, "won", "", STAND, 1.6);
@@ -491,7 +498,7 @@ picture.onclick = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTr
 picture.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[tabindex]")) { e.preventDefault(); aim(e); } };
 document.addEventListener("visibilitychange", () => audio.visibility());
 
-const GROUPS = [["The fight", "Throw", "Potato cannon fires"], ["Cannon, laser and shields", "Potato cannon fires", "Whistle for an animal"], ["Animals", "Whistle for an animal", "Garden gnome breaks"], ["Thrown things and garden tools", "Garden gnome breaks", "Barbecue: put down"], ["Barbecue, toy car and party speaker", "Barbecue: put down", "Parcel: yours comes"], ["The parcel", "Parcel: yours comes", "Vacuum cleaner"], ["House and phone tools", "Vacuum cleaner", "Gnome comes apart"], ["What goes off", "Gnome comes apart", "Neighbour: grumbles"], ["The neighbour", "Neighbour: grumbles", "Homeowner"], ["The ten neighbours", "Homeowner", "Creak, mild"], ["The houses", "Creak, mild", "Menu: move"], ["Menus", "Menu: move", "Rain"], ["Weather and storm", "Rain", null]];
+const GROUPS = [["The fight", "Throw", "Potato cannon fires"], ["Cannon, laser and shields", "Potato cannon fires", "Whistle for an animal"], ["Animals", "Whistle for an animal", "Garden gnome breaks"], ["Thrown things and garden tools", "Garden gnome breaks", "Barbecue: put down"], ["Barbecue, toy car and party speaker", "Barbecue: put down", "Parcel: yours comes"], ["The parcel", "Parcel: yours comes", "Special move: watch out"], ["The special move", "Special move: watch out", "Vacuum cleaner"], ["House and phone tools", "Vacuum cleaner", "Gnome comes apart"], ["What goes off", "Gnome comes apart", "Neighbour: grumbles"], ["The neighbour", "Neighbour: grumbles", "Homeowner"], ["The ten neighbours", "Homeowner", "Creak, mild"], ["The houses", "Creak, mild", "Menu: move"], ["Menus", "Menu: move", "Rain"], ["Weather and storm", "Rain", null]];
 const find = (name) => names.findIndex((n) => n[0] === name);
 $("groups").innerHTML = GROUPS.map(([title, from, to]) => `<h3>${title}</h3><div class="grid">${names.slice(find(from), to ? find(to) : undefined).map((n, i) => `<button data-s="${find(from) + i}"><span>${n[0]}</span><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="#ffb45e"/></svg></button>`).join("")}</div>`).join("");
 const taken = {}; $("groups").onclick = (e) => { const b = e.target.closest("[data-s]"); if (!b) return; wake(); const i = +b.dataset.s; taken[i] = ((taken[i] ?? -1) + 1) % +names[i][1]; audio.play(i, taken[i]); };
