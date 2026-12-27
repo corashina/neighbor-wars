@@ -49,26 +49,29 @@ Each house must be recognisable from its outline and from its main colour alone.
 
 ## Characters
 
-Pear bodies, tiny legs, huge hands and feet, big noses, wide-apart eyes, heads about a third of the height. Each neighbour must be recognisable from their outline alone.
+Pear bodies, tiny legs, huge hands and feet, big noses, wide-apart eyes, heads about a third of the height. Each neighbour must be recognisable from their outline alone, and from the bare head without hat and hair.
 
 ![The ten neighbours](../../docs/art/neighbours.jpg)
 
 `Kind::NEIGHBOURS` lists them in the order of the houses. Only one is in the picture at a time.
 
-| House | `Kind` | Look |
-|---|---|---|
-| Garden shed | `Homeowner` | wide and top-heavy, dressing gown, one bunny slipper, curlers |
-| Holiday cabin | `Camper` | rucksack taller than the neck with a rolled mat on top, wide hat, long socks in sandals |
-| Brick cottage | `Pensioner` | bent, cardigan, glasses as big as saucers, flat cap, slippers |
-| Bungalow | `DogOwner` | pink tracksuit, hair like a fountain, lead around the neck, ball thrower at the hip |
-| Beach house | `Surfer` | beanpole with a haystack of hair, open shirt, shorts, sun cream on the nose |
-| Garden villa | `Gardener` | long legs, very wide straw hat, hose for a sash |
-| Town house | `TvFan` | patchwork quilt for a cape, headphones with two aerials, square glasses |
-| Farmhouse | `Farmer` | barrel in dungarees and rubber boots, moustache like bull's horns, a hen on the straw hat |
-| Glass villa | `Millionaire` | huge shoulders on thin legs, whipped-up hair, fluffy collar, sunglasses, gold chain |
-| Grand mansion | `PestController` | round orange suit, snout, tank and a dish on a pole |
+| House | `Kind` | Look | Bare head | At rest |
+|---|---|---|---|---|
+| Garden shed | `Homeowner` | wide and top-heavy, dressing gown, one bunny slipper, curlers | wide jowls, sleepy lids, one tooth | one hand scratches the belly, the other the neck |
+| Holiday cabin | `Camper` | rucksack taller than the neck with a rolled mat on top, wide hat, long socks in sandals | round head, black beads for eyes, full beard | bent under the load, a fist around each strap |
+| Brick cottage | `Pensioner` | bent, cardigan, glasses as big as saucers, flat cap, slippers | small chin, long thin nose, big ears | hands on the back, the nose follows a stone that flies over |
+| Bungalow | `DogOwner` | pink tracksuit, hair like a fountain, lead around the neck, ball thrower at the hip | eyes wide open, a row of teeth | deep in the knees like a goalkeeper, looks for the ball |
+| Beach house | `Surfer` | beanpole with a haystack of hair, open shirt, shorts, sun cream on the nose | long box, one eye shut, two big teeth | arms hang down, the head sinks until he wakes up |
+| Garden villa | `Gardener` | long legs, very wide straw hat, hose for a sash | a drop upside down, nose like a carrot, mouth like a line | holds the chin and looks up for a thought |
+| Town house | `TvFan` | patchwork quilt for a cape, headphones with two aerials, square glasses | square head, tiny pupils, round mouth | holds the quilt shut, does not blink |
+| Farmhouse | `Farmer` | barrel in dungarees and rubber boots, moustache like bull's horns, a hen on the straw hat | heavy square jaw, white brows, round red nose | one thumb behind the strap, one hand at the hat for the hen |
+| Glass villa | `Millionaire` | huge shoulders on thin legs, whipped-up hair, fluffy collar, sunglasses, gold chain | pointed chin, small nose, painted lips | nose up, a hand on the hip, the other held out |
+| Grand mansion | `PestController` | round orange suit, snout, tank and a dish on a pole | one long brow, one eye half shut | like somebody in a duel, hands ready beside the hips |
 
 The dog cannot fight. It has fewer moves.
+
+- Start a new person with the bare head: `Skull` for its shape, then eyes, nose, brows and mouth. No two neighbours share one of them. The rest pose is a `Manner` in `characters/motion.rs`, and no two share that either.
+- Only coarse clothes are `cloth`: canvas, tweed, denim, straw. Wool and towels are `felt`, smooth clothes `paint`. One weave on everybody looks like plastic.
 
 ### Your family
 

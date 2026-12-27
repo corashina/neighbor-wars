@@ -15,20 +15,25 @@ pub const MILLIONAIRE: Rig = Rig {
     tool: vec3(-0.365, 0.61, 0.0),
     sway: ("hair", HEAD, vec3(0.0, 1.70, 0.02)),
     extra: ("brows", HEAD, vec3(0.0, 1.655, 0.18)),
-    mouth: vec3(0.01, 1.435, 0.22),
+    mouth: vec3(0.0, 1.430, 0.20),
     ear: vec3(0.190, 1.53, 0.03),
     crown: vec3(0.17, 1.74, 0.08),
     clear: 0.0,
     belly: 0.42,
     back: 0.195,
+    shut: 1.15,
+    jaw: 1.0,
 };
 
 pub fn millionaire() -> Mesh {
     let rig = &MILLIONAIRE;
     let mut m = Mesh::new();
     let skin = pal::SKIN_BROWN.mix(pal::SKIN_TAN, 0.15);
+    let lips = skin.mix(pal::DOOR_RED, 0.55);
     let suit = pal::WALL_LILAC;
     let gold = shiny(pal::PIPE_GAS);
+    // Only he wears a pattern: stripes with flowers, like old wallpaper.
+    let brocade = Surface::new(suit, Material::Paper);
     // An upside-down triangle.
     let trunk = refine(
         &[
@@ -44,7 +49,7 @@ pub fn millionaire() -> Mesh {
         10,
     );
     let mut body = Mesh::new();
-    body.loft(&trunk, 16, cloth(suit).joint(BODY), &|r, q| {
+    body.loft(&trunk, 16, brocade.joint(BODY), &|r, q| {
         if r >= 5 && (3..5).contains(&q) {
             pal::ROOF_PLUM
         } else if r <= 1 {
@@ -59,7 +64,7 @@ pub fn millionaire() -> Mesh {
         &mut m,
         [0.66, 0.245, 0.225, 0.0, 0.0],
         0.11,
-        cloth(suit).joint(BODY),
+        brocade.joint(BODY),
     );
     for (x, y) in [(0.06f32, 0.74), (0.065, 0.86), (0.07, 0.98)] {
         m.patch(
@@ -109,37 +114,52 @@ pub fn millionaire() -> Mesh {
         rig,
         Face {
             middle: vec3(0.0, 1.53, 0.050),
-            r: vec3(0.155, 0.195, 0.160),
-            jowl: 0.30,
-            skew: 0.0,
+            r: vec3(0.165, 0.195, 0.160),
+            skull: Skull {
+                crown: 0.05,
+                jaw: -0.45,
+                chin: 0.10,
+                ..Skull::BALL
+            },
             skin,
-            blush: 0.5,
+            blush: 0.45,
             nose: &[
-                (vec3(0.0, 1.54, 0.20), 0.030),
-                (vec3(0.0, 1.500, 0.262), 0.042),
+                (vec3(0.0, 1.560, 0.195), 0.018),
+                (vec3(0.0, 1.515, 0.255), 0.022),
+                (vec3(0.0, 1.512, 0.305), 0.013),
             ],
+            flat: 1.0,
+            ears: 0.8,
+            // Lips for a small kiss into the air, or for a no.
+            beard: Some((
+                vec3(0.0, 1.426, 0.182),
+                vec3(0.036, 0.020, 0.026),
+                paint(lips).joint(MOUTH),
+            )),
             mouth: Mouth {
-                half: 0.070,
-                tall: 0.024,
-                smile: 0.020,
-                lip: skin.mix(pal::BLUSH, 0.7),
-                teeth: &[(0.35, 0.028, 0.022, true), (0.0, 0.028, 0.022, true)],
+                half: 0.026,
+                tall: 0.006,
+                smile: 0.0,
+                slant: 0.0,
+                lip: Some(lips),
+                teeth: &[],
             },
         },
     );
-    // Sunglasses, also at night.
-    frames(&mut m, rig, [0.090, 0.090], 10, 0.015, gold);
+    // Sunglasses, also at night. The outer ends go up like the eyes of a cat.
+    let from = m.vertices.len();
+    frames(&mut m, rig, [0.082, 0.082], 9, 0.014, gold);
     for i in 0..2 {
         m.dome(
             sided(rig.eyes, i) + Vec3::Z * 0.020,
-            vec3(0.086, 0.040, 0.086),
+            vec3(0.080, 0.036, 0.080),
             toward(vec3(0.22 * side(i), 0.0, 1.0)),
             HALF,
             (2, 10),
             shiny(pal::EYE_DARK).joint(HEAD),
         );
         m.dome(
-            sided(rig.eyes, i) + vec3(-0.026, 0.030, 0.052),
+            sided(rig.eyes, i) + vec3(-0.026, 0.030, 0.048),
             vec3(0.024, 0.006, 0.012),
             toward(vec3(0.22 * side(i), 0.3, 1.0)) * Quat::from_rotation_y(0.7),
             HALF,
@@ -147,13 +167,18 @@ pub fn millionaire() -> Mesh {
             glow(pal::BLOSSOM).joint(HEAD),
         );
     }
+    let eyes = rig.eyes;
+    m.bend_from(from, |p| {
+        let out = (p.x.abs() - eyes.x).max(-0.05) * (p.z * 8.0 - 0.5).clamp(0.0, 1.0);
+        p.with_y(eyes.y + (p.y - eyes.y) * 0.70 + 0.45 * out)
+    });
     let hair = fur(pal::HAIR_GREY);
     brows(
         &mut m,
         vec3(0.085, 1.680, 0.205),
         0.050,
         0.016,
-        [-0.2, 0.45],
+        [0.35, -0.15],
         fur(pal::HAIR_DARK).joint(EXTRA),
     );
     m.ball(
@@ -210,15 +235,16 @@ pub fn millionaire() -> Mesh {
             sleeve: Sleeve {
                 r: (0.128, 0.088, 0.084),
                 long: 0.62,
-                cloth: cloth(suit),
+                cloth: brocade,
                 cuff: pal::EYE_WHITE,
                 skin: paint(skin),
                 wrist: 0.044,
             },
             stripe: suit,
-            hand: 1.10,
+            hand: 1.0,
+            curl: 0.2,
             leg: (0.092, 0.052),
-            trousers: cloth(suit.shade(0.7)),
+            trousers: paint(suit.shade(0.7)),
             bands: [suit.shade(0.7); 4],
             shoe: shiny(pal::EYE_WHITE),
             sole: &[

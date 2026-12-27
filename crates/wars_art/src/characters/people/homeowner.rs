@@ -15,12 +15,14 @@ pub const HOMEOWNER: Rig = Rig {
     tool: vec3(-0.405, 0.50, 0.0),
     sway: ("gown", BODY, vec3(0.0, 0.84, -0.05)),
     extra: ("brows", HEAD, vec3(0.0, 1.52, 0.2)),
-    mouth: vec3(0.015, 1.265, 0.25),
+    mouth: vec3(0.015, 1.265, 0.230),
     ear: vec3(0.26, 1.375, 0.02),
     crown: vec3(0.162, 1.575, 0.12),
     clear: 0.0,
     belly: 0.44,
     back: 0.44,
+    shut: 1.15,
+    jaw: SHUT_JAW,
 };
 
 pub fn homeowner() -> Mesh {
@@ -42,7 +44,7 @@ pub fn homeowner() -> Mesh {
         8,
     );
     let mut vest = Mesh::new();
-    vest.loft(&trunk, 14, cloth(pal::TRIM_CREAM).joint(BODY), &|r, _| {
+    vest.loft(&trunk, 14, paint(pal::TRIM_CREAM).joint(BODY), &|r, _| {
         if r >= 5 {
             pal::SKIN_PEACH
         } else {
@@ -83,7 +85,7 @@ pub fn homeowner() -> Mesh {
         [0.575, 0.352, 0.320, 0.0, 0.02],
         [0.62, 0.352, 0.325, 0.0, 0.02],
     ];
-    m.loft(&shorts, 16, cloth(pal::TRIM_CREAM).joint(BODY), &|r, q| {
+    m.loft(&shorts, 16, paint(pal::TRIM_CREAM).joint(BODY), &|r, q| {
         if r == 2 { pal::DOOR_RED } else { stripe(q) }
     });
 
@@ -112,7 +114,7 @@ pub fn homeowner() -> Mesh {
         open_front(0.50),
         0.035,
         seg,
-        cloth(gown).joint(BODY),
+        felt(gown).joint(BODY),
         &move |r, q| if r <= 1 { trim } else { lapel(r, q) },
     );
     let skirt = [
@@ -126,7 +128,7 @@ pub fn homeowner() -> Mesh {
         open_front(0.66),
         0.035,
         seg,
-        cloth(gown).joint(SWAY),
+        felt(gown).joint(SWAY),
         &move |r, q| if r <= 1 { trim } else { hem(r, q) },
     );
     // Nobody tied it.
@@ -139,7 +141,7 @@ pub fn homeowner() -> Mesh {
                 (vec3(x * 0.96, y1, z + 0.05), 0.03),
             ],
             4,
-            cloth(trim).joint(SWAY),
+            felt(trim).joint(SWAY),
         );
     }
 
@@ -148,9 +150,13 @@ pub fn homeowner() -> Mesh {
     let c = vec3(0.0, 1.385, 0.035);
     let mut face = skull(
         c,
-        vec3(0.205, 0.235, 0.205),
-        0.30,
-        0.03,
+        vec3(0.215, 0.205, 0.205),
+        Skull {
+            jowl: 0.46,
+            skew: 0.03,
+            crown: -0.12,
+            ..Skull::BALL
+        },
         8,
         paint(skin).joint(HEAD),
     );
@@ -187,11 +193,12 @@ pub fn homeowner() -> Mesh {
         Eyes {
             r: [0.078, 0.064],
             pupil: 0.46,
-            look: vec2(0.0, 0.0),
-            cross: 0.14,
+            look: vec2(0.16, -0.06),
+            cross: 0.08,
             lid: skin.mix(pal::BLUSH, 0.30),
-            open: 0.46,
-            bags: true,
+            open: [0.16, 0.36],
+            under: Eyes::BAGS,
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::HAIR_GINGER);
@@ -218,11 +225,11 @@ pub fn homeowner() -> Mesh {
         &face,
         rig,
         Mouth {
-            half: 0.085,
-            tall: 0.030,
-            smile: -0.018,
-            lip: skin.mix(pal::BLUSH, 0.45),
-            teeth: &[(-0.35, 0.028, 0.030, false), (0.45, 0.024, 0.022, false)],
+            half: 0.090,
+            smile: 0.016,
+            slant: 0.28,
+            teeth: &[(0.42, 0.032, 0.034, false)],
+            ..Mouth::LINE
         },
     );
     // Fluff round the ears and a wild tuft; curlers that slipped.
@@ -248,7 +255,7 @@ pub fn homeowner() -> Mesh {
         (0.0, 0.05, 0.15),
         (-0.04, -0.6, 0.10),
     ] {
-        let b = vec3(x, 1.59, 0.06);
+        let b = vec3(x, 1.565, 0.05);
         m.limb(
             &[
                 (b, 0.030),
@@ -264,7 +271,7 @@ pub fn homeowner() -> Mesh {
         (vec3(-0.115, 1.625, -0.01), vec3(0.75, 0.45, 0.45)),
     ] {
         let mut t = Mesh::new();
-        let pink = cloth(pal::BLOSSOM).joint(HEAD);
+        let pink = felt(pal::BLOSSOM).joint(HEAD);
         let roll = |y: f32, r: f32| -> Ring { [y, r, r, 0.0, 0.0] };
         t.loft(
             &[
@@ -296,7 +303,7 @@ pub fn homeowner() -> Mesh {
     let sleeve = Sleeve {
         r: (0.115, 0.095, 0.105),
         long: 0.42,
-        cloth: cloth(gown),
+        cloth: felt(gown),
         cuff: trim,
         skin: paint(skin),
         wrist: 0.052,
@@ -323,7 +330,7 @@ pub fn homeowner() -> Mesh {
                 ring(0.50, 0.08),
             ],
             10,
-            cloth(pal::TRIM_CREAM).joint(LEG[i]),
+            paint(pal::TRIM_CREAM).joint(LEG[i]),
             &|_, q| stripe(q),
         );
     }

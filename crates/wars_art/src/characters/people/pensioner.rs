@@ -15,12 +15,14 @@ pub const PENSIONER: Rig = Rig {
     tool: vec3(-0.215, 0.39, 0.06),
     sway: ("hat", HEAD, vec3(0.0, 1.33, 0.18)),
     extra: ("brows", HEAD, vec3(0.0, 1.325, 0.37)),
-    mouth: vec3(0.0, 1.085, 0.40),
+    mouth: vec3(0.0, 1.062, 0.374),
     ear: vec3(0.215, 1.17, 0.18),
     crown: vec3(0.17, 1.38, 0.24),
     clear: 0.0,
     belly: 0.32,
     back: 0.19,
+    shut: 1.45,
+    jaw: SHUT_JAW,
 };
 
 pub fn pensioner() -> Mesh {
@@ -43,7 +45,7 @@ pub fn pensioner() -> Mesh {
     );
     let mut body = Mesh::new();
     // The cardigan is open over a shirt.
-    body.loft(&trunk, 16, cloth(wool).joint(BODY), &|r, q| {
+    body.loft(&trunk, 16, felt(wool).joint(BODY), &|r, q| {
         if r >= 3 && (3..5).contains(&q) {
             pal::TRIM_CREAM
         } else if r <= 1 {
@@ -70,7 +72,7 @@ pub fn pensioner() -> Mesh {
             Vec3::NEG_Z,
             (1, 4),
             (0.012, 0.0),
-            cloth(wool.shade(0.82)).joint(BODY),
+            felt(wool.shade(0.82)).joint(BODY),
             &|p| vec2(p.x + p.y, p.y - p.x) * vec2(0.052, 0.045),
         );
     }
@@ -80,7 +82,7 @@ pub fn pensioner() -> Mesh {
             (vec3(0.15, 0.71, 0.225), 0.008),
         ],
         4,
-        cloth(pal::TRIM_CREAM).joint(BODY),
+        paint(pal::TRIM_CREAM).joint(BODY),
     );
 
     m.limb(
@@ -97,21 +99,29 @@ pub fn pensioner() -> Mesh {
         Face {
             middle: vec3(0.0, 1.18, 0.215),
             r: vec3(0.175, 0.195, 0.175),
-            jowl: 0.18,
-            skew: 0.03,
+            // A light bulb with a chin that has outlived its teeth.
+            skull: Skull {
+                skew: 0.03,
+                crown: 0.10,
+                jaw: -0.42,
+                chin: 0.30,
+                ..Skull::BALL
+            },
             skin,
             blush: 0.9,
             nose: &[
-                (vec3(0.0, 1.20, 0.375), 0.032),
-                (vec3(0.0, 1.145, 0.455), 0.050),
-                (vec3(0.0, 1.115, 0.475), 0.046),
+                (vec3(0.0, 1.225, 0.375), 0.024),
+                (vec3(0.0, 1.190, 0.460), 0.036),
+                (vec3(0.0, 1.130, 0.480), 0.040),
+                (vec3(0.0, 1.095, 0.455), 0.022),
             ],
+            flat: 1.0,
+            ears: 1.45,
+            beard: None,
             mouth: Mouth {
-                half: 0.062,
-                tall: 0.022,
-                smile: -0.012,
-                lip: skin.mix(pal::BLUSH, 0.4),
-                teeth: &[(0.25, 0.028, 0.026, false)],
+                half: 0.056,
+                smile: -0.020,
+                ..Mouth::LINE
             },
         },
     );
@@ -119,13 +129,14 @@ pub fn pensioner() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.078, 0.084],
-            pupil: 0.50,
-            look: vec2(0.0, 0.0),
-            cross: 0.10,
-            lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.66,
-            bags: true,
+            r: [0.066, 0.070],
+            pupil: 0.46,
+            // Up, after the stone.
+            look: vec2(0.0, 0.34),
+            lid: skin.mix(pal::BLUSH, 0.22),
+            open: [0.95; 2],
+            under: Some(-0.05),
+            ..Eyes::ROUND
         },
     );
     frames(&mut m, rig, [0.112, 0.112], 12, 0.018, shiny(pal::EYE_DARK));
@@ -205,17 +216,18 @@ pub fn pensioner() -> Mesh {
             sleeve: Sleeve {
                 r: (0.078, 0.066, 0.072),
                 long: 0.60,
-                cloth: cloth(wool),
+                cloth: felt(wool),
                 cuff: wool.shade(0.75),
                 skin: paint(skin),
                 wrist: 0.038,
             },
             stripe: wool,
             hand: 1.0,
+            curl: 0.35,
             leg: (0.105, 0.080),
-            trousers: cloth(grey_wool),
+            trousers: paint(grey_wool),
             bands: [grey_wool; 4],
-            shoe: cloth(check),
+            shoe: felt(check),
             sole: &[
                 (-0.13, 0.0, 0.03),
                 (-0.12, 0.070, 0.065),
@@ -233,7 +245,7 @@ pub fn pensioner() -> Mesh {
         rig,
         LEG,
         &[(0.125, 0.06), (0.12, 0.092), (0.165, 0.094), (0.17, 0.07)],
-        cloth(grey_wool),
+        paint(grey_wool),
         grey_wool.shade(1.3),
     );
     for (i, joint) in FOOT.into_iter().enumerate() {
