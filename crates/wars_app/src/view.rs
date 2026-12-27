@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 use wars_art::garden::Lot;
 use wars_art::home::{Body, Home};
+use wars_art::scenery::Scenery;
 use wars_core::{Owner, Who};
 use wars_feel::Sway;
 use wars_levels::{House, PartKind, Plot, Rules};
@@ -92,6 +93,8 @@ pub struct View {
     houses: Option<[String; 3]>,
     /// The looks of the houses, until the renderer has all of them.
     homes_due: Option<Vec<Home>>,
+    /// What lies beyond the fences.
+    scenery: Scenery,
     /// Houses that the renderer does not have yet.
     houses_due: usize,
     /// What the neighbour looks like.
@@ -121,6 +124,7 @@ impl View {
             solids: Vec::new(),
             houses: None,
             homes_due: None,
+            scenery: Scenery::default(),
             houses_due: 0,
             neighbour: Kind::Homeowner,
             tumble: Tumble::default(),
@@ -135,8 +139,8 @@ impl View {
     }
 
     /// Starts to show a new fight between yours and the neighbour's house, under the sky of the
-    /// house with the id `sky`. [`View::plan_next`] and then [`View::load_next`] do the work.
-    pub fn load(&mut self, houses: [&House; 2], sky: &str) {
+    /// house with the id `sky`, with `scenery` around it. [`View::plan_next`] and then [`View::load_next`] do the work.
+    pub fn load(&mut self, houses: [&House; 2], sky: &str, scenery: Scenery) {
         let [yours, theirs] = houses.map(|house| house.id.clone());
         let ids = [yours, theirs, sky.to_owned()];
         self.places.clear();
@@ -144,9 +148,11 @@ impl View {
         self.tumble = Tumble::default();
         if self.houses.as_ref() == Some(&ids) && self.homes_due.is_none() && self.houses_due == 0 {
             self.renderer.restart();
+            self.renderer.set_scenery(scenery);
             return;
         }
         self.houses = Some(ids);
+        self.scenery = scenery;
         self.houses_due = houses.len();
         self.homes_due = Some(Vec::new());
     }
@@ -194,6 +200,7 @@ impl View {
                 }
             }),
         });
+        self.renderer.set_scenery(self.scenery);
         true
     }
 

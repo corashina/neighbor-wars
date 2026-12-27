@@ -1186,6 +1186,15 @@ impl Tools {
         self.slot(owner, item)?.body.as_ref()
     }
 
+    /// The share of its full speed at which the load of this machine flies, for
+    /// [`crate::aim::aim_slower`].
+    #[must_use]
+    pub fn load_pace(&self, owner: Owner, item: Item) -> f32 {
+        let slot = self.slot(owner, item);
+        slot.and_then(|slot| Some(slot.gadget.pace(slot.body.as_ref()?)))
+            .unwrap_or(1.0)
+    }
+
     /// The place on the lawn for this person while they hold a machine. Nobody stands still with a
     /// shield.
     #[must_use]

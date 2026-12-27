@@ -93,7 +93,6 @@ These are the four houses with the most triangles, each beside the brick cottage
 - **The small shapes of a house are made after the fight has begun** (`small.rs`), a little in each frame, and only at the top level. Before the start they took over 100 ms.
 - **A house that has come down loses its small shapes.** They begin to shrink away when three quarters of it still stand, and are gone at half. Rubble with all of them had up to 298,586 triangles.
 - **Streaks on a wall cost no texture read of their own.** They use the stains, drawn out in height. A read of their own cost 2.5% of the whole picture.
-- **Houses beyond the fence have no backs**, and their tall thin parts no ends.
 
 ## Skies
 
@@ -114,6 +113,42 @@ The northern lights of the glass villa cost most: 9% more in a view of mostly sk
 - **The picture is a disc**, so that the sky shader finds a place in it with one division. A wide strip needed trigonometry and cost up to 10%.
 - **One grid of stars** with large and small ones, instead of two grids. It saved half of their 12 ms.
 - **The northern lights are made of sine waves.** Reading 3D noise for them cost three times as much.
+
+## Beyond the fence
+
+Added on 2026-12-27. The land beyond the fence was part of the garden and used the shader for solid things. Now it is a mesh of its own (`wars_art/src/scenery`, `wars_render/src/scenery.rs`) with a shader of its own (`scenery/look.rs`).
+
+Milliseconds for one picture at 640 x 360 in software, compared with the old land in the same minutes:
+
+| View | Street | Plain | Forest |
+|---|---|---|---|
+| Garden, plain level | 4% less to 1% less | 5% less to 1% less | 12% less to 2% more |
+| Garden, small shapes | 3% less to 1% less | 3% less to the same | 1 to 3% more |
+| From 9 m up, above the roof | 2 to 4% more | 2% more | 8 to 17% more |
+
+The other three came later that day, measured in the same way:
+
+| View | Seaside | Town | Lake and park |
+|---|---|---|---|
+| Garden, plain level | 4 to 11% less | 1 to 8% less | 5 to 13% less |
+| Garden, small shapes | 2 to 7% less | the same to 7% more | 2 to 8% less |
+| From 9 m up, above the roof | 3 to 4% more | 8 to 9% more | 1 to 3% more |
+
+| Most triangles, 5 places in 12 directions | Before | Now | Limit |
+|---|---|---|---|
+| Plain level, both houses fallen | 131,318 | 140,582 | 150,000 |
+| Small shapes, both houses fallen | 206,833 | 218,919 | 250,000 |
+
+The plain needs the most on the plain level. The other three stay below it, with at most 135,930 and 216,374.
+
+There are as many draw calls as before, or up to 3 fewer.
+
+- **Three texture reads instead of eight.** Most of the light is worked out at the corners. Tone and haze come from the same code as for solid things, or one would see where the plot ends.
+- **Shadows on the ground are baked at load** into a texture of 512 x 512 (`shade.rs`), because the shadow map only holds the plot.
+- **The land is sorted into slices around the middle.** A picture draws those in view, near things first.
+- **It is drawn after the gardens**, which hide much of it, and before the sky.
+- **Small parts are left out on slow PCs**, 600 to 6,500 triangles.
+- **Water costs little.** Two reads of the pattern make its ripples, and nothing is mirrored but the colours of the sky.
 
 ## Storms
 

@@ -60,6 +60,27 @@ pub fn sky(house: &str) -> &'static str {
     named.map_or("", |(_, name)| name)
 }
 
+/// Heading of the choice of what lies beyond the fences.
+pub const PLACE: &str = "Place";
+/// Leaves the place to chance.
+pub const ANY_PLACE: &str = "Random";
+/// The places that can be chosen, and what each is called. A new one also needs its picture in
+/// `arsenal.css`.
+pub const PLACES: &[(&str, &str)] = &[
+    ("street", "Village street"),
+    ("plain", "Open plain"),
+    ("forest", "Forest and mountains"),
+    ("sea", "Seaside"),
+    ("town", "Town"),
+    ("lake", "Lake and park"),
+];
+
+/// What the player gets with this choice of a place.
+pub fn place(chosen: Option<&str>) -> &'static str {
+    let named = PLACES.iter().find(|(id, _)| chosen == Some(id));
+    named.map_or("Another place in every fight", |(_, name)| name)
+}
+
 /// What rocks do.
 pub const ROCKS_ABOUT: &str = "Knock a hole where they hit. They also break machines and shoo animals away. You never run out.";
 /// How to throw them.
