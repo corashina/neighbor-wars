@@ -1,14 +1,17 @@
 //! The fight being played, with its sound, its hints and how it feels. It knows nothing about the
 //! browser.
 
+use std::collections::BTreeMap;
+
 use wars_audio::{Director, Ear, Event as Heard, Fight as Ended, Scene};
 use wars_audio_events::{SoundLink, ear};
 use wars_core::{Owner, Relative, Who};
 use wars_feel::Feel;
+use wars_gear::diary::Fought;
 use wars_guide::{Guide, Lessons};
 use wars_levels::{House, Rules, Topic};
-use wars_sim::Sim;
-use wars_tools::{Event, Item, Kit, Moment};
+use wars_sim::{STEP, Sim};
+use wars_tools::{Event, Item, Kit, Moment, Tool};
 use wars_ui::GameAction;
 use wars_ui::fight::{Praise, Refusal};
 use wars_ui::guide::{GuideView, Tip};
@@ -30,6 +33,11 @@ pub struct Playing {
     refusal: Option<Refusal>,
     praise: Option<Praise>,
     paint: Option<f32>,
+    /// Steps since the start until somebody won, how many rocks the player threw, and how often they
+    /// used each tool.
+    steps: u32,
+    rocks: u32,
+    used: BTreeMap<&'static str, u32>,
 }
 
 impl Playing {
@@ -58,6 +66,9 @@ impl Playing {
             refusal: None,
             praise: None,
             paint: None,
+            steps: 0,
+            rocks: 0,
+            used: BTreeMap::new(),
             fight: Fight::new(sim, houses, rules, kits, seed),
         }
     }
@@ -75,6 +86,14 @@ impl Playing {
         self.hands.step(fight);
         self.lead.step(fight.tools());
         let used = fight.tool_events();
+        self.steps += u32::from(before.is_none());
+        for (who, tool) in used.iter().filter_map(Event::use_of) {
+            match (who, tool) {
+                (Who::You, Tool::Rocks) => self.rocks += 1,
+                (Who::You, Tool::Item(item)) => *self.used.entry(item.id()).or_default() += 1,
+                _ => {}
+            }
+        }
         self.refusal = display::refusal(used).or(self.refusal);
         self.praise = display::praise(used).or(self.praise);
         self.paint = display::paint(used).or(self.paint);
@@ -132,6 +151,19 @@ impl Playing {
     /// Why the last press did nothing, once.
     pub fn take_refusal(&mut self) -> Option<Refusal> {
         self.refusal.take()
+    }
+
+    /// Writes down how the fight goes, for the report of a tester.
+    pub fn note(&self, into: &mut Fought) {
+        into.seconds = (self.steps as f32 * STEP) as u32;
+        into.rocks = self.rocks;
+        into.down =
+            [Owner::You, Owner::Neighbour].map(|owner| (self.fight.damage(owner) * 100.0) as u8);
+        let kit = self.fight.tools().kit(Owner::You).items();
+        let times = |id: &str| self.used.get(id).copied().unwrap_or(0);
+        into.tools = kit
+            .map(|item| (item.id().to_owned(), times(item.id())))
+            .collect();
     }
 
     /// What the player did well, once.

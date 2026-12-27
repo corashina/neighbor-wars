@@ -43,6 +43,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
 
     let game = sheet(&left, heading::GAME)?;
     toggle(&game, Toggle::Hints, content, controls)?;
+    controls.button(&game, "button small", button::REPORT, Command::OpenReport)?;
     // Not during a fight, which still has to add its coins.
     if !content.in_house {
         let ask = Command::Ask(Question::ResetProgress);

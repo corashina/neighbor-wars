@@ -1,7 +1,7 @@
 use glam::Vec3;
 use wars_core::{BurstKind, Owner, Who};
 
-use crate::{Item, Load, Supply};
+use crate::{Item, Load, Supply, Tool, Way};
 
 /// A request to the simulation or to the purse. The caller carries it out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -231,6 +231,31 @@ pub enum Event {
         moment: Moment,
         at: Vec3,
     },
+}
+
+impl Event {
+    /// The tool that a person has just used, for whoever counts. A phone call counts when it is made,
+    /// and everything else when it goes off.
+    #[must_use]
+    pub fn use_of(&self) -> Option<(Who, Tool)> {
+        let (owner, item) = match *self {
+            Self::Threw { who, .. } => return Some((who, Tool::Rocks)),
+            Self::CatapultShot { owner, .. } => (owner, Item::Catapult),
+            Self::PlaneCalled { owner, .. } => (owner, Item::Plane),
+            Self::Used {
+                owner,
+                item,
+                moment,
+                ..
+            } => {
+                let phone = item.way() == Way::Phone;
+                let counts = if phone { Moment::Called } else { Moment::Fires };
+                (moment == counts).then_some((owner, item))?
+            }
+            _ => return None,
+        };
+        Some((owner.into(), Tool::Item(item)))
+    }
 }
 
 /// The moments of a tool that others see or hear.

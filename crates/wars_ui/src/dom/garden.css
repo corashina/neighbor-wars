@@ -116,6 +116,7 @@
 .wars-ui .note { position: relative; display: flex; flex-direction: column; gap: .9em; width: min(33em, calc(100% - 2em)); max-height: calc(100% - 2em); min-height: 0; padding: 2em 2.4em 2.1em; color: var(--bark); border-image: url("pictures/wood/cream.avif") 62 fill / 1.6em stretch; overflow: auto; }
 .wars-ui .note h1 { font-size: 3.2em; }
 .wars-ui .note p { font-size: 1.15em; }
+.wars-ui .note .report { padding: .7em .9em; border: 0; border-radius: .3em; background: #fff9; color: inherit; font: 1em/1.45 var(--plain-text); resize: none; user-select: text; -webkit-user-select: text; }
 .wars-ui .note .column { gap: .8em; margin-top: .3em; padding-inline: .4em; }
 .wars-ui .note .column .button { font-size: 1.6em; }
 .wars-ui .note .column .main { font-size: 2.2em; }

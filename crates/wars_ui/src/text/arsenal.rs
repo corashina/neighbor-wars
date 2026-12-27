@@ -149,6 +149,9 @@ pub fn next_place(wins: usize) -> String {
     }
 }
 
+/// Beside the number of tools, when a teaching fight lends one more.
+pub const PLUS_LENT: &str = "and one more is lent to you";
+
 /// In the shop, about a tool for which there is no place now.
 pub const WAITS: &str = "All your places are taken, so it waits at home.";
 

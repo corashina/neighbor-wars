@@ -93,7 +93,7 @@ The two houses stand side by side. You also have a garden in front of and behind
 
 ## 5. Tools
 
-You take ten tools into a fight **[T]**, at most five of them machines, because the garden has room for five **[C]**. Rocks are always there and don't use a place **[T]**. All tools are of one kind: each has only a small sign for attack, defence or support **[T]**. In a fight they have the keys 1 to 0 in one order, and rocks have Q **[T]**. You choose them on the screen "Get ready": what comes along stands in one row at the bottom, in the order of the keys, and one tool stands close up beside the neighbour **[T]**. The right mouse button explains the same row during a fight, and the fight waits **[C]**.
+You take four tools into your first fight, and one more after your first, third, fifth and seventh win, so eight in the end **[T]**. At most half of them are machines **[T]**. Free play brings every tool, with room for five machines **[C]**. A save with more tools loses none: the cheapest ones stay at home **[C]**. Rocks are always there and don't use a place **[T]**. All tools are of one kind: each has only a small sign for attack, defence or support **[T]**. In a fight they have the keys 1 to 0 in one order, and rocks have Q **[T]**. You choose them on the screen "Get ready": what comes along stands in one row at the bottom, in the order of the keys, and one tool stands close up beside the neighbour **[T]**. The right mouse button explains the same row during a fight, and the fight waits **[C]**.
 Machines stand in your garden. The neighbour can break them, and you can repair them **[T]**.
 
 **The more advanced and expensive a tool is, the more it does by itself [T].**
@@ -108,7 +108,8 @@ Machines stand in your garden. The neighbour can break them, and you can repair 
 - Everything that stands or hangs in your house can be ammunition **[T]**. Each thing has its own size and weight **[T]**. A heavy one makes a larger hole, and you walk slower with it **[C]**. You carry one at a time, and can also throw it a few metres **[C]**. The catapult takes everything, the slingshot up to 110 kg, and the cannon small things up to 30 kg **[C]**. Things fly before stones do **[C]**.
 - Machines that work by themselves fire over time at random places of the other house **[T]**. The cannon goes for a machine now and then **[C]**.
 - A dearer machine breaks more in a minute **[T]**. Measured on all ten houses, a usual minute with one machine costs a whole house about 1.5% with the catapult, 2.5% with the fireworks or the washing machine, 3% with the lawnmower and 8% with the laser. The cannon also shoots at machines and people, and breaks 1%. A damaged house loses more. The tennis ball machine and the magnet break little and disturb the neighbour instead **[C]**.
-- Houses get tougher from fight to fight, because the tools get stronger **[C]**. The first one is a wreck that rocks can bring down. Later a rock only cracks a wall. Measured with scripted players, in the middle of 16 fights each: the first fight takes 1.5 minutes with the first tools, and the others 4.1 to 7.2 minutes. Beginners need 4.6 to 8. With the family it is a little less.
+- Houses get tougher from fight to fight, because the tools get stronger **[C]**. The first one is a wreck that rocks can bring down. Later a rock only cracks a wall. Measured with scripted players, in the middle of 16 fights each: the first fight takes about 2 to 4 minutes with the first tools, and the others 3.8 to 7 minutes. With the family it is a little less.
+- The first three fights teach one thing each: throwing and stepping aside, closing holes, and blocking **[T]**. Hint cards about anything else wait for a later fight **[C]**. See `docs/superpowers/specs/2026-12-27-teaching-fights-design.md`.
 
 ### 5.1 The first six
 
@@ -160,7 +161,7 @@ Machines stand in your garden. The neighbour can break them, and you can repair 
 | Mattress | Stops things that fly. Tears after five hits | [T] mattress, [C] numbers |
 | Mirror | Sends a laser back. A rock breaks it | [T] mirror, [C] the rest |
 
-A room that has fallen stays lost **[T]**. Planks and supports are free. Every other defence and support tool, also the mattress and the mirror, uses one of your ten places **[T]**.
+A room that has fallen stays lost **[T]**. Planks and supports are free. Every other defence and support tool, also the mattress and the mirror, uses one of your places **[T]**.
 
 **Blocks at the right moment [T].** Most defence tools need a click just before the hit. From 0.5 to 0.1 s before, the block is perfect and the tool does its best trick. Up to 1 s before, it still helps. A block pays 1 to 25 coins, at most 150 in a fight **[C]**. The rules are in `crates/wars_tools/src/attack.rs`, and every new thing that flies has to answer the questions in `load.rs`.
 
@@ -245,7 +246,7 @@ The limits stay as they are in `tests/web/budgets.json`.
 | `wars_sim` | Changes: two houses, breaking by room, furniture, a person who walks, damage for each side |
 | `wars_tools` (new) | Every tool, shield and repair, as rules without a browser |
 | `wars_rival` (new) | The neighbour: decides what to do. Reuses the way finding of `mole_guards` |
-| `wars_gear` | Changes: shop, coins, saves, the ten places |
+| `wars_gear` | Changes: shop, coins, saves, the four to eight places |
 | `wars_levels` | Changes: ten equal houses, ten neighbours, one plot for two houses |
 | `wars_homes`, `wars_art`, `wars_render` | Stay. New: machines, tools, hands, more detail |
 | `wars_feel` | Keeps camera and slow motion |

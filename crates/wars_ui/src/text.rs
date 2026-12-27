@@ -11,6 +11,7 @@ use wars_levels::{GoodsKind, Improvement};
 pub mod arsenal;
 pub mod family;
 pub mod fight;
+pub mod report;
 
 /// Name of the game.
 pub const GAME: &str = "Neighbor Wars";
@@ -30,6 +31,7 @@ pub mod button {
     pub const FLATTEN_AGAIN: &str = "Fight again";
     pub const OTHER_HOUSE: &str = "Pick another house";
     pub const RESET_CONTROLS: &str = "Put the default keys back";
+    pub const REPORT: &str = "Copy my report";
     pub const RESET_PROGRESS: &str = "Forget all my progress";
     pub const UNDERSTOOD: &str = "Got it";
 }
@@ -55,6 +57,7 @@ pub mod heading {
     pub const IN_THE_JAR: &str = "You have";
     pub const NEWS: &str = "New in the shop";
     pub const NEW_PLACE: &str = "Room for one more";
+    pub const REPORT: &str = "Your report";
     pub const FLATTENED: &str = "Flattened";
     pub const LOCKED: &str = "Locked";
     pub const ON: &str = "On";

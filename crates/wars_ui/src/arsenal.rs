@@ -298,7 +298,7 @@ mod tests {
             states.collect::<Vec<_>>()
         };
         let lent = ("trampoline".to_owned(), CellState::Lent);
-        assert_eq!(row(&Progress::default()), [lent.clone()]);
+        assert_eq!(row(&Progress::default()), std::slice::from_ref(&lent));
         let full = row(&everything(&shop));
         assert_eq!(full.len(), 5, "four places and what is lent");
         assert!(full.contains(&lent));
