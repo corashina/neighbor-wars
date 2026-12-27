@@ -242,7 +242,7 @@ fn land(
     jobs: &mut Vec<Job>,
     next_hole: &mut u32,
 ) {
-    tools.hit(what.load, at);
+    tools.hit(what.load, what.owner, at);
     for side in sides.iter_mut() {
         let chest = side.rival.view().at + CHEST;
         if chest.distance(at) < what.load.reach() && side.rival.knock_over() {

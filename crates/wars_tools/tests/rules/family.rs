@@ -122,7 +122,7 @@ fn a_held_machine_is_not_offered_to_somebody_else_and_breaks_for_them() {
     assert_eq!(garden.tools.holds(YOU), None);
     assert_ne!(garden.tools.offer(YOU), Some(Use::TakeHold(slingshot)));
 
-    garden.tools.hit(Load::Piano, at);
+    garden.tools.hit(Load::Piano, Owner::Neighbour, at);
     assert_eq!(garden.tools.holds(GRANDPA), None);
 }
 

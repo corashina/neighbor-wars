@@ -244,6 +244,12 @@ impl Gadget for Magnet {
         self.state = State::Cooling(COOLS / 2.0);
     }
 
+    fn hurry(&mut self) {
+        if matches!(self.state, State::Cooling(_)) {
+            self.state = State::Ready;
+        }
+    }
+
     fn readiness(&self) -> Readiness {
         match self.state {
             State::Ready => Readiness::Ready,

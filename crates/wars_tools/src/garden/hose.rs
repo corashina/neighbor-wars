@@ -96,6 +96,10 @@ impl Gadget for Hose {
         self.jet = Some(jet);
     }
 
+    fn hurry(&mut self) {
+        self.tank.left = 1.0;
+    }
+
     fn readiness(&self) -> Readiness {
         if self.tank.left < 1.0 {
             Readiness::Waiting(1.0 - self.tank.left)

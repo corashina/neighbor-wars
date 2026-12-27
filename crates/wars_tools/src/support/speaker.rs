@@ -158,6 +158,10 @@ impl Gadget for PartySpeaker {
         })
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.song.is_some() {
             Readiness::Waiting(1.0)

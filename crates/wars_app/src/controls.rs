@@ -4,7 +4,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use wars_tools::{Item, Kit, Tool};
+use wars_tools::{Help, Item, Kit, Tool};
 use wars_ui::GameAction;
 
 /// Just short of straight up and down, where the view would flip over.
@@ -28,6 +28,8 @@ pub struct Intent {
     pub fire: bool,
     /// Take hold of a machine, take planks, or repair.
     pub act: bool,
+    /// Take this help out of the open parcel.
+    pub picks: Option<Help>,
 }
 
 impl Intent {
@@ -54,6 +56,7 @@ impl Intent {
             act: self.act,
             lifts: true,
             leaves: false,
+            picks: self.picks,
             steer: [self.forward, self.right],
         }
     }

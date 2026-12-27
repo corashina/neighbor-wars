@@ -172,6 +172,10 @@ impl Gadget for CardboardHouse {
         }
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.wait.over() {
             Readiness::Ready

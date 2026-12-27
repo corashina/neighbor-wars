@@ -210,8 +210,8 @@ impl Fight {
             if let wars_sim::Event::Stopped { board, .. } = event {
                 self.tools.bumped(*board, Load::Rock);
             }
-            if let wars_sim::Event::Burst { kind, at, .. } = event {
-                self.tools.went_off(*kind, *at);
+            if let wars_sim::Event::Burst { kind, owner, at } = event {
+                self.tools.went_off(*kind, *owner, *at);
             }
         }
         let feet = self.people[1].eye.with_y(0.0);

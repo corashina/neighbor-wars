@@ -73,6 +73,10 @@ pub fn thing(part: &Part) -> Thing {
             Model::RemoteControl => ThingKind::RemoteControl,
             Model::Plank => ThingKind::Plank,
             Model::PartySpeaker => ThingKind::PartySpeaker,
+            // Only until the parcel has models of its own.
+            Model::Gift => ThingKind::FireworkBox,
+            Model::GiftOpen => ThingKind::CardboardFolded,
+            Model::Parachute => ThingKind::Trampoline,
         },
         position,
         rotation: turned([part.yaw, part.pitch, part.roll]),

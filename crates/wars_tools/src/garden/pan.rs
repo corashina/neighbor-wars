@@ -224,6 +224,10 @@ impl Gadget for Pan {
         }
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         match self.flight {
             // Click when this is over.

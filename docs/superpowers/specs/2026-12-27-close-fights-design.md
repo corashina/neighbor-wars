@@ -145,7 +145,12 @@ impl Tools {
     /// `owner` has won: from now on their tools have no waits and their calls are free, and the
     /// other side does nothing more. Call `step` as before.
     pub fn triumph(&mut self, owner: Owner);
+    /// Both now say whose thing it was, because the own side cannot smash its parcel.
+    pub fn hit(&mut self, load: Load, owner: Owner, at: Vec3);
+    pub fn went_off(&mut self, kind: BurstKind, owner: Owner, at: Vec3);
 }
+impl Gift { pub fn place(owner: Owner) -> Vec3; pub fn middle(&self) -> Vec3; }
+impl Help { pub const ALL: [Help; 3]; }   // in the order of the keys 1 to 3
 
 // In the Intent of the tools:  pub picks: Option<Help>
 // What the use key offers:     Use::Open, with `Tools::work` as its progress from 0 to 1
@@ -155,8 +160,12 @@ Event::Gift { owner: Owner, moment: GiftMoment, at: Vec3 }
 pub enum GiftMoment { Comes, Lands, Opens, Smashed, Picked(Help), ShelterEnds }
 ```
 
+- A hard thing of the other side also smashes a parcel when it flies or rolls through it. A flat throw goes through the box and lands behind it, and it would look wrong if nothing happened.
+- `Gadget::hurry` ends the wait of one tool. `Help::Machines` calls it once for the machines. In the triumph it comes once a second for all tools of the winner, and their machines are then whole and full too. So each machine shoots about once in its wind-up plus a second, and the limit of moving bodies holds.
+- In the triumph `Event::Blocked` and `Event::Sold` still come, with 0 coins. An open parcel that nobody has picked from is gone, so the keys 1 to 3 choose tools again.
+
 - `wars_sim`: `Sim::shelter(owner, bool)`. While it is on, no hit, blast, fire, acid, water or digging takes anything from the house of this side, and its rooms do not fall.
-- `wars_app`: `Fight::triumph() -> Option<f32>` has the seconds that are left of the last 15, and `Fight::winner` counts its seconds from the end of them.
+- `wars_app`: `Fight::triumph() -> Option<f32>` has the seconds that are left of the last 15. `Fight::winner` names the winner from the moment of the win, and its seconds stay 0 until the 15 are over. `Fight::goes_on()` says whether tools still work: before anybody has won, and in the triumph. `Fight::coins` stands still from the win on, and so does `Fight::prize_share()`, the damage that the prize counts. `Intent::picks` of the app goes on to the tools.
 - `wars_rival`: a wish to open the own parcel and one to smash the other one, and `Doing::GivingUp` for the white tea towel.
 
 Two people of the scripts in `duel` use the parcel by the same code as the neighbour.

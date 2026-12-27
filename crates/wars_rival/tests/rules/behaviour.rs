@@ -137,7 +137,7 @@ fn a_broken_catapult_is_put_together_again() {
     let mut garden = Garden::new(5);
     garden.run(1.0);
     let place = garden.tools.catapult(ME).middle();
-    garden.tools.hit(Load::Piano, place);
+    garden.tools.hit(Load::Piano, ME.other(), place);
     assert_eq!(garden.tools.jobs(ME).count(), 0, "listed in the next step");
     garden.run(0.1);
     assert_eq!(garden.tools.jobs(ME).count(), 1);

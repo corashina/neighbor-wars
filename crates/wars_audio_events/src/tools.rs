@@ -144,6 +144,8 @@ impl Sky {
             | Event::Propped { at, .. } => tell(Fight::Mended { at: at.into() }),
             // See `used`.
             Event::Used { .. } | Event::Blocked { .. } | Event::Sold { .. } => {}
+            // The parcel has no sounds yet.
+            Event::Gift { .. } => {}
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {
                 let pitch = match who {

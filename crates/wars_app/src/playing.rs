@@ -63,7 +63,7 @@ impl Playing {
     /// Moves the fight on by one step. `director` hears what happens, if there is sound.
     pub fn step(&mut self, intent: &Intent, director: Option<&mut Director>) {
         let fight = &mut self.fight;
-        let before = fight.winner();
+        let (before, goes_on) = (fight.winner(), fight.goes_on());
         let pulled = fight.tools().power(Owner::You).unwrap_or(0.0);
         fight.step(intent);
         self.feel.step(fight.sim(), &intent.walk());
@@ -88,7 +88,7 @@ impl Playing {
         };
         let neighbour = fight.neighbour(1.0).at.to_array();
         let events = fight.rival().events();
-        let tools = before.is_none().then(|| fight.tools());
+        let tools = goes_on.then(|| fight.tools());
         self.sound
             .step(fight.sim(), tools, events, neighbour, director);
         if let (None, Some((winner, _))) = (before, fight.winner()) {

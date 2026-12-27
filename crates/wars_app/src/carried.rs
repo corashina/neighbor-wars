@@ -24,7 +24,7 @@ pub fn show(fight: &Fight, yaw: f32, blend: f32, places: &mut [Place]) {
     if let Some(haul) = tools.hauls(you) {
         let Cargo::Thing(thing) = haul.cargo;
         put(sim, thing, haul.seen_from(eye, yaw), yaw, places);
-    } else if sim.down(you) <= 0.0 && fight.winner().is_none() {
+    } else if sim.down(you) <= 0.0 && fight.goes_on() {
         let chosen = match tools.offer(you) {
             Some(Use::Take(thing)) => Some(usize::from(thing.object)),
             _ => None,

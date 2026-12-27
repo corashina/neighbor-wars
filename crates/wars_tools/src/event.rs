@@ -1,7 +1,7 @@
 use glam::Vec3;
 use wars_core::{BurstKind, Owner, Who};
 
-use crate::{Item, Load, Supply};
+use crate::{GiftMoment, Item, Load, Supply};
 
 /// A request to the simulation or to the purse. The caller carries it out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -222,6 +222,12 @@ pub enum Event {
         owner: Owner,
         item: Item,
         moment: Moment,
+        at: Vec3,
+    },
+    /// Something about the parcel of this side.
+    Gift {
+        owner: Owner,
+        moment: GiftMoment,
         at: Vec3,
     },
 }

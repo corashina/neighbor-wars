@@ -26,6 +26,8 @@ const TARGETS: usize = 60;
 /// When your house is down and the other one is falling too, it gets this many seconds to follow.
 /// Both houses in the same fall are a win for you.
 const LAST_CHANCE: f32 = 2.0;
+/// Seconds after a win in which you flatten what is left.
+const TRIUMPH: f32 = 15.0;
 /// From the neighbour's feet to their eyes.
 const EYE: Vector = Vector::new(0.0, 1.6, 0.0);
 /// How near the neighbour comes to the fence, in metres.
@@ -172,8 +174,20 @@ pub struct Fight {
     /// Seconds since your house was down.
     lost_for: f32,
     winner: Option<Owner>,
+    /// What you have when you win. It does not change after that.
+    settled: Option<Settled>,
+    /// Seconds that are left of [`TRIUMPH`].
+    triumph: Option<f32>,
     /// Seconds since the end.
     over: f32,
+}
+
+/// What a win pays for, as it is at that moment.
+#[derive(Clone, Copy, Debug)]
+struct Settled {
+    /// By [`Owner::index`].
+    coins: [u32; 2],
+    damage: f32,
 }
 
 impl Fight {
@@ -229,6 +243,8 @@ impl Fight {
             win_share: rules.win_share,
             lost_for: 0.0,
             winner: None,
+            settled: None,
+            triumph: None,
             over: 0.0,
             sim,
         }
@@ -247,7 +263,7 @@ impl Fight {
     /// Asks one of your family for what fits to the place that you look at. Returns false if there is
     /// nothing to do there.
     pub fn call(&mut self, who: Relative, intent: &Intent) -> bool {
-        let command = self.order(intent).filter(|_| self.winner.is_none());
+        let command = self.order(intent).filter(|_| self.goes_on());
         let Some(command) = command else {
             return false;
         };
@@ -282,13 +298,23 @@ impl Fight {
         }
         self.steps += 1;
         self.rival_before = self.rival.view();
-        let playing = self.winner.is_none();
+        let playing = self.goes_on();
         let intent = &self.use_doors(intent);
         if playing {
             self.use_tools(intent);
         } else {
             self.over += STEP;
             self.rest();
+        }
+        if let Some(left) = &mut self.triumph {
+            *left -= STEP;
+            // Many small steps don't add up exactly.
+            self.triumph.take_if(|left| *left < STEP / 2.0);
+        }
+        for owner in Owner::BOTH {
+            let won = self.winner == Some(Owner::You) && owner == Owner::You;
+            let safe = won || self.tools.sheltered(owner) > 0.0;
+            self.sim.shelter(owner, safe);
         }
         self.sim.set_machines(obstacles::machines(&self.tools));
         let steers = intent.forward != 0.0 || intent.right != 0.0;
@@ -299,13 +325,15 @@ impl Fight {
                 Event::Hit {
                     kind, at, owner, ..
                 } if playing => {
-                    self.tools.hit(load(kind), at);
+                    self.tools.hit(load(kind), owner, at);
                     let over = Owner::of_side(at.z) == Owner::Neighbour;
                     if owner == Owner::You && over {
                         self.rival.landed(at);
                     }
                 }
-                Event::Burst { kind, at, .. } if playing => self.tools.went_off(kind, at),
+                Event::Burst { kind, owner, at } if playing => {
+                    self.tools.went_off(kind, owner, at);
+                }
                 Event::Stopped {
                     id, board, kind, ..
                 } if playing => {
@@ -361,7 +389,7 @@ impl Fight {
         let Some(stand) = self.tools.stand(Owner::You) else {
             return walk;
         };
-        if free || self.winner.is_some() {
+        if free || !self.goes_on() {
             return walk;
         }
         let way = stand - self.sim.person().feet;
@@ -436,7 +464,15 @@ impl Fight {
             sim: &self.sim,
             doors: self.doors,
         };
-        let them = self.rival.step(&scene, &world);
+        // Whoever has lost gives up.
+        let them = match self.winner {
+            None => self.rival.step(&scene, &world),
+            Some(_) => Person {
+                eye: self.rival.view().at + EYE,
+                down: self.sim.down(Owner::Neighbour) > 0.0,
+                ..Person::default()
+            },
+        };
         let scene = Scene {
             foe: Foe {
                 at: self.rival.view().at,
@@ -448,6 +484,8 @@ impl Fight {
             ..scene
         };
         let family = self.family.step(you.feet(), &scene, &world);
+        self.tools
+            .tell_damage(Owner::BOTH.map(|owner| self.sim.damage_share(owner)));
         self.tools
             .step_with(&[you, them], &family, &self.jobs, &world);
         self.family.heard(self.tools.events());
@@ -620,7 +658,7 @@ impl Fight {
         if self.winner.is_none() {
             let down = |owner| self.damage(owner) >= self.win_share;
             if down(Owner::Neighbour) {
-                self.winner = Some(Owner::You);
+                self.win();
             } else if down(Owner::You) {
                 self.lost_for += STEP;
                 if self.lost_for > LAST_CHANCE {
@@ -628,6 +666,31 @@ impl Fight {
                 }
             }
         }
+    }
+
+    /// Your last seconds begin. The coins and the prize are settled.
+    fn win(&mut self) {
+        self.settled = Some(Settled {
+            coins: Owner::BOTH.map(|owner| self.coins(owner)),
+            damage: self.damage(Owner::Neighbour),
+        });
+        self.winner = Some(Owner::You);
+        self.triumph = Some(TRIUMPH);
+        self.tools.triumph(Owner::You);
+        self.sim.shelter(Owner::You, true);
+    }
+
+    /// Whether people still use their tools: until somebody has lost, and in the last seconds of a
+    /// win.
+    #[must_use]
+    pub fn goes_on(&self) -> bool {
+        self.winner.is_none() || self.triumph.is_some()
+    }
+
+    /// Seconds that are left of the time after a win in which you flatten what is left.
+    #[must_use]
+    pub fn triumph(&self) -> Option<f32> {
+        self.triumph
     }
 
     /// Brings you back to your garden, for a player who is stuck. Returns whether it did.
@@ -724,6 +787,13 @@ impl Fight {
         self.sim.damage_share(owner)
     }
 
+    /// The share of the neighbour's house that counts for the prize. What falls after a win does not.
+    #[must_use]
+    pub fn prize_share(&self) -> f32 {
+        let now = self.damage(Owner::Neighbour);
+        self.settled.map_or(now, |settled| settled.damage)
+    }
+
     /// How many rooms of a house have lost their support and fall soon.
     #[must_use]
     pub fn cracking(&self, owner: Owner) -> usize {
@@ -741,6 +811,9 @@ impl Fight {
 
     #[must_use]
     pub fn coins(&self, owner: Owner) -> u32 {
+        if let Some(settled) = self.settled {
+            return settled.coins[owner.index()];
+        }
         let given = self.tools.earned(owner);
         let purse = self.purses[owner.index()];
         Purse {
@@ -750,7 +823,8 @@ impl Fight {
         .coins()
     }
 
-    /// Who has won, if the fight is over, and for how many seconds it has been.
+    /// Who has won, from that moment on, and the seconds since the end of the fight. They are 0 during
+    /// [`Self::triumph`].
     #[must_use]
     pub fn winner(&self) -> Option<(Owner, f32)> {
         self.winner.map(|owner| (owner, self.over))
@@ -859,8 +933,43 @@ mod tests {
             run(&mut fight, 9.0, Intent::default());
             let (won, seconds) = fight.winner().expect("it is over");
             assert_eq!(won, winner);
-            assert!(seconds > 1.0, "the rest may fall in peace");
+            let lost = winner == Owner::Neighbour;
+            assert_eq!(seconds > 1.0, lost, "the rest may fall in peace");
+            assert_eq!(fight.triumph().is_some(), !lost);
         }
+    }
+
+    #[test]
+    fn after_a_win_you_have_15_seconds_without_coins_and_nothing_breaks_your_house() {
+        let mut fight = with(Kit::new([Item::Catapult, Item::Cannon]));
+        run(&mut fight, 1.0, Intent::default());
+        undermine(&mut fight, Owner::Neighbour);
+        while fight.winner().is_none() {
+            fight.step(&Intent::default());
+        }
+        let before = (fight.coins(Owner::You), fight.prize_share());
+        let shots = |fight: &Fight, whose| {
+            let shot = |event: &&Used| matches!(**event, Used::CatapultShot { owner, .. } | Used::Used { owner, moment: Moment::Fires, .. } if owner == whose);
+            fight.tool_events().iter().filter(shot).count()
+        };
+        let (mut steps, mut yours) = (0, 0);
+        while fight.triumph().is_some() {
+            if steps % 60 == 0 {
+                let at = Vector::new(0.0, 2.0, 8.0);
+                fight.sim.hit(at, Vector::Z, 60_000.0);
+            }
+            fight.step(&Intent::default());
+            steps += 1;
+            yours += shots(&fight, Owner::You);
+            assert_eq!(shots(&fight, Owner::Neighbour), 0);
+        }
+        assert_eq!(steps, (TRIUMPH / STEP).round() as i32);
+        assert!(yours > 10, "{yours}");
+        assert_eq!(fight.damage(Owner::You), 0.0);
+        assert!(fight.damage(Owner::Neighbour) > before.1);
+        assert_eq!((fight.coins(Owner::You), fight.prize_share()), before);
+        run(&mut fight, 1.0, Intent::default());
+        assert!(fight.winner().is_some_and(|(_, seconds)| seconds > 0.9));
     }
 
     #[test]

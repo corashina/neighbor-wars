@@ -17,8 +17,17 @@ use web_sys::HtmlElement;
 
 use crate::{Controls, Display, Fight, Helper, Playing, career};
 
-/// The player sees the end of the fight for this many seconds before the result covers it.
+/// The player sees a lost fight for this many seconds before the result covers it. A win has an end
+/// of its own, see [`Fight::triumph`].
 const SEE_THE_END: f32 = 4.0;
+
+/// Seconds from the end of the fight to its result.
+fn wait(winner: Owner) -> f32 {
+    match winner {
+        Owner::You => 0.0,
+        Owner::Neighbour => SEE_THE_END,
+    }
+}
 
 /// What the page has to do because of the menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,7 +294,7 @@ impl Menus {
         // Whoever pauses now sees the result at once. The pause menu would let them leave without it.
         if let Some((winner, seconds)) = fight.winner()
             && !self.finished
-            && (seconds > SEE_THE_END || self.ui.is_paused())
+            && (seconds > wait(winner) || self.ui.is_paused())
         {
             self.finish(winner, fight);
         }
@@ -313,7 +322,7 @@ impl Menus {
         };
         self.finished = true;
         let house = &self.campaign.houses[number];
-        let theirs = fight.damage(Owner::Neighbour);
+        let theirs = fight.prize_share();
         let won = winner == Owner::You;
         let mut report = HouseReport {
             house: house.name.clone(),

@@ -332,6 +332,10 @@ impl Gadget for ButterflyNet {
         }
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.wait.over() || !self.inside.is_empty() {
             Readiness::Ready

@@ -268,6 +268,10 @@ impl Gadget for Rug {
         }
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.wait.over() {
             Readiness::Ready

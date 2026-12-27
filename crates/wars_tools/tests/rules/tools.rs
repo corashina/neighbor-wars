@@ -238,10 +238,10 @@ fn a_broken_catapult_loses_its_shot_and_goes_on_after_a_repair() {
     fight.load_catapult(Vec3::new(0.0, 3.0, -8.0));
     fight.creaks();
     let place = CATAPULT + Vec3::X * 0.5;
-    fight.tools.hit(Load::Rock, place);
+    fight.tools.hit(Load::Rock, Owner::Neighbour, place);
     let state = fight.tools.catapult(YOU).state;
     assert_ne!(state, CatapultState::Broken, "one rock is not enough");
-    fight.tools.hit(Load::Stone, place);
+    fight.tools.hit(Load::Stone, Owner::Neighbour, place);
     let state = fight.tools.catapult(YOU).state;
     assert_eq!(state, CatapultState::Broken);
     assert_eq!(fight.tools.threats(Owner::Neighbour).count(), 0);

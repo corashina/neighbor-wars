@@ -203,9 +203,11 @@ fn they_keep_the_machines_going() {
     assert!(stones >= 2, "{stones} stones");
     assert!(garden.shots(Load::Rock).is_empty());
 
-    garden
-        .tools
-        .hit(Load::Piano, garden.tools.catapult(YOU).middle());
+    garden.tools.hit(
+        Load::Piano,
+        Owner::Neighbour,
+        garden.tools.catapult(YOU).middle(),
+    );
     assert_eq!(garden.tools.jobs(YOU).count(), 0);
     garden.run(1.0);
     assert_eq!(garden.tools.jobs(YOU).count(), 1);

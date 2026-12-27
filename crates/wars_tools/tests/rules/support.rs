@@ -66,7 +66,7 @@ fn a_burnt_sausage_hides_whoever_stands_there() {
 fn a_rock_knocks_the_barbecue_over_and_its_owner_sets_it_up() {
     let mut fight = cooking();
     let grill = fight.tools.lies(YOU, Item::Barbecue).expect("it stands");
-    fight.tools.hit(Load::Rock, grill + Vec3::X * 0.5);
+    fight.tools.hit(Load::Rock, THEM, grill + Vec3::X * 0.5);
     fight.run(STEP * 2.0);
     assert_eq!(fight.tools.offer(YOU), Some(Use::Cook(Cooking::SetUp)));
     press_key(&mut fight);
@@ -128,7 +128,7 @@ fn a_rock_beside_the_car_keeps_the_stones_there() {
     let before = fight.tools.lying(THEM).len();
     let car = fight.tools.out(YOU, Item::RemoteCar).expect("it drives");
     assert_eq!(fight.tools.movers(THEM).len(), 1, "a rug can stop it too");
-    fight.tools.hit(Load::Rock, car.at + Vec3::X * 0.5);
+    fight.tools.hit(Load::Rock, THEM, car.at + Vec3::X * 0.5);
     fight.run(STEP * 2.0);
     assert!(fight.tools.out(YOU, Item::RemoteCar).is_none());
     assert!(fight.tools.lying(THEM).len() > before);

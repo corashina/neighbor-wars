@@ -130,6 +130,8 @@ pub(crate) struct Attacks {
     met: Vec<(u32, Owner)>,
     /// What each side has got for its blocks so far.
     pub coins: [u32; 2],
+    /// The fight is decided, and nothing pays any more.
+    closed: bool,
 }
 
 impl Attacks {
@@ -207,6 +209,11 @@ impl Attacks {
         self.known.iter().map(|one| &one.attack.flyer)
     }
 
+    /// Pays nothing from now on.
+    pub fn close(&mut self) {
+        self.closed = true;
+    }
+
     /// Pays for a block, for as long as the side has not had [`MOST_COINS`].
     pub fn pay(&mut self, by: Owner, size: Size, perfect: bool, at: Vec3) -> Event {
         let [near, best] = match size {
@@ -215,7 +222,8 @@ impl Attacks {
             Size::Large => [12, 25],
         };
         let had = &mut self.coins[by.index()];
-        let coins = (if perfect { best } else { near }).min(MOST_COINS - *had);
+        let most = if self.closed { 0 } else { MOST_COINS - *had };
+        let coins = (if perfect { best } else { near }).min(most);
         *had += coins;
         Event::Blocked {
             owner: by,

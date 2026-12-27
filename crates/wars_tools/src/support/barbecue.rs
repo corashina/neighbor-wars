@@ -189,6 +189,10 @@ impl Gadget for Barbecue {
         })
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.wait.over() {
             Readiness::Ready

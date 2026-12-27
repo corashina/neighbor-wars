@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::{Item, Way};
+use crate::{Help, Item, Way};
 
 /// What a person holds in the hand. Machines stand in the garden and are never in the hand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,6 +50,8 @@ pub struct Intent {
     pub steer: [f32; 2],
     /// Leaves what lies on the lawn for the machines to others.
     pub leaves: bool,
+    /// Takes this out of the own open parcel.
+    pub picks: Option<Help>,
 }
 
 impl Intent {

@@ -195,6 +195,8 @@ fn prompt(sim: &Sim, offer: Use) -> Prompt {
             JobKind::Cracking => Prompt::HoldUpRoom,
             JobKind::Machine => Prompt::Repair,
         },
+        // Only until the parcel has words of its own.
+        Use::Open => Prompt::Repair,
     }
 }
 

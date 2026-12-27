@@ -338,7 +338,11 @@ fn fight(
             let view = rival.view();
             sim.stand_at(who, Some(view.at), view.yaw);
         }
+        tools.tell_damage(Owner::BOTH.map(|owner| sim.damage_share(owner)));
         tools.step_with(&people, &family, &work, &Houses(&sim));
+        for owner in Owner::BOTH {
+            sim.shelter(owner, tools.sheltered(owner) > 0.0);
+        }
         for order in tools.orders() {
             match *order {
                 Order::Launch {
@@ -545,7 +549,7 @@ fn fight(
                     material,
                     ..
                 } => {
-                    tools.hit(load(kind), at);
+                    tools.hit(load(kind), owner, at);
                     if owner != Owner::of_side(at.z) {
                         rivals[owner.other().index()].landed(at);
                     }
@@ -554,8 +558,8 @@ fn fight(
                     }
                 }
                 Seen::BlownBack { id, owner, .. } => tools.blown_back(owner, id),
-                Seen::Burst { kind, at, .. } => {
-                    tools.went_off(kind, at);
+                Seen::Burst { kind, owner, at } => {
+                    tools.went_off(kind, owner, at);
                 }
                 Seen::Cracking { room, .. } => {
                     counts[sim.rooms()[room].owner.index()].rooms += 1;

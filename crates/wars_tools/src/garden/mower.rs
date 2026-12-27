@@ -285,6 +285,10 @@ impl Gadget for Mower {
         true
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.drive.is_some() || self.cord.is_some() {
             Readiness::Waiting(1.0)
