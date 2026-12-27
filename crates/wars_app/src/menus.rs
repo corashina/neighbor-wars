@@ -6,7 +6,7 @@ use wars_gear::save::{self, Loaded};
 use wars_gear::{FreePlay, Progress, Shop};
 use wars_guide::Lessons;
 use wars_levels::{Campaign, House, Rules};
-use wars_tools::{Item, Kit};
+use wars_tools::{Help, Item, Kit};
 use wars_ui::dom::{LocalStore, Ui};
 use wars_ui::fight::{FightView, left};
 use wars_ui::guide::{GuideView, Tip};
@@ -164,6 +164,16 @@ impl Menus {
         }
     }
 
+    /// Takes something out of the player's open parcel with the keys, before [`Self::steer`] can take a
+    /// tool with them. `helps` is `None` while no parcel is open. Returns what does nothing for them.
+    pub fn pick(
+        &self,
+        controls: &mut Controls,
+        helps: Option<[bool; Help::ALL.len()]>,
+    ) -> Option<Help> {
+        controls.pick(helps, |action| self.ui.take_pressed(action))
+    }
+
     /// Whether the player wants to go back to their garden.
     pub fn wants_home(&self) -> bool {
         self.ui.take_pressed(GameAction::Garden)
@@ -289,6 +299,7 @@ impl Menus {
         let display = Display::new(fight, &intent);
         self.ui.update_fight(&FightView {
             leads_to: playing.lead.goal(),
+            news: playing.news(),
             ..display.view()
         });
         // Whoever pauses now sees the result at once. The pause menu would let them leave without it.

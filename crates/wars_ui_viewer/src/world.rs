@@ -400,14 +400,14 @@ impl World {
             state,
             in_use,
             price: if tool == Tool::PLANE { PLANE_PRICE } else { 0 },
-            ammo: None,
+            ..ToolView::new(tool)
         })
     }
 
     pub fn view<'a>(&self, tools: &'a [ToolView]) -> FightView<'a> {
         let house = |destroyed| HouseView {
             destroyed,
-            cracking: 0,
+            ..HouseView::default()
         };
         FightView {
             yours: house(self.yours),
@@ -442,9 +442,7 @@ impl World {
                 None,
             ],
             down_s: self.down_s,
-            cue: None,
-            leads_to: None,
-            mood: None,
+            ..FightView::default()
         }
     }
 }

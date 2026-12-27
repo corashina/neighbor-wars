@@ -25,6 +25,8 @@ pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
         Lesson::Fix => can_throw && facts.catapult_broken,
         Lesson::Planks => can_throw && facts.hole.is_some() && facts.planks > 0,
         Lesson::Pile => facts.just(Deed::LackedPlanks),
+        Lesson::Parcel => facts.parcel.is_some(),
+        Lesson::TheirParcel => facts.their_parcel.is_some(),
         Lesson::Stones => {
             let needs_some = facts.loaded == 0 && facts.stones == 0 && facts.stone.is_some();
             lessons.knows(Lesson::Damage) && facts.has_catapult && needs_some
@@ -67,6 +69,8 @@ pub fn is_done(lesson: Lesson, facts: &Facts) -> bool {
         Lesson::Fix => facts.just(Deed::Fixed),
         Lesson::Planks => facts.just(Deed::Nailed),
         Lesson::Pile => facts.just(Deed::TookPlanks),
+        Lesson::Parcel => facts.just(Deed::OpenedParcel),
+        Lesson::TheirParcel => facts.just(Deed::SmashedParcel),
         Lesson::Stones => facts.just(Deed::PickedUpStone),
         Lesson::Load => facts.just(Deed::Loaded),
         Lesson::Phone => facts.just(Deed::Called),
@@ -100,6 +104,8 @@ pub fn still_wanted(lesson: Lesson, facts: &Facts) -> bool {
         Lesson::Stones => facts.stone.is_some(),
         Lesson::Load => facts.stones > 0 && !facts.catapult_broken,
         Lesson::Phone => facts.coins >= facts.plane_price,
+        Lesson::Parcel => facts.parcel.is_some(),
+        Lesson::TheirParcel => facts.their_parcel.is_some(),
         _ => true,
     }
 }
@@ -110,13 +116,13 @@ pub fn urgency(lesson: Lesson) -> u8 {
         Lesson::Dodge => 4,
         Lesson::Hit | Lesson::Stuck => 3,
         Lesson::Prop => 2,
-        Lesson::Pile => 1,
+        Lesson::Pile | Lesson::Parcel | Lesson::TheirParcel => 1,
         _ => 0,
     }
 }
 
 /// Whether the player can do well without this for now. Such a card makes room for others after a
-/// while and comes back later.
+/// while and comes back later. A parcel comes only once, so its card stays until the parcel is gone.
 pub fn can_wait(lesson: Lesson) -> bool {
     matches!(
         lesson,
@@ -139,6 +145,8 @@ pub fn goal(lesson: Lesson, facts: &Facts) -> Option<Vector> {
         Lesson::Load | Lesson::Fix => Some(facts.catapult),
         Lesson::Stones => facts.stone,
         Lesson::Pile => Some(facts.pile),
+        Lesson::Parcel => facts.parcel,
+        Lesson::TheirParcel => facts.their_parcel,
         Lesson::Planks => facts.hole,
         Lesson::Prop => facts.cracking,
         // An arrow would point at the danger, and people run where arrows point.
@@ -175,5 +183,16 @@ mod tests {
             .find(|lesson| is_wanted(*lesson, &facts, &lessons));
         assert_eq!(first, Some(Lesson::Stuck));
         assert!(urgency(Lesson::Stuck) > urgency(Lesson::Prop));
+    }
+
+    #[test]
+    fn the_card_about_a_parcel_does_not_wait_for_the_first_lessons() {
+        let campaign = wars_levels::campaign().expect("the levels load");
+        let mut facts = Facts::new(&Sim::new(campaign.pair(0), &campaign.rules));
+        facts.parcel = Some(Vector::ZERO);
+        let mut wanted = Lesson::ALL.into_iter();
+        let first = wanted.find(|lesson| is_wanted(*lesson, &facts, &Lessons::default()));
+        assert_eq!(first, Some(Lesson::Parcel));
+        assert!(urgency(Lesson::Parcel) > urgency(Lesson::Walk));
     }
 }

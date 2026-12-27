@@ -4,13 +4,13 @@ use wars_core::Owner;
 use wars_rival::Command;
 use wars_sim::{Sim, Who};
 use wars_tools::{
-    Cargo, Item, JobKind, Parcel, Readiness, Refusal as Refused, Supply, Threat as Coming, Tool,
-    Tools, Use,
+    Cargo, GiftMoment, GiftState, Help, Item, JobKind, Parcel, Readiness, Refusal as Refused,
+    Supply, Threat as Coming, Tool, Tools, Use,
 };
 use wars_ui::family::{FamilyView, MOST, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, MAX_ARSENAL, MAX_THREATS, Mood, Named, Prompt, Refusal, Threat,
-    ToolState, ToolView,
+    Aim, FightView, HouseView, MAX_ARSENAL, MAX_THREATS, Mood, Named, News, Prompt, Refusal,
+    Threat, ToolState, ToolView,
 };
 use wars_ui::guide::Way;
 
@@ -35,6 +35,7 @@ impl Display {
         let house = |owner| HouseView {
             destroyed: fight.damage(owner),
             cracking: fight.cracking(owner) as u8,
+            sheltered: tools.sheltered(owner),
         };
         let work = tools.work(you).unwrap_or(0.0);
         let aim = match tools.power(you) {
@@ -75,6 +76,13 @@ impl Display {
                 cue: tools.cue(you),
                 leads_to: None,
                 mood: mood(tools),
+                news: None,
+                helps: helps(tools),
+                // It stays at 0 until the result covers it.
+                triumph_s: match fight.winner() {
+                    Some((Owner::You, _)) => Some(fight.triumph().unwrap_or(0.0)),
+                    _ => None,
+                },
             },
         }
     }
@@ -86,6 +94,14 @@ impl Display {
             ..self.view
         }
     }
+}
+
+/// Whether each of [`Help::ALL`] would do something for the player, while their parcel is open.
+#[must_use]
+pub fn helps(tools: &Tools) -> Option<[bool; Help::ALL.len()]> {
+    let you = Owner::You;
+    let open = tools.gift(you)?.state == GiftState::Open;
+    open.then(|| Help::ALL.map(|help| tools.helps(you, help)))
 }
 
 /// What support tools do to the player now.
@@ -134,6 +150,8 @@ fn tool_view(fight: &Fight, held: Tool, item: Item) -> ToolView {
             None => held == Tool::Item(item),
         },
         price: tools.price(you, item),
+        // In free play a call never costs anything, so that is no news.
+        free: tools.calls_free(you) && tools.kit(you).tuning(item).price(item) > 0,
         ammo: tools.ammo(you, item).map(|two| two.map(|n| n as u8)),
     }
 }
@@ -195,8 +213,7 @@ fn prompt(sim: &Sim, offer: Use) -> Prompt {
             JobKind::Cracking => Prompt::HoldUpRoom,
             JobKind::Machine => Prompt::Repair,
         },
-        // Only until the parcel has words of its own.
-        Use::Open => Prompt::Repair,
+        Use::Open => Prompt::OpenParcel,
     }
 }
 
@@ -241,7 +258,7 @@ fn threat_view(threat: &Coming, you: [f32; 3], yaw: f32) -> Threat {
     }
 }
 
-/// Coins for a block at the right moment.
+/// Coins for a block at the right moment. After a win it pays nothing, and that is no praise.
 #[must_use]
 pub fn praise(events: &[wars_tools::Event]) -> Option<u32> {
     events.iter().find_map(|event| match *event {
@@ -250,7 +267,21 @@ pub fn praise(events: &[wars_tools::Event]) -> Option<u32> {
             coins,
             perfect: true,
             ..
-        } => Some(coins),
+        } if coins > 0 => Some(coins),
+        _ => None,
+    })
+}
+
+/// What has just happened to a parcel, if the player has to hear of it.
+#[must_use]
+pub fn news(events: &[wars_tools::Event]) -> Option<News> {
+    events.iter().find_map(|event| match *event {
+        wars_tools::Event::Gift { owner, moment, .. } => match (owner, moment) {
+            (_, GiftMoment::Comes) => Some(News::Comes(owner)),
+            (_, GiftMoment::Smashed) => Some(News::Smashed(owner)),
+            (Owner::Neighbour, GiftMoment::Picked(help)) => Some(News::TheyPicked(help)),
+            _ => None,
+        },
         _ => None,
     })
 }

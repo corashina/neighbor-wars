@@ -4,8 +4,9 @@
 //! The game fills in a [`FightView`] every frame. [`FightValues`] rounds it to what a player could
 //! see, so the page is only touched when something visible changed.
 
+use wars_core::Owner;
 use wars_tools::{Cooking, Item};
-pub use wars_tools::{Cue, Supply, Tool};
+pub use wars_tools::{Cue, Help, Supply, Tool};
 
 use crate::controls::GameAction;
 use crate::family::FamilyView;
@@ -15,6 +16,10 @@ use crate::screens::Pick;
 /// Places in the row: rocks, everything with a number key, and one for a tool without a key while the
 /// player holds it.
 pub const ROW_PLACES: usize = 1 + GameAction::TOOLS.len() + 1;
+/// The keys that take something out of an open parcel, in the order of [`Help::ALL`]. They choose no
+/// tool until then.
+pub const PICKS: [GameAction; Help::ALL.len()] =
+    [GameAction::Tool1, GameAction::Tool2, GameAction::Tool3];
 /// Tools that a player can have in a fight. Free play has more than there are keys.
 pub const MAX_ARSENAL: usize = wars_tools::MOST_ITEMS;
 /// Steps that a wait, a throw or a piece of work is shown in.
@@ -60,6 +65,8 @@ pub struct ToolView {
     pub in_use: bool,
     /// Coins for each use, or 0.
     pub price: u32,
+    /// The next use costs nothing, but usually it does.
+    pub free: bool,
     /// What is in a machine that the player loads, and how much fits.
     pub ammo: Option<[u8; 2]>,
 }
@@ -72,6 +79,7 @@ impl ToolView {
             state: ToolState::Ready,
             in_use: false,
             price: 0,
+            free: false,
             ammo: None,
         }
     }
@@ -84,6 +92,8 @@ pub struct HouseView {
     pub destroyed: f32,
     /// Rooms that crack now and fall soon.
     pub cracking: u8,
+    /// Seconds for which nothing can break it, or 0.
+    pub sheltered: f32,
 }
 
 /// What the middle of the screen has to show.
@@ -123,6 +133,8 @@ pub enum Prompt {
     Repair,
     NailPlanks,
     HoldUpRoom,
+    /// The parcel that came for the player.
+    OpenParcel,
     TakePlanks,
     /// A tool that lies or stands on the lawn, such as the rug.
     TakeUp(Item),
@@ -142,7 +154,7 @@ impl Prompt {
     /// Whether the key has to stay down until the work is done.
     pub fn is_held(self) -> bool {
         match self {
-            Self::Repair | Self::NailPlanks | Self::HoldUpRoom => true,
+            Self::Repair | Self::NailPlanks | Self::HoldUpRoom | Self::OpenParcel => true,
             Self::HoldMachine(_)
             | Self::Load(_)
             | Self::SwitchOn(_)
@@ -202,6 +214,19 @@ pub enum Refusal {
     NotHeard,
     /// The family finds nothing to do where the player looks.
     NothingForFamily,
+    /// The player picked a help from the parcel that would do nothing for them.
+    NoUse(Help),
+}
+
+/// What has just happened to a parcel. The line above the row tells it for a few seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum News {
+    /// It hangs on its parachute, for this side.
+    Comes(Owner),
+    /// The other side has smashed the parcel of this side.
+    Smashed(Owner),
+    /// The neighbour took this out of theirs. What the player takes shows without words.
+    TheyPicked(Help),
 }
 
 /// What support tools do to the player for a while.
@@ -250,6 +275,12 @@ pub struct FightView<'a> {
     pub leads_to: Option<Pick>,
     /// What a support tool does to the player now.
     pub mood: Option<Mood>,
+    /// What has just happened to a parcel.
+    pub news: Option<News>,
+    /// While the player's parcel is open: whether each of [`Help::ALL`] would do something.
+    pub helps: Option<[bool; Help::ALL.len()]>,
+    /// Seconds that are left to flatten the rest, after a win.
+    pub triumph_s: Option<f32>,
 }
 
 impl Default for FightView<'_> {
@@ -272,6 +303,9 @@ impl Default for FightView<'_> {
             cue: None,
             leads_to: None,
             mood: None,
+            news: None,
+            helps: None,
+            triumph_s: None,
         }
     }
 }
@@ -283,6 +317,8 @@ pub struct HouseValues {
     pub left_percent: u8,
     /// Rooms that fall soon. A house that has lost has no news about them.
     pub cracking: u8,
+    /// Whole seconds for which nothing can break it.
+    pub sheltered: u8,
 }
 
 impl HouseValues {
@@ -291,6 +327,7 @@ impl HouseValues {
         Self {
             left_percent,
             cracking: if left_percent == 0 { 0 } else { house.cracking },
+            sheltered: whole_seconds(house.sheltered),
         }
     }
 
@@ -338,6 +375,8 @@ pub struct ToolValues {
     pub key: Option<GameAction>,
     /// Coins for each use, or 0.
     pub price: u32,
+    /// The next use costs nothing, but usually it does.
+    pub free: bool,
     /// The player can't pay for it now.
     pub too_expensive: bool,
     /// What is in it, and how much fits.
@@ -352,6 +391,7 @@ impl ToolValues {
             in_use: tool.in_use,
             key,
             price: tool.price,
+            free: tool.free,
             too_expensive: tool.price > coins,
             ammo: tool.ammo,
         }
@@ -381,7 +421,10 @@ impl Row {
     fn new(view: &FightView<'_>) -> Self {
         let shown = arsenal(view).filter(|tool| tool.key.is_some() || tool.in_use);
         let mut places = [None; ROW_PLACES];
-        for (place, tool) in places.iter_mut().zip(shown) {
+        for (place, mut tool) in places.iter_mut().zip(shown) {
+            // The panel of the parcel has these keys now.
+            let taken = |key| PICKS.contains(&key) && view.helps.is_some();
+            tool.key = tool.key.filter(|key| !taken(*key));
             *place = Some(tool);
         }
         Self(places)
@@ -418,6 +461,8 @@ pub enum Line {
     Refused(Refusal),
     /// The player has to dance.
     Dances,
+    /// What has just happened to a parcel.
+    News(News),
     /// What the call in the hand needs.
     Call(Item, PhoneLine),
     /// Smoke hides the player.
@@ -486,6 +531,9 @@ pub struct FightValues {
     pub line: Option<Line>,
     pub cue: Option<CueValue>,
     pub leads_to: Option<Pick>,
+    pub helps: Option<[bool; Help::ALL.len()]>,
+    /// Holds whole seconds.
+    pub triumph: Option<u8>,
 }
 
 impl FightValues {
@@ -513,7 +561,8 @@ impl FightValues {
                 });
                 let dances = mood.filter(|mood| *mood == Line::Dances);
                 let refusal = refusal.map(Line::Refused);
-                refusal.or(dances).or(call).or(mood)
+                let news = view.news.map(Line::News);
+                refusal.or(dances).or(news).or(call).or(mood)
             }
             _ => Some(Line::Down(down_s)),
         };
@@ -521,7 +570,8 @@ impl FightValues {
             yours: HouseValues::new(view.yours, view.target),
             theirs: HouseValues::new(view.theirs, view.target),
             coins: view.coins,
-            planks: view.planks,
+            // Nothing breaks the player's house any more.
+            planks: view.planks.filter(|_| view.triumph_s.is_none()),
             carried: view.carried,
             haul: view.haul,
             row: Row::new(view),
@@ -536,12 +586,15 @@ impl FightValues {
                 .filter(|_| down_s == 0)
                 .map(|(prompt, done)| (prompt, steps(done))),
             threats: view.threats.map(|threat| {
-                threat.map(|threat| ThreatValues {
-                    attack: threat.attack,
-                    degrees: threat.way.degrees,
-                    on_you: threat.on_you,
-                    seconds: whole_seconds(threat.seconds),
-                })
+                // The fight is won, so nothing has to be stopped any more.
+                threat
+                    .filter(|_| view.triumph_s.is_none())
+                    .map(|threat| ThreatValues {
+                        attack: threat.attack,
+                        degrees: threat.way.degrees,
+                        on_you: threat.on_you,
+                        seconds: whole_seconds(threat.seconds),
+                    })
             }),
             // On the ground the player asks for nothing, and nobody listens who is busy.
             family: FamilyView {
@@ -554,6 +607,8 @@ impl FightValues {
             line,
             cue: view.cue.filter(|_| down_s == 0).map(CueValue::from),
             leads_to: view.leads_to,
+            helps: view.helps,
+            triumph: view.triumph_s.map(whole_seconds),
         }
     }
 }
@@ -642,6 +697,7 @@ mod tests {
             let view = HouseView {
                 destroyed,
                 cracking: 2,
+                ..HouseView::default()
             };
             HouseValues::new(view, 0.7)
         };
@@ -667,6 +723,12 @@ mod tests {
         assert_eq!(line(view, Some(Refusal::NotEnoughCoins)), Some(short));
         let broken = Some(Refusal::Broken);
         assert_eq!(line(view, broken), Some(Line::Refused(Refusal::Broken)));
+        let parcel = FightView {
+            news: Some(News::Comes(Owner::You)),
+            ..view
+        };
+        assert_eq!(line(parcel, None), parcel.news.map(Line::News));
+        assert_eq!(line(parcel, broken), line(view, broken));
         let down = FightView {
             down_s: 1.2,
             ..view
@@ -690,6 +752,30 @@ mod tests {
         assert_eq!(row(&tools), (11, Some(GameAction::Rocks)));
         tools[12].in_use = true;
         assert_eq!(row(&tools).0, ROW_PLACES);
+    }
+
+    #[test]
+    fn an_open_parcel_borrows_the_first_three_keys() {
+        let mut tools = vec![ToolView::new(Tool::Rocks)];
+        tools.extend(
+            Item::ALL
+                .iter()
+                .map(|item| ToolView::new(Tool::Item(*item))),
+        );
+        let keys = |helps| {
+            let view = FightView {
+                tools: &tools[..6],
+                helps,
+                ..FightView::default()
+            };
+            let row = FightValues::new(&view, None).row.0;
+            row.iter()
+                .flatten()
+                .filter(|tool| tool.key.is_some())
+                .count()
+        };
+        assert_eq!(keys(None), 6);
+        assert_eq!(keys(Some([true; 3])), 3);
     }
 
     #[test]
