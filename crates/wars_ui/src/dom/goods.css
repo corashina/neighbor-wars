@@ -167,7 +167,7 @@
   .wars-ui .ways > .button { font-size: 1.15em; }
   .wars-ui .ways > .main { font-size: 1.35em; }
 }
-@container (max-width: 40em) {
+@container (max-width: 39em) {
   .wars-ui .page.ready { display: block; }
   .wars-ui .ready .stage, .wars-ui .with-close-up { display: flex; flex-direction: column; gap: .6em; margin: .5em 0; padding: 0; overflow: visible; }
   .wars-ui .stage > * { width: 100%; }

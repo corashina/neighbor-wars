@@ -220,7 +220,7 @@
 }
 
 /* Very small: the whole page scrolls over its picture. */
-@container (max-width: 40em) {
+@container (max-width: 39em) {
   .wars-ui .page { display: block; padding: .5em .6em; overflow: hidden auto; }
   .wars-ui .page.title { display: flex; }
   .wars-ui .page > .view { position: fixed; }
