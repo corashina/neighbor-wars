@@ -126,27 +126,24 @@ fn title(parent: &Element, controls: &mut Controls) -> Drawn {
         (
             "sign main",
             button::PLAY,
-            text::PLAY_NOTE,
+            Some(text::PLAY_NOTE),
             Command::OpenHouses(Mode::Street),
         ),
         (
             "sign",
             button::FREE_PLAY,
-            text::FREE_PLAY_NOTE,
+            Some(text::FREE_PLAY_NOTE),
             Command::OpenHouses(Mode::Free),
         ),
-        (
-            "sign",
-            button::SETTINGS,
-            text::SETTINGS_NOTE,
-            Command::OpenSettings,
-        ),
+        ("sign", button::SETTINGS, None, Command::OpenSettings),
     ] {
         let sign = controls.button(&signs, class, "", command)?;
         add_text(&sign, "b", "", label)?;
-        add_text(&sign, "span", "", note)?;
         sign.set_attribute("aria-label", label)?;
-        sign.set_attribute("aria-description", note)?;
+        if let Some(note) = note {
+            add_text(&sign, "span", "", note)?;
+            sign.set_attribute("aria-description", note)?;
+        }
     }
     Ok(())
 }
@@ -268,9 +265,9 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     } else {
         "note result lost"
     };
-    let page = panel(parent, class, headline)?;
+    let page = panel(parent, class, &headline)?;
     let head = add(&page, "header", "head")?;
-    add_text(&head, "h1", "", headline)?;
+    add_text(&head, "h1", "", &headline)?;
     if won {
         let stars = add(&head, "div", "stars")?;
         for _ in 0..if report.last { 3 } else { 1 } {
