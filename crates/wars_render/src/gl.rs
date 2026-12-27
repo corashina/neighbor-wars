@@ -76,6 +76,7 @@ impl Program {
         // SAFETY: the shaders declare these uniforms with the same sizes.
         unsafe {
             match v.len() {
+                1 => gl.uniform_1_f32_slice(at, v),
                 3 => gl.uniform_3_f32_slice(at, v),
                 4 => gl.uniform_4_f32_slice(at, v),
                 _ => gl.uniform_matrix_4_f32_slice(at, false, v),
