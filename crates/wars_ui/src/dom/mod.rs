@@ -4,6 +4,7 @@
 //! isn't drawing frames. The game calls [`Ui::update_fight`] once a frame
 //! during a fight.
 
+mod album;
 mod arsenal;
 mod build;
 mod family;
@@ -28,6 +29,7 @@ use crate::screens::{
 };
 use crate::settings::{Settings, Slider};
 use crate::shelves;
+use crate::street;
 use crate::text::{self, KeyLayout};
 use build::{Control, Controls, add, add_html, kick};
 use fight::FightDisplay;
@@ -52,13 +54,18 @@ const STYLE: &str = concat!(
     include_str!("guide.css"),
     include_str!("fight.css"),
     include_str!("family.css"),
-    include_str!("arsenal.css")
+    include_str!("arsenal.css"),
+    include_str!("goods.css"),
+    include_str!("garden.css")
 );
 /// How long the reason why nothing happened stays.
 const REFUSAL_MS: f64 = 2600.0;
 /// Escape both releases the mouse, which pauses, and may arrive as a key. Within
 /// this time it must not close the pause menu again.
 const SAME_ESCAPE_MS: f64 = 150.0;
+/// A strip in the list of houses stays open for this long before its fight gets ready. Whoever only
+/// passes it with the arrow keys starts nothing.
+const REST_MS: f64 = 300.0;
 /// Right after locking the mouse, Chromium can report its jump to the middle of
 /// the page as a movement, which would spin the player around.
 const LOCK_JUMP_MS: f64 = 60.0;
@@ -71,9 +78,14 @@ struct State {
     window: Window,
     document: Document,
     root: HtmlElement,
+    /// The ground of the menus while no fight is behind them.
     backdrop: Element,
     loading: Loading,
     menus: HtmlElement,
+    /// The houses are known, so the first screen is complete.
+    filled: bool,
+    /// The house whose strip is open in the list, and since when.
+    rests_at: Option<(usize, f64)>,
     /// Everything that shows during a fight.
     hud: HtmlElement,
     fight: FightDisplay,
@@ -119,7 +131,7 @@ impl Ui {
         let hud = add_html(&root, "div", "hud")?;
         let fight = FightDisplay::new(&hud)?;
         let guide = GuideCards::new(fight.hints(), fight.sounds())?;
-        let backdrop = pictures::backdrop(&root)?;
+        let backdrop = add(&root, "div", "backdrop")?;
         // Below the menus, so that the player can still pause or leave.
         let loading = Loading::new(&root)?;
         let menus = add_html(&root, "div", "menus")?;
@@ -133,6 +145,8 @@ impl Ui {
             backdrop,
             loading,
             menus,
+            filled: false,
+            rests_at: None,
             hud,
             fight,
             guide,
@@ -145,6 +159,8 @@ impl Ui {
                 free_shop: Shop::default(),
                 shelves: Vec::new(),
                 looks_at: None,
+                picked: None,
+                photos: true,
                 arsenal: Vec::new(),
                 planks: None,
                 family: FamilyView::default(),
@@ -190,8 +206,36 @@ impl Ui {
                 sky: None,
                 place: None,
             };
-            state.draw(false)
+            let first = !std::mem::replace(&mut state.filled, true);
+            state.draw(first)?;
+            if first {
+                self.load_photos(state)
+            } else {
+                Ok(())
+            }
         });
+    }
+
+    /// Loads the pictures of all menus behind the first one.
+    fn load_photos(&self, state: &State) -> Result<(), JsValue> {
+        let Player {
+            houses, progress, ..
+        } = &state.content.street;
+        let tools: Vec<String> = state
+            .content
+            .shop
+            .offers(progress)
+            .map(|one| one.goods.id.clone())
+            .collect();
+        let next = street::open(houses, progress, None);
+        let ui = self.clone();
+        album::load(album::all(houses, next, &tools), move || {
+            ui.with(|state| {
+                state.content.photos = false;
+                state.root.class_list().add_1("no-photos")?;
+                state.draw(false)
+            });
+        })
     }
 
     /// Shows the tools, houses, sky and place of free play. Call it at the start and whenever the
@@ -315,7 +359,11 @@ impl Ui {
     /// The id of the house that the player may fight at next. A game can get it ready.
     pub fn meets(&self) -> Option<String> {
         self.read(|state| {
-            let house = state.screens.meets()?;
+            let rests = |(house, since)| (state.now() - since >= REST_MS).then_some(house);
+            let house = match state.screens.top() {
+                Screen::Houses => state.rests_at.and_then(rests),
+                _ => state.screens.meets(),
+            }?;
             Some(state.content.player().houses.get(house)?.id.clone())
         })
     }
@@ -509,7 +557,14 @@ impl State {
         self.content.in_house = in_house;
         self.content.mode = self.screens.mode();
         self.content.looks_at = self.screens.looks_at().map(str::to_owned);
+        self.content.picked = self.screens.picked();
         self.content.listening = self.screens.listening();
+        self.rests_at = (top == Screen::Houses).then(|| {
+            let houses = &self.content.player().houses;
+            let open = street::open(houses, self.content.progress(), self.content.picked);
+            let same = self.rests_at.filter(|(house, _)| *house == open);
+            same.unwrap_or_else(|| (open, self.now()))
+        });
         if entering && top == Screen::Shop {
             self.content.shelves = shelves::order(&self.content.shop, self.content.progress());
         }
@@ -531,7 +586,8 @@ impl State {
         let focused = focused.and_then(|index| self.controls.list.get(index));
         let focused = focused.and_then(|(element, _)| element.get_attribute("data-id"));
         let scrolled = self.menus.query_selector(".scroller")?;
-        let scrolled = scrolled.filter(|_| !entering).map(|s| s.scroll_top());
+        let scrolled = scrolled.filter(|_| !entering);
+        let scrolled = scrolled.map(|s| s.scroll_top());
         self.menus.set_text_content(None);
         self.controls = Controls::default();
         if let Some(behind) = self.screens.behind_top() {
@@ -542,8 +598,9 @@ impl State {
         let class = if entering { "layer entering" } else { "layer" };
         let layer = add(&self.menus, "div", class)?;
         menus::draw(&layer, top, &self.content, &mut self.controls)?;
-        if let (Some(at), Some(scroller)) = (scrolled, layer.query_selector(".scroller")?) {
-            scroller.set_scroll_top(at);
+        let scroller = layer.query_selector(".scroller")?;
+        if let (Some(top), Some(scroller)) = (scrolled, scroller) {
+            scroller.set_scroll_top(top);
         }
         let left_by = self.screens.left_by().and_then(|button| {
             let is_it = |control: &Control| matches!(control, Control::Press(c) if c == button);

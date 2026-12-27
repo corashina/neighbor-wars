@@ -37,6 +37,7 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 | Limit | Value |
 |---|---|
 | Download, compressed | 3,000 KB |
+| Of that, pictures and letters of the menus | 1,150 KB |
 | First frame at 25 Mbit/s | 3 s |
 | Loading the largest house | 3 s |
 | Starting the next house of the street, after a moment in the menu | 0.3 s |
@@ -49,6 +50,17 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 `npx playwright install firefox webkit`. On Linux without a screen, put `xvfb-run` in front.
 
 The speed tests run without a graphics card, so they do not measure drawing speed. The work per frame is processor time, without the time that other programs take. The average is the strict limit: a fight needs about 1.35 ms. GitHub's machines differ a lot in speed, so the test times a small calculation of its own beside the fight and corrects the average by it. In 56 runs on GitHub the corrected average was at most 1.78 ms. If it goes over the limit, make the change cheaper, or save the time elsewhere. Check the real speed on a real PC.
+
+## Pictures in the menus
+
+The scenes, houses, people, tools and wooden boards in the menus are pictures that the game draws itself. They are stored in `crates/wars_app/web/pictures`. Draw them again after a change to how something looks:
+
+```sh
+cargo xtask pictures                  # all of them, in a few minutes
+cargo xtask pictures bungalow,laser   # only what has these names
+```
+
+This needs Chrome or Chromium. What each picture shows is in `crates/wars_art_viewer/src/pictures.rs`, and size and quality are in `xtask/avif`.
 
 ## Layout
 

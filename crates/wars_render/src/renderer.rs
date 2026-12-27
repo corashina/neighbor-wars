@@ -34,6 +34,7 @@ use crate::scenery::Scenery;
 use crate::shadows::{PARTS, Shadows};
 use crate::sky::{AFTER, Painter};
 use crate::small::Small;
+use crate::studio::Studio;
 use crate::sward::Meadow;
 use crate::tools::{
     Animal, Catapult, Drawn, Hands, Mark, Plane, Shape, Shed, Thing, draw_tools, held, marks,
@@ -48,8 +49,6 @@ const DISTANT: f32 = 22.0;
 /// In a crowd, everybody but the nearest few is drawn that way from nearer on.
 const CROWD: usize = 2;
 const CROWD_DISTANT: f32 = 7.0;
-/// Height of the picture as an angle.
-const FIELD_OF_VIEW: f32 = 1.2;
 /// How much of a window one sees from inside, against what is behind it.
 const GLASS: f32 = 0.22;
 /// Metres from which on the haze begins, and how much the sun colours it.
@@ -386,6 +385,8 @@ pub struct Renderer {
     /// Moves leaves, clouds, rain and storms, in seconds.
     time: f32,
     stats: Stats,
+    /// How the next picture differs from one of a fight.
+    pub studio: Studio,
 }
 
 impl Renderer {
@@ -439,6 +440,7 @@ impl Renderer {
             half: Vec2::ONE,
             time: 0.0,
             stats: Stats::default(),
+            studio: Studio::default(),
         })
     }
 
@@ -794,7 +796,7 @@ impl Renderer {
         if let (Some(later), true) = (&self.later, rich) {
             let eye = Vec3::from(frame.eye);
             let sites = || self.sites.iter();
-            let tall = (FIELD_OF_VIEW * 0.5).tan();
+            let tall = (self.studio.lens() * 0.5).tan();
             let wide = frame.size.0 as f32 / frame.size.1.max(1) as f32;
             self.stats.draws += later.finish.end(
                 &self.gl,
@@ -1009,7 +1011,8 @@ impl Renderer {
         let turn = look(frame);
         let forward = turn * Vec3::NEG_Z;
         let aspect = frame.size.0 as f32 / frame.size.1.max(1) as f32;
-        let camera = opengl::perspective(FIELD_OF_VIEW, aspect, NEAR, FAR)
+        let far = self.studio.far(FAR);
+        let camera = opengl::perspective(self.studio.lens(), aspect, NEAR, far)
             * view::look_to_mat4(eye, forward, turn * Vec3::Y);
         let marks = marks(frame.marks, eye).to_cols_array();
         let lamps = lamps::nearest(self.houses.iter().flat_map(|h| &h.lamps), eye);
@@ -1032,7 +1035,11 @@ impl Renderer {
             ]
         };
         let mood = Mood {
-            fog: thick(garden.mix(tunnel, under).fog),
+            // Nothing is in the haze that stands alone.
+            fog: match self.studio.alone() {
+                None => thick(garden.mix(tunnel, under).fog),
+                Some(_) => [0.0; 4],
+            },
             lamp: garden.mix(tunnel, under.max(0.25)).lamp,
             ..garden
         };
@@ -1106,9 +1113,12 @@ impl Renderer {
             p.set(gl, "u_day_scale", &scale.to_array());
         };
 
+        let alone = self.studio.alone();
+        let empty = [0, 1, 2].map(|i| mood.fog[i].sqrt());
         self.fixed
-            .begin_picture(gl, frame.size, [0, 1, 2].map(|i| mood.fog[i].sqrt()));
-        if let Some(later) = &self.later {
+            .begin_picture(gl, frame.size, alone.map_or(empty, |grey| [grey; 3]));
+        let world = self.studio.world();
+        if let (Some(later), true) = (&self.later, world) {
             // The walls hide most of what is drawn after them, but only if they come first. Without
             // this, a picture of a room would work out the colour of each pixel almost three times.
             self.fixed.begin_distance(gl);
@@ -1209,9 +1219,12 @@ impl Renderer {
         light(&self.solid);
         self.solid
             .set(gl, "u_joints", floats(&[Mat4::IDENTITY; MAX_JOINTS]));
-        self.stats.add(self.ground.draw(gl, &camera));
-        self.stats
-            .add(self.meadow.draw(gl, &self.solid, &camera, eye, self.grown));
+        if world {
+            self.stats.add(self.ground.draw(gl, &camera));
+            let meadow = &mut self.meadow;
+            self.stats
+                .add(meadow.draw(gl, &self.solid, &camera, eye, self.grown));
+        }
         let mut seen: Vec<_> = people
             .iter()
             .filter(|p| p.seen(&camera))
@@ -1246,6 +1259,9 @@ impl Renderer {
             self.solid.set(gl, "u_marks", &marks);
         }
 
+        if alone.is_some() {
+            return camera;
+        }
         // Last of what is solid, because the gardens hide much of it.
         if let (Some(later), Some(scenery)) = (&self.later, &self.scenery) {
             light(&later.scenery);

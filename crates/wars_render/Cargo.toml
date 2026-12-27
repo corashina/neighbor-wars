@@ -13,5 +13,9 @@ rustc-hash = "2"
 wars_art = { path = "../wars_art" }
 wars_core = { path = "../wars_core" }
 
+[features]
+# What only the pictures for the menus need, see `cargo xtask pictures`.
+pictures = ["wars_art/pictures"]
+
 [lints]
 workspace = true

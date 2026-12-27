@@ -1,4 +1,4 @@
-import { FIRST, NO_FRAME_LIMIT, checkFrameWork, drawNothing, expect, look, startTiming, state, steadyFrames, test } from "./fixtures.js";
+import { FIRST, NO_FRAME_LIMIT, checkFrameWork, drawNothing, expect, look, pickHouse, startTiming, state, steadyFrames, test } from "./fixtures.js";
 
 const button = (page, name) => page.locator(".layer:not(.behind)").getByRole("button", { name });
 
@@ -14,7 +14,7 @@ test("an ordered tornado walks over the neighbour's house", async ({ page }) => 
   // Calls are free there.
   await page.goto("./");
   await button(page, "Free play").click();
-  await button(page, FIRST).click();
+  await pickHouse(page, FIRST);
   await button(page, "Start the fight").click();
   await expect.poll(() => state(page)).toMatchObject({ house: true, paused: false, drawn: true });
 

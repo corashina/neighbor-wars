@@ -4,6 +4,7 @@ import {
   drawNothing,
   expect,
   look,
+  pickHouse,
   saveOf,
   state,
   test,
@@ -27,9 +28,9 @@ async function openFreePlay(page, save) {
 test("free play opens the last house, with any tool and free calls", async ({ page }) => {
   const save = saveOf([], { money: 7 });
   await openFreePlay(page, save);
-  await expect(page.locator(".lot")).toHaveCount(10);
-  await expect(page.locator(".lot[aria-disabled]")).toHaveCount(0);
-  await button(page, "Grand mansion").click();
+  await expect(page.locator(".picket")).toHaveCount(10);
+  await expect(page.locator(".picket[data-locked]")).toHaveCount(0);
+  await pickHouse(page, "Grand mansion");
   // Everything comes along, but the garden has room for five machines.
   const machines = page.locator(".tile[aria-pressed]");
   await expect(page.locator(".tile")).toHaveCount(39);
@@ -53,7 +54,7 @@ test("free play opens the last house, with any tool and free calls", async ({ pa
   // All choices are still there after a reload.
   await page.reload();
   await button(page, "Free play").click();
-  await button(page, "Grand mansion").click();
+  await pickHouse(page, "Grand mansion");
   await expect(packed("laser")).toHaveAttribute("aria-pressed", "true");
   await expect(packed("catapult")).toHaveAttribute("aria-pressed", "false");
   await expect(sky).toHaveAttribute("aria-current", "true");
@@ -62,7 +63,7 @@ test("free play opens the last house, with any tool and free calls", async ({ pa
   await button(page, "Start the fight").click();
   await expect.poll(() => state(page)).toMatchObject({ house: true, coins: 0 });
   await page.mouse.click(400, 300, { button: "right" });
-  const tools = page.locator(".tools-window").locator(".place, .tile, .member, .stock");
+  const tools = page.locator(".tools-window").locator(".place, .thing, .member, .stock");
   await expect(tools).toHaveCount(37);
   // A click there would move the mouse, and so turn the player.
   await button(page, /^Wrecking ball/).press("Enter");
@@ -83,6 +84,6 @@ test("free play opens the last house, with any tool and free calls", async ({ pa
   await button(page, "Leave this fight").click();
   await button(page, "Back").click();
   await button(page, "Pick a house").click();
-  await expect(page.locator(".lot:not([aria-disabled])")).toHaveCount(1);
+  await expect(page.locator(".picket:not([data-locked])")).toHaveCount(1);
   await expect(page.locator(".coins")).toContainText("7");
 });

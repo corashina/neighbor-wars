@@ -1,5 +1,6 @@
 //! Project commands. Run `cargo xtask` for the list.
 
+mod pictures;
 mod serve;
 mod unused;
 mod web;
@@ -11,7 +12,8 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const HELP: &str = "\
 cargo xtask web [CRATE]           build one browser crate into dist/CRATE (default: wars_app)
 cargo xtask web --all             build every crate that has a web/index.html
-cargo xtask serve [CRATE] [PORT]  serve dist/CRATE on this computer (default port: 8080)";
+cargo xtask serve [CRATE] [PORT]  serve dist/CRATE on this computer (default port: 8080)
+cargo xtask pictures [NAME,...]    let the game draw the pictures for its menus again";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -33,6 +35,8 @@ fn run(args: &[&str]) -> Result<()> {
         ["web"] => web::build(root, "wars_app"),
         ["web", "--all"] => web::build_all(root),
         ["web", package] => web::build(root, package),
+        ["pictures"] => pictures::take(root, None),
+        ["pictures", only] => pictures::take(root, Some(only)),
         ["serve"] => serve::serve(&root.join("dist/wars_app"), 8080),
         ["serve", package] => serve::serve(&root.join("dist").join(package), 8080),
         ["serve", package, port] => serve::serve(&root.join("dist").join(package), port.parse()?),
