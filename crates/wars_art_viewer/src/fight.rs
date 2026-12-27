@@ -7,6 +7,7 @@ use crate::scenes::{self, ARMS, FAMILY, Scene};
 use crate::sky::Sky;
 use glam::{Quat, Vec3};
 use wars_art::palette;
+use wars_art::scenery::Scenery;
 use wars_core::{GRAVITY, Owner};
 use wars_levels::{House, Plot};
 use wars_render::{
@@ -36,7 +37,7 @@ pub struct Fight {
     /// How many tiles of the sky to paint in a frame. The game paints one.
     pub clouds: f32,
     pub sky: Sky,
-    renderer: Renderer,
+    pub renderer: Renderer,
     sim: Sim,
     materials: Vec<PieceMaterial>,
     mesh: SoilMesh,
@@ -99,6 +100,7 @@ impl Fight {
             fence_height: plot.fence_height,
             sites,
         });
+        renderer.set_scenery(Scenery::default());
         let slabs = level::slabs(&sim);
         let mut yours: Vec<Piece> = slabs
             .into_iter()

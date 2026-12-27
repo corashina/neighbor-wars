@@ -11,8 +11,7 @@ const COUNT: f32 = 46.0;
 /// Length in metres.
 const LONG: [f32; 2] = [0.09, 0.17];
 
-/// Leaves for everything green in `mesh`. Each gets the number of the thing that it grows on, and
-/// thing 0, the land beyond the fence, gets none.
+/// Leaves for everything green in `mesh`. Each gets the number of the thing that it grows on.
 pub fn leaves(mesh: &Mesh) -> Mesh {
     let mut out = Mesh::new();
     let mut rng = Rng::new(613);
@@ -20,7 +19,7 @@ pub fn leaves(mesh: &Mesh) -> Mesh {
     for t in mesh.indices.chunks_exact(3) {
         let corners = [0, 1, 2].map(|i| &mesh.vertices[t[i] as usize]);
         let info = corners[0].info;
-        if info[0] != Material::Leaves as u8 || (info[1], info[3]) == (0, 0) {
+        if info[0] != Material::Leaves as u8 {
             continue;
         }
         let [a, b, c] = corners.map(|v| v.position());

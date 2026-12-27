@@ -14,12 +14,6 @@ pub fn beach_house(house: &House) -> Home {
         plants: 0.25,
         fence: Fence::Rope,
         trees: Trees::Palms,
-        land: Land {
-            near: p::PIPE_WATER.mix(p::ROOF_SEA, 0.55),
-            far: p::PIPE_WATER.mix(p::WALL_LILAC, 0.45),
-            hills: 0.0,
-            neighbours: 0.0,
-        },
         clutter: false,
         ..Grounds::default()
     };

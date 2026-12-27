@@ -2,6 +2,7 @@
 //! can begin while the player still looks at the neighbour in a menu. It knows nothing about the
 //! browser.
 
+use wars_art::scenery::Scenery;
 use wars_guide::Lessons;
 use wars_levels::{House, Rules};
 use wars_sim::{Sim, SimBuilder};
@@ -12,6 +13,8 @@ use crate::{Helper, Playing, View};
 pub struct Loading {
     /// The house whose sky is over the fight.
     sky: String,
+    /// What lies beyond the fences.
+    scenery: Scenery,
     stage: Stage,
     /// Set once the player wants to fight.
     start: Option<Start>,
@@ -52,13 +55,14 @@ pub enum Progress {
 }
 
 impl Loading {
-    /// `sky` is the id of the house whose sky is over the fight. `old` is the last fight at the same
+    /// `sky` is the id of the house whose sky is over the fight, and `scenery` lies around it. `old` is the last fight at the same
     /// houses, if there is one. That saves some work.
     #[must_use]
-    pub fn new(sky: &str, old: Option<Sim>) -> Self {
+    pub fn new(sky: &str, scenery: Scenery, old: Option<Sim>) -> Self {
         let builder = old.map_or_else(SimBuilder::default, SimBuilder::again);
         Self {
             sky: sky.to_owned(),
+            scenery,
             stage: Stage::Build(Box::new(builder)),
             start: None,
             sign_due: false,
@@ -92,7 +96,7 @@ impl Loading {
                 Some(sim) => (Stage::Built(Box::new(sim)), Progress::More),
             },
             (Stage::Built(sim), Some(view)) => {
-                view.load(houses, &self.sky);
+                view.load(houses, &self.sky, self.scenery);
                 (Stage::Plan(sim), Progress::More)
             }
             (Stage::Plan(mut sim), Some(view)) => {
