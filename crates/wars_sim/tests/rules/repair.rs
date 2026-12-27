@@ -57,6 +57,8 @@ fn planks_close_a_hole_and_hold() {
         wait(&mut sim, 1.0);
     }
     assert_eq!(near(&sim, at), []);
+    let won_back = damage - sim.damage_share(Owner::Neighbour);
+    assert!(won_back > 0.0, "planks are worth it: {won_back}");
     let patched = |sim: &Sim| {
         (0..sim.pieces().len())
             .filter(|i| sim.piece_patched(*i))
@@ -65,8 +67,7 @@ fn planks_close_a_hole_and_hold() {
     let before = patched(&sim);
     wait(&mut sim, 10.0);
     assert_eq!(patched(&sim), before, "planks hold");
-    assert!(sim.damage_share(Owner::Neighbour) >= damage);
-    assert!(sim.damage_share(Owner::Neighbour) < damage + 0.03);
+    assert!(sim.damage_share(Owner::Neighbour) < damage);
     // They are weaker than the wall was, and what falls twice counts once.
     let planks: Vec<bool> = (0..sim.pieces().len())
         .map(|i| sim.piece_patched(i))
@@ -84,4 +85,13 @@ fn planks_close_a_hole_and_hold() {
     }
     let share = sim.damage_share(Owner::Neighbour);
     assert!(share <= lost / all + 1e-4, "{share} of {}", lost / all);
+    // New planks at the same place win nothing back, so nobody can hold a house up for ever.
+    let again = near(&sim, at)
+        .into_iter()
+        .find(|hole| hole.pieces.iter().all(|&i| planks[i]));
+    let again = again.expect("a hole where planks were");
+    let before = sim.damage_share(Owner::Neighbour);
+    assert!(sim.patch(again.id));
+    wait(&mut sim, 1.0);
+    assert!(sim.damage_share(Owner::Neighbour) >= before);
 }

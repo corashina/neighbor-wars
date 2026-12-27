@@ -213,5 +213,10 @@ pub(crate) fn facing(world: &impl World, foe: Owner, at: Vec3) -> Vec3 {
 
 /// Whether a place is on the house and not on rubble or the lawn.
 pub(crate) fn stands(at: Vec3, foe: Owner) -> bool {
-    Owner::of_side(at.z) == foe && at.z.abs() > FRONT && at.y > RUBBLE
+    in_house(at, foe) && at.y > RUBBLE
+}
+
+/// Whether a place is where the house is or was, and not before it.
+pub(crate) fn in_house(at: Vec3, foe: Owner) -> bool {
+    Owner::of_side(at.z) == foe && at.z.abs() > FRONT
 }

@@ -173,6 +173,16 @@ pub struct Threat {
     pub seconds: f32,
 }
 
+/// Something that the player did well, and what it paid. For [`Ui::praise`](crate::dom::Ui).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "the names say it all")]
+pub enum Praise {
+    /// A block at the right moment.
+    Block { coins: u32 },
+    /// So many tools have hit the same place, one soon after the other.
+    Combo { tools: u32, coins: u32 },
+}
+
 /// Why nothing happened. For [`Ui::refuse`](crate::dom::Ui).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(missing_docs, reason = "the names say it all")]

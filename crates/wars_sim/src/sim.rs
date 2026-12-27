@@ -533,7 +533,8 @@ impl Sim {
         self.soil.take_changed(limit)
     }
 
-    /// Share of a house that has come down, from 0 to 1. Footings do not count.
+    /// Share of a house that has come down, from 0 to 1. Footings do not count. It goes down a little
+    /// when planks close a hole, see [`Sim::patch`].
     #[must_use]
     pub fn damage_share(&self, owner: Owner) -> f32 {
         self.house.damage_share[owner.index()]
@@ -708,8 +709,8 @@ impl Sim {
         self.house.holes()
     }
 
-    /// Closes the hole with this [`Hole::id`]. The damage stays as it is. Returns false when that
-    /// hole is not there any more.
+    /// Closes the hole with this [`Hole::id`]. As long as the planks hold, half of the damage there is
+    /// won back, but only once at each place. Returns false when that hole is not there any more.
     pub fn patch(&mut self, hole: usize) -> bool {
         self.house.patch(hole)
     }

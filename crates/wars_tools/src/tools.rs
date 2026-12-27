@@ -13,6 +13,7 @@ use crate::{
     calls::Vehicle,
     catapult::{Done, LET_GO_REACH},
     clouds::{Cloud, Clouds},
+    combo::Combos,
     defence::rolls,
     gadget, over,
     repair::{Progress, Work},
@@ -286,6 +287,7 @@ pub struct Tools {
     paints: [Option<Paint>; 2],
     /// Where balloons burst since the last step.
     splats: Vec<Vec3>,
+    combos: Combos,
     /// Seconds for which each side is quick after a good sausage.
     fed: [f32; 2],
     /// Coins for what the car of each side brought home.
@@ -348,6 +350,7 @@ impl Tools {
             swings: [None, None],
             paints: [None, None],
             splats: Vec::new(),
+            combos: Combos::default(),
             fed: [0.0; 2],
             sold: [0; 2],
             kits,
@@ -394,6 +397,7 @@ impl Tools {
         self.orders.clear();
         self.events.clear();
         self.drop_lost();
+        self.combos.step();
         self.attacks.follow(&world.flying(), world);
         self.splash(&crew, world);
         self.jobs.clear();
@@ -484,6 +488,7 @@ impl Tools {
                 self.paints[foe.other().index()] = Some(paint);
                 let owner = foe.other();
                 self.events.push(Event::Splashed { owner, at });
+                self.hit_house(owner, Load::Balloon, at);
             }
         }
         for owner in Owner::BOTH {
@@ -601,11 +606,12 @@ impl Tools {
         self.swings[side.other().index()]
     }
 
-    /// The coins that a side has got from its tools in this fight: for blocks, and for what its car
-    /// brought home.
+    /// The coins that a side has got from its tools in this fight: for blocks, for combos, and for
+    /// what its car brought home.
     #[must_use]
     pub fn earned(&self, owner: Owner) -> u32 {
-        self.attacks.coins[owner.index()] + self.sold[owner.index()]
+        let i = owner.index();
+        self.attacks.coins[i] + self.combos.coins[i] + self.sold[i]
     }
 
     /// Everything on this side that a car can take.
@@ -766,7 +772,12 @@ impl Tools {
             events: &mut self.events,
             effects: &mut self.effects,
         };
+        let before = cx.orders.len();
         slot.gadget.step(&input, &mut cx);
+        let item = slot.item;
+        for order in &self.orders[before..] {
+            self.events.extend(self.combos.works(owner, item, order));
+        }
     }
 
     /// Whether another tool of the same side has a cloud over the other house, where only one fits.
@@ -1000,6 +1011,12 @@ impl Tools {
                 slot.gadget.landed(load, at);
             }
         }
+    }
+
+    /// Tells the tools that something of this person hit a wall or a roof.
+    pub fn hit_house(&mut self, owner: Owner, load: Load, at: Vec3) {
+        let combo = self.combos.landed(owner, load, at);
+        self.events.extend(combo);
     }
 
     /// Tells the tools that something went off.

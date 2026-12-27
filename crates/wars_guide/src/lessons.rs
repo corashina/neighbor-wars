@@ -40,6 +40,8 @@ pub enum Lesson {
     /// The same for the butterfly net and the rug.
     Catch,
     Pull,
+    /// Why the last hit paid extra.
+    Combo,
     /// The barbecue and the party speaker. The car has a card for as long as it is out.
     Cook,
     Party,
@@ -48,7 +50,7 @@ pub enum Lesson {
 }
 
 impl Lesson {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Dodge,
         Self::Hit,
         Self::Stuck,
@@ -67,6 +69,7 @@ impl Lesson {
         Self::Block,
         Self::Catch,
         Self::Pull,
+        Self::Combo,
         Self::Cook,
         Self::Party,
         Self::Tools,
@@ -94,6 +97,7 @@ impl Lesson {
             Self::Block => "block",
             Self::Catch => "catch",
             Self::Pull => "pull",
+            Self::Combo => "combo",
             Self::Cook => "cook",
             Self::Party => "party",
         }

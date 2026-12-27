@@ -143,7 +143,10 @@ impl Sky {
             | Event::Nailed { at, .. }
             | Event::Propped { at, .. } => tell(Fight::Mended { at: at.into() }),
             // See `used`.
-            Event::Used { .. } | Event::Blocked { .. } | Event::Sold { .. } => {}
+            Event::Used { .. }
+            | Event::Blocked { .. }
+            | Event::Combo { .. }
+            | Event::Sold { .. } => {}
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {
                 let pitch = match who {

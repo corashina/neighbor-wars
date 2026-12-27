@@ -310,9 +310,16 @@ impl Fight {
                     }
                     Seen::Cracking { .. } => self.cracked = true,
                     Seen::Hit {
-                        kind, at, material, ..
+                        kind,
+                        owner,
+                        at,
+                        material,
+                        ..
                     } => {
                         self.hits.push((kind, material.is_some()));
+                        if material.is_some() {
+                            self.tools.hit_house(owner, load(kind), at);
+                        }
                         self.landed.push(at);
                         if let MissileKind::Furniture(parcel) = kind {
                             self.tools.hit(Load::Furniture(parcel), at);

@@ -305,9 +305,16 @@ impl Fight {
         for event in self.sim.events() {
             match *event {
                 Event::Hit {
-                    kind, at, owner, ..
+                    kind,
+                    at,
+                    owner,
+                    material,
+                    ..
                 } if playing => {
                     self.tools.hit(load(kind), at);
+                    if material.is_some() {
+                        self.tools.hit_house(owner, load(kind), at);
+                    }
                     let over = Owner::of_side(at.z) == Owner::Neighbour;
                     if owner == Owner::You && over {
                         self.rival.landed(at);
@@ -634,6 +641,9 @@ impl Fight {
                 if self.lost_for > LAST_CHANCE {
                     self.winner = Some(Owner::Neighbour);
                 }
+            } else {
+                // Planks can still save a house that was just down.
+                self.lost_for = 0.0;
             }
         }
     }
