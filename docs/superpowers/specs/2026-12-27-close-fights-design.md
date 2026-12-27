@@ -193,3 +193,35 @@ Measured in 80 scripted fights with the houses of PR 140: gnomes 8.6 points, sli
 - `wars_rival` decides nothing about when. It only plays the warning (`Doing::Warning`) and what a person does in the move.
 - The copy of the pest controller picks the tool of the player that has done the most damage to their house so far. It copies only what one of the other nine moves or a single use of that tool can do.
 - The page shows the warning in the place of the attacks, with the name of the move, the seconds and the way to stop it.
+
+## 10. Contract of step 3
+
+What is not marked **[T]** in section 6 is a choice of the game designer.
+
+**Which rooms.** Only rooms of the main house count, never a garage or shed beside it. Each house has exactly one room of each kind. Where the name is missing, the first of these that the house has takes its place:
+
+| Kind | Names, best first |
+|---|---|
+| Kitchen | kitchen, galley |
+| Living | living, lounge, salon, parlour, den, spinning |
+| Bathroom | bathroom, washroom |
+| Bedroom | bedroom, bunks |
+
+**When.** The effect begins when the room falls for the first time (`RoomStatus::Fallen`) and lasts 60 seconds. It never comes back. Effects of different rooms run side by side. After a win nothing begins, and what runs ends.
+
+**What.**
+
+- Kitchen and bathroom: a wait that begins in these 60 seconds is 1.25 times as long. A wait that already runs stays as it is.
+- Living room: a call that is made in these 60 seconds takes 10 seconds longer until the next one can be made.
+- Bathroom: the pipe also wets the walls around it at once, so they are soft for a while, as after a hit with the hose.
+- Bedroom: whoever of this side falls in these 60 seconds lies there for 5 seconds. Family counts too.
+
+The same rule holds for both sides, and for the machines and calls of a special move it does not count.
+
+**The parts.**
+
+- `wars_core::RoomKind { Kitchen, Living, Bathroom, Bedroom }` with `ALL` in the order of the signs.
+- `wars_levels::House::key_room(kind) -> &str`, the id of the room. A test checks all ten houses and all stages of the own cottage.
+- `Tools::lose_room(owner, kind, at)` from the page and the duel, `Tools::room_hurts(owner, kind) -> f32` with the seconds that are left, and `Event::Room { owner, kind, moment, at }` with `RoomMoment::{Lost, Over}`.
+- `Sim::lie_for(owner, seconds)` sets how long a person of this side lies on the ground.
+- `Fight::signs(owner) -> [RoomSign; 4]` for the display: `Whole`, `Cracks { left }`, `Hurts { left }` or `Lost`. `Fight::aims_at() -> Option<(Owner, RoomKind)>` is the room beside the aim.
