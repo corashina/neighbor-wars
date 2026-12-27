@@ -895,16 +895,8 @@ fn balusters(a: Vec3, b: Vec3, h: f32, trap: Option<f32>) -> Mesh {
     beam(
         &mut m,
         a + UP * (h - 0.02),
-        a + UP * (h + 0.06),
-        (0.42, 0.42),
-        1.0,
-        plain,
-    );
-    beam(
-        &mut m,
-        a + UP * (h + 0.06),
         a + UP * (h + 0.2),
-        (0.3, 0.3),
+        (0.42, 0.42),
         0.15,
         plain,
     );
@@ -917,11 +909,12 @@ fn balusters(a: Vec3, b: Vec3, h: f32, trap: Option<f32>) -> Mesh {
         1.0,
         plain,
     );
-    const COUNT: usize = 5;
+    const COUNT: usize = 4;
     let (p, q) = (a + v(0.16, 0.0, 0.0), b - v(0.16, 0.0, 0.0));
     for i in 0..COUNT {
         let at = p.lerp(q, (i as f32 + 0.5) / COUNT as f32);
-        let profile = [(0.05, 0.08), (0.3, 0.11), (0.78, 0.045), (h - 0.14, 0.085)];
+        // Few rings, because the fence is long and throws a shadow too.
+        let profile = [(0.05, 0.07), (0.36, 0.115), (h - 0.14, 0.05)];
         for w in profile.windows(2) {
             let [(y0, r0), (y1, r1)] = [w[0], w[1]];
             let sides = |y: f32, r: f32| {
