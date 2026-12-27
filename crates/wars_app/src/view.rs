@@ -8,9 +8,9 @@ use wars_core::{Owner, Who};
 use wars_feel::Sway;
 use wars_levels::{House, PartKind, Plot, Rules};
 use wars_render::{
-    Action, Animal, Burst, Catapult, Frame, Hands, Hold, Kind, Level, Mark, Person, Piece,
-    PieceKind, PieceMaterial, PieceVertex, Place, Plane, Renderer, Site, Soil, SoilVertex, Storm,
-    Thing, ThingKind,
+    Action, Animal, Burst, Catapult, Frame, Hands, Hold, Kind, Level, LightHelper, Mark, Person,
+    Piece, PieceKind, PieceMaterial, PieceVertex, Place, Plane, Renderer, Site, Soil, SoilVertex,
+    Storm, Thing, ThingKind,
 };
 use wars_rival::Doing;
 use wars_sim::{Furniture, MissileKind, Pose, STEP, Sim, SoilMesh, Solid, Vector};
@@ -127,6 +127,11 @@ impl View {
             limp: 0,
             smoke: 0.0,
         })
+    }
+
+    /// Lets somebody else follow the rays of light. Call it before a fight loads.
+    pub fn set_light_helper(&mut self, helper: Box<dyn LightHelper>) {
+        self.renderer.set_light_helper(helper);
     }
 
     /// Starts to show a new fight between yours and the neighbour's house, under the sky of the

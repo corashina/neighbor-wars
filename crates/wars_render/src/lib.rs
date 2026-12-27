@@ -40,6 +40,7 @@ mod trim;
 mod weather;
 mod zones;
 
+pub use daylight::{LightHelper, LightMaker};
 pub use dress::{Piece, PieceKind, PieceMaterial, PieceVertex, SoilVertex};
 pub use gl::Detail;
 pub use renderer::{Frame, Level, Person, Place, Renderer, Site, Stats};

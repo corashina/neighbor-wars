@@ -13,6 +13,7 @@ use web_sys::{
     WebGlContextAttributes, WebGlPowerPreference, Window,
 };
 
+use crate::light::LightWorker;
 use crate::menus::{Menus, Request};
 use crate::speaker::Speaker;
 use crate::view::Moment;
@@ -241,6 +242,10 @@ impl Page {
                 let _ = performance.mark("wars:first-frame");
             }
             self.speaker.start(&self.menus.settings());
+            match LightWorker::start() {
+                Ok(worker) => self.view.set_light_helper(Box::new(worker)),
+                Err(error) => web_sys::console::warn_2(&"No worker for the light:".into(), &error),
+            }
         } else {
             self.play_sound((elapsed_ms / 1000.0) as f32);
         }
