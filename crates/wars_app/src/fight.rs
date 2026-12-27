@@ -14,6 +14,7 @@ use wars_tools::{
 };
 
 use wars_render::Kind;
+use wars_ui::fight::RoomSign;
 
 use crate::{Dust, Family, Helper, Intent, neighbours, obstacles, tumble};
 
@@ -200,22 +201,6 @@ pub struct Fight {
     felled: [[bool; RoomKind::ALL.len()]; 2],
     /// Where you look.
     look: Vector,
-}
-
-/// How a room that matters is, for its sign on the display.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum RoomSign {
-    Whole,
-    /// It falls in `left` seconds, unless somebody holds it up.
-    Cracks {
-        left: f32,
-    },
-    /// It has fallen, and its owner feels that for `left` more seconds.
-    Hurts {
-        left: f32,
-    },
-    /// It has fallen, and that has no effect any more.
-    Lost,
 }
 
 /// What a win pays for, as it is at that moment.

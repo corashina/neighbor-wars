@@ -67,7 +67,7 @@ pub use mover::{Fate, Mover, Moving};
 pub use paint::Paint;
 pub use phone::{CALL_PRICE, Plane};
 pub use repair::{Job, JobKind, MOST_PLANKS, Use};
-pub use rooms::RoomMoment;
+pub use rooms::{HURTS, RoomMoment};
 pub use solid::Solid;
 pub use special::{Answer, Special, SpecialMoment, SpecialMove, SpecialState};
 pub use supply::{Lying, MOST_CARRIED, Supply};

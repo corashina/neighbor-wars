@@ -20,7 +20,7 @@ use crate::{
     neighbours,
 };
 
-/// News of a parcel stays for so many seconds.
+/// News of a parcel or a room stays for so many seconds.
 const NEWS: f32 = 5.0;
 
 pub struct Playing {
@@ -33,8 +33,9 @@ pub struct Playing {
     refusal: Option<Refusal>,
     praise: Option<Praise>,
     paint: Option<f32>,
-    /// What has happened to a parcel, and for how many seconds it is still news.
-    news: Option<(News, f32)>,
+    /// What has happened to a parcel or to rooms, and for how many seconds each is still news. The
+    /// first one shows, and the others wait for it.
+    news: Vec<(News, f32)>,
 }
 
 impl Playing {
@@ -61,7 +62,7 @@ impl Playing {
             refusal: None,
             praise: None,
             paint: None,
-            news: None,
+            news: Vec::new(),
             fight: Fight::new(sim, houses, rules, kits, seed),
         }
     }
@@ -79,16 +80,28 @@ impl Playing {
         self.hands.step(fight);
         self.lead.step(fight.tools());
         let used = fight.tool_events();
-        self.refusal = display::refusal(used).or(self.refusal);
+        self.refusal = display::refusal(used, fight.tools(), intent.tool).or(self.refusal);
         self.praise = display::praise(used).or(self.praise);
         self.paint = display::paint(used).or(self.paint);
-        if let Some((_, left)) = &mut self.news {
+        // On the ground the player reads how long they still lie there.
+        if fight.sim().down(Owner::You) <= 0.0
+            && let Some((_, left)) = self.news.first_mut()
+        {
             *left -= STEP;
         }
-        let news = display::news(used).map(|news| (news, NEWS));
-        self.news = news.or(self.news.filter(|(_, left)| *left > 0.0));
+        self.news.retain(|(_, left)| *left > 0.0);
+        for news in display::news(used) {
+            let is_room = |news: &News| matches!(news, News::RoomLost(..));
+            if is_room(&news) {
+                self.news.push((news, NEWS));
+            } else {
+                // A parcel does not wait, and only the latest about it counts.
+                self.news.retain(|(old, _)| is_room(old));
+                self.news.insert(0, (news, NEWS));
+            }
+        }
         if fight.winner().is_some() {
-            self.news = None;
+            self.news.clear();
             self.guide.rest();
         }
         self.guide.step(
@@ -152,10 +165,10 @@ impl Playing {
         self.refusal = Some(Refusal::NoUse(help));
     }
 
-    /// What has just happened to a parcel.
+    /// What has just happened to a parcel or a room.
     #[must_use]
     pub fn news(&self) -> Option<News> {
-        self.news.map(|(news, _)| news)
+        self.news.first().map(|(news, _)| *news)
     }
 
     /// What the player did well, once.

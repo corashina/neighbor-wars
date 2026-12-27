@@ -13,11 +13,12 @@ use crate::arsenal::{PLANKS, role};
 use crate::controls::{Controls, GameAction};
 use crate::fight::{
     AimValue, CueValue, Earnings, FightValues, FightView, HouseValues, Line, MAX_THREATS, Named,
-    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, SpecialValues,
-    Stop, ThreatValues, Tool, ToolValues,
+    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, RoomValue, Row, STEPS,
+    SpecialValues, Stop, ThreatValues, Tool, ToolValues,
 };
 use crate::screens::Pick;
 use crate::text::{self, KeyLayout, fight as words, heading};
+use wars_core::RoomKind;
 use wars_gear::Shop;
 use wars_levels::Role;
 use wars_tools::{Control, Help, Item, Supply};
@@ -33,6 +34,11 @@ const CORNERS: &str = "M22 36V22h14M64 22h14v14M78 64v14H64M36 78H22V64";
 const CROSS: &str = "M34 34l32 32M66 34 34 66";
 /// A crack through a wall, in a square of 40.
 const CRACK: &str = "M23 3 15 16 25 21 13 37";
+/// Around the sign of a room, from the middle of its upper edge.
+const RIM: &str = "M20 1h14a5 5 0 0 1 5 5v28a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z";
+const SLASH: &str = "M36 4 4 36";
+/// A crack that comes in from two corners of a sign, so that the picture stays clear.
+const SPLIT: &str = "M29 0 26 7 34 10 31 19M10 40l3-7-8-3 3-9";
 /// Points away from the middle of the screen, to where an attack lands.
 const BEARING: &str = "M20 6 34 28 20 22 6 28z";
 
@@ -89,6 +95,8 @@ pub(super) struct FightDisplay {
     line_key: HtmlElement,
     line_text: Element,
     aim: Element,
+    /// The room that the player aims at, by [`RoomKind::index`].
+    aims_at: [Sign; RoomKind::ALL.len()],
     power: Element,
     cue: Element,
     praise: HtmlElement,
@@ -113,10 +121,18 @@ struct House {
     name: &'static str,
     left: HtmlElement,
     share: Element,
+    rooms: [Sign; RoomKind::ALL.len()],
     crack: HtmlElement,
     cracking: Element,
     shelter: HtmlElement,
     sheltered: Element,
+}
+
+/// The sign of a room that matters, without a word.
+struct Sign {
+    root: HtmlElement,
+    /// Runs out while the owner feels that the room is gone.
+    rim: Element,
 }
 
 /// One of the three things in a parcel.
@@ -241,6 +257,14 @@ impl FightDisplay {
         let power = [("class", "ring fill"), ("d", RING), ("pathLength", "100")];
         let power = add_shape(&aim, "path", &power)?;
 
+        let beside = add(&root, "div", "aims-at")?;
+        // It changes with every look, and both houses say how their rooms are.
+        beside.set_attribute("aria-hidden", "true")?;
+        let aims_at = Sign::all(&beside)?;
+        for sign in &aims_at {
+            sign.root.set_hidden(true);
+        }
+
         let praise = add_html(&root, "p", "panel praise")?;
         let praise_words = add(&praise, "b", "")?;
         pictures::icon(&praise, "icon", pictures::COIN)?;
@@ -287,6 +311,7 @@ impl FightDisplay {
             line_key,
             line_text,
             aim,
+            aims_at,
             power,
             cue,
             praise,
@@ -419,6 +444,13 @@ impl FightDisplay {
         }
         if changed(&values, shown, |v| v.aim) {
             self.show_aim(values.aim)?;
+        }
+        if changed(&values, shown, |v| v.aims_at) {
+            for (sign, kind) in self.aims_at.iter().zip(RoomKind::ALL) {
+                let room = values.aims_at.filter(|(at, _)| *at == kind);
+                sign.root.set_hidden(room.is_none());
+                room.map(|(_, room)| sign.show(room)).transpose()?;
+            }
         }
         if changed(&values, shown, |v| (v.prompt, v.haul)) {
             self.show_prompt(values.prompt, values.haul)?;
@@ -597,10 +629,8 @@ impl FightDisplay {
         };
         self.aim.set_attribute("data-aim", kind)?;
         if let AimValue::Power(steps) = aim {
-            let percent = f32::from(steps) / f32::from(STEPS) * 100.0;
-            // The gap is longer than the ring, so no second piece shows.
-            let dashes = format!("{percent} 200");
-            self.power.set_attribute("stroke-dasharray", &dashes)?;
+            self.power
+                .set_attribute("stroke-dasharray", &dashes(steps))?;
         }
         Ok(())
     }
@@ -623,8 +653,10 @@ impl House {
         let root = add(parent, "div", &format!("home {side}"))?;
         root.set_attribute("role", "img")?;
         pictures::icon(&root, "icon", pictures::HOME)?;
-        let bar = add(&root, "div", "bar")?;
+        let health = add(&root, "div", "health")?;
+        let bar = add(&health, "div", "bar")?;
         let left = add_html(&bar, "i", "")?;
+        let rooms = Sign::all(&add(&health, "div", "rooms")?)?;
         let share = add(&root, "b", "share")?;
         let crack = add_html(&root, "span", "crack")?;
         let wall = add_svg(&crack, "", "0 0 40 40")?;
@@ -638,6 +670,7 @@ impl House {
             name,
             left,
             share,
+            rooms,
             crack,
             cracking,
             shelter,
@@ -652,6 +685,12 @@ impl House {
             .set_property("transform", &format!("scaleX({width})"))?;
         self.share
             .set_text_content(Some(&words::left(now.left_percent)));
+        for (index, sign) in self.rooms.iter().enumerate() {
+            let room = now.rooms[index];
+            if before.map(|before| before.rooms[index]) != Some(room) {
+                sign.show(room)?;
+            }
+        }
         self.crack.set_hidden(now.cracking == 0);
         self.cracking
             .set_text_content(Some(&now.cracking.to_string()));
@@ -664,6 +703,40 @@ impl House {
         self.root.set_attribute("aria-label", &label)?;
         if before.is_some_and(|before| now.left_percent < before.left_percent) {
             kick(&self.root)?;
+        }
+        Ok(())
+    }
+}
+
+impl Sign {
+    /// One for each room, in the order of [`RoomKind::ALL`].
+    fn all(parent: &Element) -> Result<[Self; RoomKind::ALL.len()], JsValue> {
+        let [kitchen, living, bathroom, bedroom] =
+            RoomKind::ALL.map(|kind| Self::new(parent, kind));
+        Ok([kitchen?, living?, bathroom?, bedroom?])
+    }
+
+    fn new(parent: &Element, kind: RoomKind) -> Result<Self, JsValue> {
+        let root = add_html(parent, "span", "room")?;
+        pictures::icon(&root, "icon", pictures::room(kind))?;
+        let marks = add_svg(&root, "marks", "0 0 40 40")?;
+        add_shape(&marks, "path", &[("class", "split"), ("d", SPLIT)])?;
+        add_shape(&marks, "path", &[("class", "slash"), ("d", SLASH)])?;
+        let rim = [("class", "rim"), ("d", RIM), ("pathLength", "100")];
+        let rim = add_shape(&marks, "path", &rim)?;
+        Ok(Self { root, rim })
+    }
+
+    fn show(&self, room: RoomValue) -> Drawn {
+        let state = match room {
+            RoomValue::Whole => "whole",
+            RoomValue::Cracks => "cracks",
+            RoomValue::Hurts(_) => "hurts",
+            RoomValue::Lost => "lost",
+        };
+        self.root.set_attribute("data-room", state)?;
+        if let RoomValue::Hurts(steps) = room {
+            self.rim.set_attribute("stroke-dasharray", &dashes(steps))?;
         }
         Ok(())
     }
@@ -893,6 +966,13 @@ fn changed<T: PartialEq>(
     value: fn(&FightValues) -> T,
 ) -> bool {
     shown.is_none_or(|shown| value(shown) != value(values))
+}
+
+/// Draws only a part, given in [`STEPS`], of a line that is 100 long.
+fn dashes(steps: u8) -> String {
+    let percent = f32::from(steps) / f32::from(STEPS) * 100.0;
+    // The gap is longer than the line, so no second piece shows.
+    format!("{percent} 200")
 }
 
 /// Shrinks an element to a part given in [`STEPS`].

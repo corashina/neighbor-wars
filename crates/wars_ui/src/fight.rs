@@ -4,8 +4,8 @@
 //! The game fills in a [`FightView`] every frame. [`FightValues`] rounds it to what a player could
 //! see, so the page is only touched when something visible changed.
 
-use wars_core::Owner;
-use wars_tools::{Answer, Cooking, Item, Special, SpecialMove, SpecialState};
+use wars_core::{Owner, RoomKind};
+use wars_tools::{Answer, Cooking, HURTS, Item, Special, SpecialMove, SpecialState};
 pub use wars_tools::{Cue, Help, Supply, Tool};
 
 use crate::controls::GameAction;
@@ -85,6 +85,26 @@ impl ToolView {
     }
 }
 
+/// How a room that matters is.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum RoomSign {
+    /// It stands.
+    #[default]
+    Whole,
+    /// It cracks.
+    Cracks {
+        /// Seconds until it falls, unless somebody holds it up.
+        left: f32,
+    },
+    /// It has fallen, and its owner feels that.
+    Hurts {
+        /// Seconds until they feel it no more.
+        left: f32,
+    },
+    /// It has fallen, and that has no effect any more.
+    Lost,
+}
+
 /// How one of the houses is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct HouseView {
@@ -94,6 +114,8 @@ pub struct HouseView {
     pub cracking: u8,
     /// Seconds for which nothing can break it, or 0.
     pub sheltered: f32,
+    /// The rooms that matter, in the order of [`RoomKind::ALL`].
+    pub rooms: [RoomSign; RoomKind::ALL.len()],
 }
 
 /// What the middle of the screen has to show.
@@ -256,6 +278,8 @@ pub enum Refusal {
     Full(Item),
     PlaneOnItsWay,
     LineBusy,
+    /// Whoever came has left, but without a living room the next call has to wait.
+    LineDamaged,
     NothingToSuck,
     NoMetal,
     AnimalsOut,
@@ -273,7 +297,7 @@ pub enum Refusal {
     NoUse(Help),
 }
 
-/// What has just happened to a parcel. The line above the row tells it for a few seconds.
+/// What has just happened to a parcel or to a room that matters. The line above the row tells it for a few seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum News {
     /// It hangs on its parachute, for this side.
@@ -282,6 +306,8 @@ pub enum News {
     Smashed(Owner),
     /// The neighbour took this out of theirs. What the player takes shows without words.
     TheyPicked(Help),
+    /// This side has lost a room, and feels it for a while.
+    RoomLost(Owner, RoomKind),
 }
 
 /// What support tools do to the player for a while.
@@ -316,6 +342,8 @@ pub struct FightView<'a> {
     pub tools: &'a [ToolView],
     /// What the middle of the screen shows.
     pub aim: Aim,
+    /// The room that matters that the player aims at, in either house.
+    pub aims_at: Option<(Owner, RoomKind)>,
     /// What the use key does here, and the part that is done, 0 to 1.
     pub prompt: Option<(Prompt, f32)>,
     /// The attacks on the player's side, the most urgent one first.
@@ -332,7 +360,7 @@ pub struct FightView<'a> {
     pub leads_to: Option<Pick>,
     /// What a support tool does to the player now.
     pub mood: Option<Mood>,
-    /// What has just happened to a parcel.
+    /// What has just happened to a parcel or a room.
     pub news: Option<News>,
     /// While the player's parcel is open: whether each of [`Help::ALL`] would do something.
     pub helps: Option<[bool; Help::ALL.len()]>,
@@ -353,6 +381,7 @@ impl Default for FightView<'_> {
             haul: None,
             tools: &[],
             aim: Aim::Look,
+            aims_at: None,
             prompt: None,
             threats: [None; MAX_THREATS],
             special: None,
@@ -368,6 +397,28 @@ impl Default for FightView<'_> {
     }
 }
 
+/// A [`RoomSign`] rounded to what the player can see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(missing_docs, reason = "same as `RoomSign`")]
+pub enum RoomValue {
+    Whole,
+    Cracks,
+    /// Holds 1 to [`STEPS`], the part of the time that is left.
+    Hurts(u8),
+    Lost,
+}
+
+impl From<RoomSign> for RoomValue {
+    fn from(sign: RoomSign) -> Self {
+        match sign {
+            RoomSign::Whole => Self::Whole,
+            RoomSign::Cracks { .. } => Self::Cracks,
+            RoomSign::Hurts { left } => Self::Hurts(steps(left / HURTS).max(1)),
+            RoomSign::Lost => Self::Lost,
+        }
+    }
+}
+
 /// A [`HouseView`] rounded to what the player can see.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HouseValues {
@@ -377,6 +428,8 @@ pub struct HouseValues {
     pub cracking: u8,
     /// Whole seconds for which nothing can break it.
     pub sheltered: u8,
+    /// The rooms that matter, in the order of [`RoomKind::ALL`].
+    pub rooms: [RoomValue; RoomKind::ALL.len()],
 }
 
 impl HouseValues {
@@ -386,6 +439,7 @@ impl HouseValues {
             left_percent,
             cracking: if left_percent == 0 { 0 } else { house.cracking },
             sheltered: whole_seconds(house.sheltered),
+            rooms: house.rooms.map(RoomValue::from),
         }
     }
 
@@ -519,7 +573,7 @@ pub enum Line {
     Refused(Refusal),
     /// The player has to dance.
     Dances,
-    /// What has just happened to a parcel.
+    /// What has just happened to a parcel or a room.
     News(News),
     /// What the call in the hand needs.
     Call(Item, PhoneLine),
@@ -643,6 +697,8 @@ pub struct FightValues {
     pub haul: Option<Named>,
     pub row: Row,
     pub aim: AimValue,
+    /// The room that matters that the player aims at, and how it is.
+    pub aims_at: Option<(RoomKind, RoomValue)>,
     /// Holds the part that is done, 0 to [`STEPS`].
     pub prompt: Option<(Prompt, u8)>,
     pub threats: [Option<ThreatValues>; MAX_THREATS],
@@ -686,9 +742,22 @@ impl FightValues {
             }
             _ => Some(Line::Down(down_s)),
         };
+        let yours = HouseValues::new(view.yours, view.target);
+        let theirs = HouseValues::new(view.theirs, view.target);
+        // After a win no room matters any more.
+        let aims_at = view
+            .aims_at
+            .filter(|_| down_s == 0 && view.triumph_s.is_none());
         Self {
-            yours: HouseValues::new(view.yours, view.target),
-            theirs: HouseValues::new(view.theirs, view.target),
+            yours,
+            theirs,
+            aims_at: aims_at.map(|(owner, kind)| {
+                let house = match owner {
+                    Owner::You => yours,
+                    Owner::Neighbour => theirs,
+                };
+                (kind, house.rooms[kind.index()])
+            }),
             coins: view.coins,
             // Nothing breaks the player's house any more.
             planks: view.planks.filter(|_| view.triumph_s.is_none()),
@@ -854,11 +923,20 @@ mod tests {
         };
         assert_eq!(line(parcel, None), parcel.news.map(Line::News));
         assert_eq!(line(parcel, broken), line(view, broken));
-        let down = FightView {
-            down_s: 1.2,
+        let mut aims = FightView {
+            aims_at: Some((Owner::Neighbour, RoomKind::Living)),
             ..view
         };
+        // The rim around a sign shows until the very end.
+        aims.theirs.rooms[RoomKind::Living.index()] = RoomSign::Hurts { left: 0.1 };
+        let beside = FightValues::new(&aims, None).aims_at;
+        assert_eq!(beside, Some((RoomKind::Living, RoomValue::Hurts(1))));
+        let down = FightView {
+            down_s: 1.2,
+            ..aims
+        };
         assert_eq!(line(down, broken), Some(Line::Down(2)));
+        assert_eq!(FightValues::new(&down, None).aims_at, None);
 
         // What nobody can stop any more is no news, unless its machine can break.
         let stop = |special, state, has_answer| {

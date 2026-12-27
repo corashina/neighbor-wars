@@ -7,7 +7,7 @@ use wars_core::{Owner, RoomKind};
 use crate::{Item, STEP, Vec3, Way, over};
 
 /// Seconds for which the owner feels it.
-const HURTS: f32 = 60.0;
+pub const HURTS: f32 = 60.0;
 /// Waits that begin without a kitchen or a bathroom are this much longer.
 pub(crate) const SLOWER: f32 = 1.25;
 /// After a call without a living room, the next one of the same kind can be made so many seconds

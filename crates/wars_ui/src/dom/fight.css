@@ -11,13 +11,14 @@
 
 /* What both houses can still take, and below it what comes over the fence */
 .wars-ui .top { grid-area: top; display: flex; flex-direction: column; align-items: center; gap: .5em; }
-.wars-ui .score { display: flex; padding: .3em .8em; font-size: .9em; }
+.wars-ui .score { display: flex; padding: .3em .8em .25em; font-size: .9em; }
 .wars-ui .score .home { display: flex; align-items: center; gap: .7em; }
 .wars-ui .score .theirs { flex-direction: row-reverse; margin-left: .8em; padding-left: .8em; border-left: .07em solid var(--panel-line); }
 .wars-ui .score .icon { width: 1.3em; height: 1.3em; }
 .wars-ui .yours svg .roof { fill: var(--yours); }
 .wars-ui .theirs svg .roof { fill: var(--theirs); }
-.wars-ui .home .bar { width: 7em; height: .5em; background: rgb(255 255 255 / .2); border-radius: .25em; overflow: hidden; }
+.wars-ui .health { display: flex; flex-direction: column; gap: .25em; width: 7em; }
+.wars-ui .home .bar { height: .5em; background: rgb(255 255 255 / .2); border-radius: .25em; overflow: hidden; }
 .wars-ui .home .bar i { display: block; height: 100%; transform-origin: left; transition: transform .25s ease-out; }
 .wars-ui .home .share { min-width: 2.7em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .wars-ui .home.yours .bar i { background: var(--yours); }
@@ -27,6 +28,23 @@
 .wars-ui .score [data-low][data-kick=b] .bar { animation: low-b .5s ease-out; }
 @keyframes low-a { from { box-shadow: 0 0 0 .3em var(--yellow); } }
 @keyframes low-b { from { box-shadow: 0 0 0 .3em var(--yellow); } }
+/* The rooms that matter. The ground of a sign is light while the room stands and yellow with a crack
+   while it breaks. A lost room is dark and crossed out, and a rim runs out for as long as it hurts. */
+.wars-ui .rooms { display: flex; justify-content: space-between; }
+.wars-ui .room { position: relative; display: grid; place-items: center; width: 1.45em; height: 1.45em; background: var(--hand); border-radius: var(--radius-small); }
+.wars-ui .room .icon { width: 1.1em; height: 1.1em; }
+.wars-ui .room .icon path { stroke-width: 2.6; }
+.wars-ui .room .marks { position: absolute; inset: 0; }
+.wars-ui .room .marks path { fill: none; visibility: hidden; }
+.wars-ui .room[data-room=cracks] { background: var(--yellow); animation: cracks 1s steps(2, jump-none) infinite; }
+.wars-ui.no-flash .room[data-room=cracks] { animation: none; }
+@keyframes cracks { to { background: var(--paper); } }
+.wars-ui .room[data-room=cracks] .split { visibility: visible; stroke-width: 3.6; }
+.wars-ui .room:is([data-room=hurts], [data-room=lost]) { background: var(--locked); }
+.wars-ui .room:is([data-room=hurts], [data-room=lost]) .icon { filter: grayscale(1); opacity: .45; }
+.wars-ui .room:is([data-room=hurts], [data-room=lost]) .slash { visibility: visible; stroke-width: 3; }
+.wars-ui .room[data-room=hurts] .rim { visibility: visible; stroke: var(--accent); stroke-width: 6; stroke-linecap: butt; }
+
 /* Rooms that crack, and how many */
 .wars-ui .crack { display: flex; align-items: center; gap: .15em; color: var(--yellow); }
 .wars-ui .crack svg { width: 1.1em; height: 1.1em; }
@@ -107,6 +125,7 @@
 
 /* One line above the row: why nothing happened, or what a call needs */
 .wars-ui .advice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .2em .6em; max-width: 32em; padding: .3em .9em .4em; font-weight: 600; text-align: center; }
+.wars-ui .advice span { text-wrap: balance; }
 .wars-ui .advice b { font-weight: 700; color: var(--yellow); }
 .wars-ui .advice .cap { font-size: .85em; }
 /* The name of a tool, for a moment after it was taken */
@@ -155,6 +174,8 @@
 .wars-ui .aim[data-aim=mark] .line { stroke: var(--yellow); }
 .wars-ui .aim[data-aim=no] .dot { visibility: hidden; }
 .wars-ui .aim[data-aim=no] .cross { visibility: visible; }
+/* The room that the player aims at. The arrow around the aim fits in between. */
+.wars-ui .aims-at { position: absolute; left: calc(50% + 4.2em); top: 50%; translate: 0 -50%; }
 /* Turns around the aim, and points to where the next attack lands. */
 .wars-ui .bearing { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .wars-ui .bearing svg { position: absolute; left: -.9em; top: -4em; width: 1.8em; height: 1.8em; }
@@ -211,15 +232,22 @@
 /* A low window or large text: one line at a time, right above the row. */
 @container (max-height: 27em) {
   .wars-ui .fight { padding: .5em; }
+  .wars-ui .score { padding-block: .25em .2em; }
+  .wars-ui .health { gap: .2em; }
+  .wars-ui .home .room { width: 1.3em; height: 1.3em; }
+  /* One line of text instead of two. */
+  .wars-ui .advice { max-width: 100%; }
   .wars-ui .fight:has(.advice:not([hidden])) .prompt { display: none; }
   .wars-ui .prompt { top: auto; bottom: 5.15em; }
   .wars-ui .in-hand { display: none; }
   .wars-ui .aim { scale: .8; }
   .wars-ui .bearing { scale: .75; }
+  .wars-ui .aims-at { left: calc(50% + 3.2em); }
   /* Otherwise the corner would reach up to the aim. */
   .wars-ui .fight:has(.helps:not([hidden])) :is(.hints, .stock) { display: none; }
   .wars-ui .helps { font-size: .9em; padding: .3em; }
 }
 @container (max-width: 66em) and (max-height: 27em) {
+  .wars-ui .upper { row-gap: .2em; }
   .wars-ui .lower { grid-template-rows: auto minmax(7.4em, auto); }
 }

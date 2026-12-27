@@ -2,13 +2,13 @@
 //! Open the page with `#` and one of these names, such as `#phone`. `#won`, `#perfect`, `#street`,
 //! `#lost` and `#building` show the screens around a fight.
 
-use wars_core::{Owner, Relative};
+use wars_core::{Owner, Relative, RoomKind};
 use wars_tools::{Cue, Help, Item, Special, SpecialMove, SpecialState};
 use wars_ui::controls::GameAction;
 use wars_ui::family::{FamilyView, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, Named, News, Praise, Prompt, Refusal, SpecialView, Threat, Tool,
-    ToolState, ToolView,
+    Aim, FightView, HouseView, Named, News, Praise, Prompt, Refusal, RoomSign, SpecialView, Threat,
+    Tool, ToolState, ToolView,
 };
 use wars_ui::guide::{Height, Tip, Way, Word};
 use wars_ui::screens::{Ending, Pick};
@@ -45,6 +45,7 @@ const fn house(destroyed: f32, cracking: u8) -> HouseView {
         destroyed,
         cracking,
         sheltered: 0.0,
+        rooms: [RoomSign::Whole; 4],
     }
 }
 
@@ -54,6 +55,25 @@ const fn sheltered(house: HouseView, seconds: f32) -> HouseView {
         ..house
     }
 }
+
+/// A house with its kitchen, living room, bathroom and bedroom in these states.
+const fn with_rooms(house: HouseView, rooms: [RoomSign; 4]) -> HouseView {
+    HouseView { rooms, ..house }
+}
+
+/// Every state of a room, for each side.
+const YOUR_ROOMS: [RoomSign; 4] = [
+    RoomSign::Whole,
+    RoomSign::Cracks { left: 2.0 },
+    RoomSign::Hurts { left: 40.0 },
+    RoomSign::Lost,
+];
+const THEIR_ROOMS: [RoomSign; 4] = [
+    RoomSign::Hurts { left: 12.0 },
+    RoomSign::Lost,
+    RoomSign::Whole,
+    RoomSign::Cracks { left: 1.0 },
+];
 
 /// A tool whose next call costs nothing.
 const fn free(tool: ToolView) -> ToolView {
@@ -413,6 +433,55 @@ impl Sample {
                 threats: [Some(goats), None, None],
                 ..middle
             },
+            // The rooms that matter: all their states on both sides, what a loss costs, the sign beside
+            // the aim, and a phone without a living room. Everywhere else they are whole.
+            "rooms" => FightView {
+                yours: with_rooms(house(0.32, 1), YOUR_ROOMS),
+                theirs: with_rooms(house(0.41, 1), THEIR_ROOMS),
+                aims_at: Some((Owner::Neighbour, RoomKind::Bedroom)),
+                ..middle
+            },
+            "room-lost" | "their-room-lost" => {
+                let yours = name == "room-lost";
+                let owner = if yours { Owner::You } else { Owner::Neighbour };
+                let [kitchen, bedroom] = [RoomKind::Kitchen, RoomKind::Bedroom];
+                let mut rooms = [RoomSign::Whole; 4];
+                let kind = if yours { kitchen } else { bedroom };
+                rooms[kind.index()] = RoomSign::Hurts { left: 58.0 };
+                let mut view = middle;
+                let house = if yours {
+                    &mut view.yours
+                } else {
+                    &mut view.theirs
+                };
+                house.rooms = rooms;
+                view.news = Some(News::RoomLost(owner, kind));
+                view
+            }
+            "room-aim" => FightView {
+                aims_at: Some((Owner::Neighbour, RoomKind::Kitchen)),
+                threats: [
+                    Some(Threat {
+                        way: way(90, 6),
+                        ..stone
+                    }),
+                    None,
+                    None,
+                ],
+                aim: Aim::Power(0.6),
+                ..middle
+            },
+            "line-damaged" => {
+                refusal = Some(Refusal::LineDamaged);
+                FightView {
+                    yours: with_rooms(house(0.32, 0), {
+                        let mut rooms = [RoomSign::Whole; 4];
+                        rooms[RoomKind::Living.index()] = RoomSign::Hurts { left: 25.0 };
+                        rooms
+                    }),
+                    ..calling
+                }
+            }
             // The parcel: it comes, it can be opened, it is open, and what comes out of it.
             "parcel" | "at-parcel" => {
                 let there = name == "at-parcel";
@@ -458,9 +527,9 @@ impl Sample {
             },
             // Everything that can show at once.
             "crowded-special" => {
-                refusal = Some(Refusal::NoPlanks);
                 tip = Self::named("start")?.tip;
                 FightView {
+                    news: Some(News::RoomLost(Owner::Neighbour, RoomKind::Bedroom)),
                     special: special(Special::Cannon, None, Some(2.4), false),
                     ..Self::named("crowded")?.view
                 }
@@ -469,8 +538,8 @@ impl Sample {
                 refusal = Some(Refusal::NoUse(Help::Call));
                 tip = Self::named("start")?.tip;
                 FightView {
-                    yours: sheltered(house(0.55, 2), 14.0),
-                    theirs: sheltered(house(0.3, 11), 9.0),
+                    yours: with_rooms(sheltered(house(0.55, 2), 14.0), YOUR_ROOMS),
+                    theirs: with_rooms(sheltered(house(0.3, 11), 9.0), THEIR_ROOMS),
                     helps: Some([true, false, true]),
                     tools: FULL,
                     carried: [3, 6, 2],
@@ -481,8 +550,9 @@ impl Sample {
                 refusal = Some(Refusal::NoPlanks);
                 tip = Self::named("start")?.tip;
                 FightView {
-                    yours: house(0.55, 2),
-                    theirs: house(0.66, 11),
+                    yours: with_rooms(house(0.55, 2), YOUR_ROOMS),
+                    theirs: with_rooms(house(0.66, 11), THEIR_ROOMS),
+                    aims_at: Some((Owner::Neighbour, RoomKind::Bedroom)),
                     coins: 1284,
                     planks: Some(0),
                     aim: Aim::Mark { allowed: true },

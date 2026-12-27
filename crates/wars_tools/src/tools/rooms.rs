@@ -116,7 +116,8 @@ impl Tools {
     }
 
     /// The share that is left of the longer wait after such a call, once whoever came has left.
-    pub(super) fn line_waits(&self, owner: Owner, item: Item) -> Option<f32> {
+    #[must_use]
+    pub fn line_waits(&self, owner: Owner, item: Item) -> Option<f32> {
         let call = self.late_call(owner, item)?;
         (!self.is_out(owner, item)).then_some(call.left / LATER)
     }
