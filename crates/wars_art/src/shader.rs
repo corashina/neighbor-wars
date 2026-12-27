@@ -290,10 +290,10 @@ const vec3 SKY_LIGHT = vec3(0.66, 0.72, 0.80);
 const float DARKEST = 0.06;
 // Of the light that things throw back. The texture holds twice as much.
 const float BOUNCED = 0.28;
-// Of the colour of the lawn.
-const float LAWN = 0.62;
+// Of the colour of the lawn: less green than its paint, or it looks like neon in the sun.
+const vec3 LAWN = vec3(0.70, 0.56, 0.90);
 // Of the haze.
-const float HAZE = 0.7;
+const float HAZE = 0.6;
 // Depth in the shadow map from which a shadow has soft edges.
 const float FAR_THING = 0.07;";
 
@@ -530,7 +530,7 @@ void main() {
         // The sun shines through leaves and grass.
         if (kind == LEAVES || kind == GRASS || kind == SOFT) {
             float through = max(dot(-v, u_sun_dir), 0.0);
-            light += u_sun * vec3(0.34, 0.36, 0.10) * through * through * through * mix(0.25, 1.0, lit) * open;
+            light += u_sun * vec3(0.22, 0.26, 0.10) * through * through * through * mix(0.25, 1.0, lit) * open;
         }
 
         // The lamp of the room. Its shade keeps the light off the ceiling.

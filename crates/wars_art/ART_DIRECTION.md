@@ -224,7 +224,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 | Dark corners where things meet, up to 22 m away | `finish.rs` | no |
 | Shadows with softer edges the farther a thing is from its shadow | `shader.rs`, solid | no |
 | Fine grain on surfaces closer than 5 m, sharper floors at a slant | `shader.rs`, `gl.rs` | no |
-| God rays past roofs and trees, shafts from windows, a glow around lamps, a darker rim | `finish.rs` | no |
+| God rays past roofs and trees, shafts from windows, a glow around lamps and lit windows, a darker rim. Things close to the eye get few rays, and pale walls or sand no glow | `finish.rs` | no |
 
 - What a slow PC leaves out goes in two steps, first `AutoResolution::shapes` and then `AutoResolution::extras`, before the picture gets less sharp. So nothing that the player needs may depend on it.
 - [What each part costs, and how to measure it](../../docs/graphics-quality.md).
@@ -238,6 +238,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - A sky is one constant in `sky/skies.rs`: colours, sun or moon, clouds, extras and the light that it gives to the garden. `wars_homes::sky` says which house has it.
 - Compose a sky for the place where the player starts. From there the neighbour's house reaches from 32 degrees left to 12 degrees right, so the best part belongs to the right of it.
 - In the evening, at dawn and at night the sun or moon stands ahead and to the right. That puts the front of the house into the shade, so raise the light from sky and ground until the front keeps 60% of its brightness. The light comes from 25 to 40 degrees up, even if the drawn sun is lower. Otherwise shadows cover the whole plot.
+- The sky keeps its strong colours, but what is under it keeps its own: grass is green, a cream wall is cream, skin is skin. So `sun`, `sky` and `ground` of a `Daylight` are close to white, with only a hint of the sky: evening sun warm and its shade slightly cool, night cool. The strongest channel of `sun` is at most three times the weakest (linear). `beam` holds the full colour, for the rays in the air only.
 - Clouds are walked through in 3D and painted into a picture of the whole sky, a small part in each frame. Two finished pictures fade into each other while the next one is painted. Sun, moon, stars, northern lights and rainbow must stay sharp, so they are drawn in each frame.
 - Look at a new sky in `wars_art_viewer`, where `viewer.clouds(40)` paints it at once. Then look at a storm in front of it: one must still see it.
 

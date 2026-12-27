@@ -114,6 +114,14 @@ The northern lights of the glass villa cost most: 9% more in a view of mostly sk
 - **One grid of stars** with large and small ones, instead of two grids. It saved half of their 12 ms.
 - **The northern lights are made of sine waves.** Reading 3D noise for them cost three times as much.
 
+### Light under the skies
+
+Changed on 2026-12-27, so that the colour of the sky no longer covers house, lawn and people. Only numbers changed, and there is no new texture read or pass. With the grand mansion at 1280 x 720 in software, the middle of 5 rounds went from 225 to 226 ms at the plain level and from 311 to 312 at the rich one. Both are within the noise.
+
+- **Light on things is close to white** (`Daylight` in `sky/skies.rs`). The full colour of the sky is in `beam` and only tints the rays.
+- **Rays and shafts are weak in front of near things** and as strong as before in front of the sky (`finish.rs`). The veil also made the shaded fronts brighter, so the light from sky and ground is stronger instead. That helps the plain level too.
+- **Only what is almost white glows** below the sky: lamps and lit windows, from 0.94 instead of 0.84.
+
 ## Beyond the fence
 
 Added on 2026-12-27. The land beyond the fence was part of the garden and used the shader for solid things. Now it is a mesh of its own (`wars_art/src/scenery`, `wars_render/src/scenery.rs`) with a shader of its own (`scenery/look.rs`).
