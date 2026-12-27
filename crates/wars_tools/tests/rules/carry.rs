@@ -155,7 +155,7 @@ fn a_broken_machine_drops_what_lay_in_it() {
             None => fight.tools.catapult(YOU).middle(),
         };
         while fight.tools.readiness(YOU, item) != Readiness::Broken {
-            fight.tools.hit(wars_tools::Load::Stone, middle);
+            fight.tools.hit(wars_tools::Load::Stone, THEM, middle);
         }
         fight.run(1.5);
         assert_eq!(fight.tools.waiting(YOU, item).count(), 0);

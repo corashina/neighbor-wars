@@ -169,7 +169,9 @@ impl Sim {
         self.shine();
         self.shake_people();
         self.people.fall(&self.soil, &mut self.events);
-        if self.floods.step(&mut self.soil) {
+        let house = &self.house;
+        let dry = |at: Vector| house.is_sheltered(Owner::of_side(at.z));
+        if self.floods.step(&mut self.soil, dry) {
             self.house.soil_softened(&self.soil);
         }
         self.house.step(&self.soil, &mut self.events);
@@ -484,6 +486,9 @@ impl Sim {
 
     /// Takes the soil out of a ball. The moles use this, and so do tests.
     pub fn dig_at(&mut self, at: Vector, radius: f32) {
+        if self.house.is_sheltered(Owner::of_side(at.z)) {
+            return;
+        }
         let mut opened = Vec::new();
         self.soil.dig(at, radius, |cell| opened.push(cell));
         self.house.soil_opened(&self.soil, &opened, at);
@@ -509,6 +514,9 @@ impl Sim {
 
     /// Turns the soil in a ball to mud at once.
     pub fn turn_to_mud(&mut self, at: Vector, radius: f32) {
+        if self.house.is_sheltered(Owner::of_side(at.z)) {
+            return;
+        }
         if self.soil.soak(at, radius) {
             self.house.soil_softened(&self.soil);
         }
@@ -531,6 +539,12 @@ impl Sim {
     /// Everything is new at the start of a fight.
     pub fn take_changed_chunks(&mut self, limit: usize) -> Vec<usize> {
         self.soil.take_changed(limit)
+    }
+
+    /// While this is on, nothing breaks this house or the ground below it, and its cracking rooms
+    /// wait. What had come loose before still falls, and people can push the furniture.
+    pub fn shelter(&mut self, owner: Owner, on: bool) {
+        self.house.shelter(owner, on);
     }
 
     /// Share of a house that has come down, from 0 to 1. Footings do not count, and floors on

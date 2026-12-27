@@ -1,6 +1,9 @@
 //! Lets the neighbour fight a scripted player, with the real tools and two real houses that break.
 //! Shows how long fights take and who wins. The quick tests in `tests/rules/fight.rs` use the damage
 //! that this measures.
+//!
+//! For each house a second line has the parcels of both sides, in how many fights the lead changed,
+//! and how often whoever led at half time won. With `all`, the last lines have the sums.
 //! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
 //!
 //! The person who lives in the house plays it, with the tools that they bring. The player lives in
@@ -19,8 +22,8 @@ use wars_levels::{Campaign, House, Improvement, PartKind, Plot};
 use wars_rival::{Character, Command, Foe, Rival, Scene, Yard};
 use wars_sim::{Burst, Event as Seen, Missile, MissileKind, RoomStatus, Sim, Strike, Whirl};
 use wars_tools::{
-    BurstKind, Event, Flyer, Item, Job, JobKind, Kit, Load, Moment, Order, STEP, Tool, Tools,
-    Tuning, Vec3, Wall, Way, World,
+    BurstKind, Event, Flyer, GiftMoment, Help, Item, Job, JobKind, Kit, Load, Moment, Order, STEP,
+    Tool, Tools, Tuning, Vec3, Wall, Way, World,
 };
 
 const WIN: f32 = 0.7;
@@ -29,6 +32,11 @@ const COINS_FOR_A_HOUSE: f32 = 700.0;
 const KEPT: u32 = 350;
 /// Fights that take longer end without a winner, in seconds.
 const LIMIT: f32 = 900.0;
+
+/// Both damages are noted this often, in seconds, to see who leads.
+const NOTED: f32 = 5.0;
+/// Somebody leads clearly with this much less damage.
+const LEADS: f32 = 0.05;
 
 /// Ten tools that break no wall by themselves.
 const DEFENDS: &[(&str, f32)] = &[
@@ -184,6 +192,109 @@ struct Count {
     rooms: u32,
     /// Blocks, the perfect ones first, and the coins for them.
     blocks: [u32; 3],
+    parcel: Parcels,
+}
+
+/// What became of the parcels of one side.
+#[derive(Clone, Copy, Default)]
+struct Parcels {
+    came: u32,
+    opened: u32,
+    smashed: u32,
+    /// How often each help was picked, in the order of [`Help::ALL`].
+    picked: [u32; 3],
+}
+
+impl Parcels {
+    fn note(&mut self, moment: GiftMoment) {
+        match moment {
+            GiftMoment::Comes => self.came += 1,
+            GiftMoment::Opens => self.opened += 1,
+            GiftMoment::Smashed => self.smashed += 1,
+            GiftMoment::Picked(help) => {
+                let place = Help::ALL.iter().position(|one| *one == help);
+                self.picked[place.expect("one of the three")] += 1;
+            }
+            GiftMoment::Lands | GiftMoment::ShelterEnds => {}
+        }
+    }
+
+    fn add(&mut self, other: &Self) {
+        self.came += other.came;
+        self.opened += other.opened;
+        self.smashed += other.smashed;
+        for (sum, more) in self.picked.iter_mut().zip(other.picked) {
+            *sum += more;
+        }
+    }
+}
+
+impl std::fmt::Display for Parcels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            came,
+            opened,
+            smashed,
+            picked: [machines, call, shelter],
+        } = self;
+        write!(
+            f,
+            "{came} came, {opened} opened, {smashed} smashed, picked {machines} machines \
+             {call} call {shelter} shelter"
+        )
+    }
+}
+
+/// How close some fights were.
+#[derive(Default)]
+struct Tally {
+    fights: usize,
+    won: usize,
+    /// The lead changed.
+    turned: usize,
+    /// Whoever led at half time won.
+    kept: usize,
+    parcels: [Parcels; 2],
+}
+
+impl Tally {
+    fn of(fights: &[Outcome]) -> Self {
+        let count = |is: &dyn Fn(&Outcome) -> bool| fights.iter().filter(|o| is(o)).count();
+        let mut parcels = [Parcels::default(); 2];
+        for (sum, i) in parcels.iter_mut().zip(0..) {
+            fights.iter().for_each(|o| sum.add(&o.counts[i].parcel));
+        }
+        Self {
+            fights: fights.len(),
+            won: count(&Outcome::won),
+            turned: count(&Outcome::turned),
+            kept: count(&Outcome::kept),
+            parcels,
+        }
+    }
+
+    fn add(&mut self, other: &Self) {
+        self.fights += other.fights;
+        self.won += other.won;
+        self.turned += other.turned;
+        self.kept += other.kept;
+        for (sum, more) in self.parcels.iter_mut().zip(&other.parcels) {
+            sum.add(more);
+        }
+    }
+}
+
+impl std::fmt::Display for Tally {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let [you, them] = &self.parcels;
+        writeln!(
+            f,
+            "    lead changed in {}, half-time leader won {}",
+            self.turned, self.kept
+        )?;
+        writeln!(f, "    parcels of the player: {you}")?;
+        write!(f, "    parcels of the neighbour: {them}")
+    }
 }
 
 fn name(load: Load) -> &'static str {
@@ -243,6 +354,30 @@ struct Outcome {
     seconds: f32,
     damage: [f32; 2],
     counts: [Count; 2],
+    /// Both damages every [`NOTED`] seconds.
+    course: Vec<[f32; 2]>,
+}
+
+impl Outcome {
+    /// The player wins.
+    fn won(&self) -> bool {
+        self.damage[1] >= WIN
+    }
+
+    /// First one side led clearly, and later the other one.
+    fn turned(&self) -> bool {
+        let leads = self.course.iter().chain([&self.damage]);
+        let leads = leads.map(|[you, them]| them - you);
+        let mut clear = leads.filter(|lead| lead.abs() >= LEADS).map(|l| l > 0.0);
+        let first = clear.next();
+        clear.any(|you| Some(you) != first)
+    }
+
+    /// Whoever led after half of the time won.
+    fn kept(&self) -> bool {
+        let half = self.course.get(self.course.len() / 2);
+        half.is_some_and(|[you, them]| (them > you) == self.won())
+    }
 }
 
 fn fight(
@@ -293,6 +428,7 @@ fn fight(
 
     let mut coins = [0.0_f32; 2];
     let mut before = [0.0_f32; 2];
+    let mut course = Vec::new();
     let mut counts = [Count::default(), Count::default()];
     // What hit each house last, to say what the damage came from.
     let mut last_hit = ["nothing"; 2];
@@ -352,7 +488,11 @@ fn fight(
             let view = rival.view();
             sim.stand_at(who, Some(view.at), view.yaw);
         }
+        tools.tell_damage(Owner::BOTH.map(|owner| sim.damage_share(owner)));
         tools.step_with(&people, &family, &work, &Houses(&sim));
+        for owner in Owner::BOTH {
+            sim.shelter(owner, tools.sheltered(owner) > 0.0);
+        }
         for order in tools.orders() {
             match *order {
                 Order::Launch {
@@ -495,6 +635,9 @@ fn fight(
             }
         }
         for seen in tools.events() {
+            if let Event::Gift { owner, moment, .. } = *seen {
+                counts[owner.index()].parcel.note(moment);
+            }
             if let Event::Blocked {
                 owner,
                 coins,
@@ -559,7 +702,7 @@ fn fight(
                     material,
                     ..
                 } => {
-                    tools.hit(load(kind), at);
+                    tools.hit(load(kind), owner, at);
                     if owner != Owner::of_side(at.z) {
                         rivals[owner.other().index()].landed(at);
                     }
@@ -569,8 +712,8 @@ fn fight(
                     }
                 }
                 Seen::BlownBack { id, owner, .. } => tools.blown_back(owner, id),
-                Seen::Burst { kind, at, .. } => {
-                    tools.went_off(kind, at);
+                Seen::Burst { kind, owner, at } => {
+                    tools.went_off(kind, owner, at);
                 }
                 Seen::Cracking { room, .. } => {
                     counts[sim.rooms()[room].owner.index()].rooms += 1;
@@ -614,6 +757,9 @@ fn fight(
             counts[i].tools.entry(last_hit[foe]).or_default().1 += more;
         }
         before = [0, 1].map(|i| damage[i].max(before[i]));
+        if step % (NOTED / STEP) as i32 == 0 {
+            course.push(damage);
+        }
         step += 1;
         let seconds = step as f32 * STEP;
         if damage.iter().any(|d| *d >= WIN) || seconds >= LIMIT {
@@ -621,6 +767,7 @@ fn fight(
                 seconds,
                 damage,
                 counts,
+                course,
             };
         }
     }
@@ -718,14 +865,26 @@ fn main() {
         _ => Character::average(),
     };
     let mut campaign = wars_levels::campaign().expect("levels load");
+    let mut sum = Tally::default();
     for number in 0..campaign.houses.len() {
         if id == "all" || campaign.houses[number].id == id {
             if let Some(toughness) = word(4) {
                 campaign.houses[number].toughness = toughness.parse().expect("a number");
             }
             let details = id != "all";
-            measure(&campaign, number, fights, &player, word(3), details);
+            sum.add(&measure(
+                &campaign,
+                number,
+                fights,
+                &player,
+                word(3),
+                details,
+            ));
         }
+    }
+    if id == "all" {
+        println!("all {} fights: player wins {}", sum.fights, sum.won);
+        println!("{sum}");
     }
 }
 
@@ -736,7 +895,7 @@ fn measure(
     player: &Character,
     how: Option<&str>,
     details: bool,
-) {
+) -> Tally {
     let mut houses = campaign.pair(number);
     let lives = &campaign.houses[number].id;
     let neighbour = campaign.neighbour(lives).expect("somebody lives there");
@@ -786,19 +945,19 @@ fn measure(
         let done = runs.into_iter().map(|r| r.join().expect("no panic"));
         done.flatten().collect()
     });
-    let wins = |o: &&Outcome| o.damage[1] >= WIN;
-    let won = all.iter().filter(wins).count();
+    let tally = Tally::of(&all);
     all.sort_by(|a, b| a.seconds.total_cmp(&b.seconds));
     println!(
-        "{:15} player wins {won:3} of {}, half of the fights take less than {:.0} s",
+        "{:15} player wins {:3} of {}, half of the fights take less than {:.0} s",
         neighbour.who,
+        tally.won,
         all.len(),
         all[all.len() / 2].seconds
     );
     let tools: Vec<_> = yours.items().map(Item::id).collect();
-    println!("    player has {family:?} {tools:?}");
+    println!("    player has {family:?} {tools:?}\n{tally}");
     if !details {
-        return;
+        return tally;
     }
     for end in &all {
         let [you, them] = end.damage.map(|d| d * 100.0);
@@ -831,4 +990,5 @@ fn measure(
             mean(&|c| c.blocks[2] as f32),
         );
     }
+    tally
 }

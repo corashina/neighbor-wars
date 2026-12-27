@@ -187,6 +187,7 @@ fn in_a_fight(tool: &ToolValues) -> String {
         (Readiness::Ready, None) if tool.price > 0 => {
             return format!("Costs {} coins", tool.price);
         }
+        (Readiness::Ready, None) if tool.free => "Free this time",
         (Readiness::Ready, None) if tool.in_use => "In your hand",
         (Readiness::Ready, None) => "Ready",
     };

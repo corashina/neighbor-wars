@@ -24,11 +24,12 @@ impl Box3 {
 
 fn planned() -> (Vec<(House, Home)>, Rules) {
     let mut campaign = wars_levels::campaign().expect("the levels load");
-    // Your own house with everything that you won.
-    campaign.houses.extend(campaign.own.pop());
     let houses = campaign.houses.into_iter();
     let planned = houses.filter(|h| h.blocks.iter().all(|b| !b.plan.is_empty()));
-    let all: Vec<_> = planned.map(|h| (h.clone(), wars_homes::home(&h))).collect();
+    let mut all: Vec<_> = planned.map(|h| (h.clone(), wars_homes::home(&h))).collect();
+    // Your own house with everything that you won.
+    let own = campaign.own.pop();
+    all.extend(own.map(|h| (h.clone(), wars_homes::own_home(&h))));
     assert!(all.len() >= 2);
     (all, campaign.rules)
 }

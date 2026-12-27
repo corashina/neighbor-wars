@@ -4,12 +4,13 @@ use std::f32::consts::{PI, TAU};
 
 use wars_core::Owner;
 use wars_tools::{
-    Aim, Control, Intent, Item, Job, JobKind, MOST_CARRIED, Person, Readiness, STEP, Supply,
-    Threat, Tool, Use, Vec3, Way, Weapon, Who, World,
+    Aim, Control, Gift, GiftState, Intent, Item, Job, JobKind, MOST_CARRIED, Person, Readiness,
+    STEP, Supply, Threat, Tool, Use, Vec3, Way, Weapon, Who, World,
     aim::{aim, aim_slower, lob},
 };
 
 use crate::animals::{ANIMALS, Outing, can_scare};
+use crate::gift::Parcels;
 use crate::guard::Guard;
 use crate::math::{Ground, Rng};
 use crate::mind::{Facts, Wish, choose};
@@ -43,7 +44,7 @@ const LAWN: f32 = 0.5;
 /// Longest wait for something that should work at once.
 const MOMENT: f32 = 1.5;
 /// Distance from a wall or a machine at which they work on it.
-const ARM: f32 = 1.0;
+pub(crate) const ARM: f32 = 1.0;
 /// Seconds before they try a repair again that did not work.
 const FORGET: f32 = 20.0;
 /// They run to a cracking room from this far away, in metres.
@@ -215,7 +216,7 @@ pub struct Rival {
     pub(crate) house_practice: Practice,
     foe_practice: Practice,
     next_foe_rock: f32,
-    next_call: f32,
+    pub(crate) next_call: f32,
     next_hole: f32,
     next_pride: f32,
     /// Attacks since the last break.
@@ -238,6 +239,7 @@ pub struct Rival {
     pub(crate) acted: bool,
     pub(crate) pressed: bool,
     pub(crate) memory: Memory,
+    pub(crate) parcels: Parcels,
 }
 
 impl Rival {
@@ -301,6 +303,7 @@ impl Rival {
             acted: false,
             pressed: false,
             memory: Memory::default(),
+            parcels: Parcels::default(),
         }
     }
 
@@ -379,7 +382,10 @@ impl Rival {
 
     /// Moves the neighbour forward by one step. Returns what the tools need to know about them.
     pub fn step(&mut self, scene: &Scene, world: &impl World) -> Person {
-        let intent = self.live(scene, world);
+        let mut intent = self.live(scene, world);
+        if self.doing != Doing::Down {
+            intent.picks = self.pick(scene);
+        }
         self.acted = intent.act;
         self.pressed = intent.fire;
         Person {
@@ -387,6 +393,22 @@ impl Rival {
             eye: self.at + EYES,
             down: self.doing == Doing::Down,
             coins: scene.coins,
+        }
+    }
+
+    /// Takes the place of [`Rival::step`] once they have lost: they only stand there, look at the
+    /// player, who is at `foe`, and show that it is enough.
+    pub fn give_up(&mut self, foe: Vec3) -> Person {
+        self.steps += 1;
+        self.events.clear();
+        if self.time() >= self.up_at {
+            self.set_doing(Doing::GivingUp);
+            self.turn_to(foe);
+        }
+        Person {
+            eye: self.at + EYES,
+            down: self.doing == Doing::Down,
+            ..Person::default()
         }
     }
 
@@ -414,14 +436,25 @@ impl Rival {
             self.task = None;
             self.think_at = now;
         }
+        // Nor can a parcel, whoever it is for.
+        let busy = self.task.map(|task| task.wish);
+        if !holds_button && self.steps.is_multiple_of(LOOK_EVERY) && self.gift_calls(scene, busy) {
+            self.task = None;
+            self.think_at = now;
+        }
+        let opens = busy == Some(Wish::OpenGift);
         // Nor can a sausage.
         let cooks = self.task.is_some_and(|task| task.wish == Wish::Cook);
-        if !holds_button && !cooks && self.sausage_calls(scene) {
+        if !holds_button && !cooks && !opens && self.sausage_calls(scene) {
             self.task = None;
             self.think_at = now;
         }
         // A toy can't wait either.
-        if !holds_button && self.wants_toy() && self.task.is_none_or(|t| t.wish != Wish::Fetch) {
+        if !holds_button
+            && !opens
+            && self.wants_toy()
+            && self.task.is_none_or(|t| t.wish != Wish::Fetch)
+        {
             self.task = None;
             self.think_at = now;
         }
@@ -475,7 +508,7 @@ impl Rival {
             let mut rest = calm + (angry - calm) * losing(scene);
             rest *= match task.wish {
                 wish if self.helps() => rest_after(wish),
-                Wish::RockAtHouse | Wish::RockAtFoe | Wish::ScareAnimals => 0.5,
+                Wish::RockAtHouse | Wish::RockAtFoe | Wish::SmashGift | Wish::ScareAnimals => 0.5,
                 Wish::Gather(_) => NEXT_ONE,
                 _ => 1.0,
             };
@@ -603,6 +636,7 @@ impl Rival {
         if sees(world, eyes, foe + EYES) || sees(world, eyes, foe + CHEST) {
             self.seen_foe = Some((foe, now));
         }
+        self.look_for_gifts(scene, world);
         if scene.foe_damage - self.pride_mark.0 < PRIDE && now - self.pride_mark.1 > PRIDE_TIME {
             self.pride_mark = (scene.foe_damage, now);
         }
@@ -655,6 +689,8 @@ impl Rival {
         let broken_machine = machine.and_then(|_| self.best_machine(scene));
         let mut errands = self.errands(scene);
         errands.extend(self.support(scene, world));
+        let (own_gift, foe_gift) = (self.own_gift(scene), self.foe_gift(scene));
+        let free = scene.tools.calls_free(self.owner);
         let facts = Facts {
             may_attack: now >= PEACE,
             has_targets: !scene.targets.is_empty(),
@@ -664,6 +700,9 @@ impl Rival {
             errands: &errands,
             shield: self.misplaced_shield(scene),
             cracking_room: room.is_some(),
+            own_gift: own_gift.is_some(),
+            foe_gift: foe_gift.is_some(),
+            free_call: self.parcels.wanted.filter(|_| free),
             broken_machine: broken_machine.map(|item| self.who.likes(item)),
             hole: hole.is_some(),
             planks: planks > 0,
@@ -689,6 +728,16 @@ impl Rival {
             Wish::RockAtFoe => {
                 self.next_foe_rock = now + self.who.player_pause;
                 task.target = foe? + CHEST;
+            }
+            Wish::OpenGift => {
+                task.stand = own_gift?;
+                task.target = Gift::place(self.owner);
+            }
+            Wish::SmashGift => {
+                task.target = foe_gift?;
+                if !self.can_hit(Weapon::Rocks, self.at, task.target, world) {
+                    task.stand = self.throwing_spot(Weapon::Rocks, task.target, world);
+                }
             }
             Wish::Use(item) if ANIMALS.contains(&item) => {
                 let outing: Outing = outings.into_iter().find(|one| one.item == item)?;
@@ -1185,7 +1234,10 @@ impl Rival {
     fn carry_out(&mut self, task: &mut Task, scene: &Scene, intent: &mut Intent) -> bool {
         let now = self.time();
         let Some(arrived) = task.acting else {
-            let hurries = matches!(task.wish, Wish::SaveRoom | Wish::Hide | Wish::Fetch);
+            let hurries = matches!(
+                task.wish,
+                Wish::SaveRoom | Wish::OpenGift | Wish::SmashGift | Wish::Hide | Wish::Fetch
+            );
             if self.go_to(task.stand, hurries) {
                 task.acting = Some(now);
             }
@@ -1193,7 +1245,7 @@ impl Rival {
         };
         let since = now - arrived;
         match task.wish {
-            Wish::RockAtHouse | Wish::RockAtFoe | Wish::ScareAnimals => {
+            Wish::RockAtHouse | Wish::RockAtFoe | Wish::SmashGift | Wish::ScareAnimals => {
                 self.shoot(Weapon::Rocks, task, scene, intent, arrived)
             }
             Wish::Use(item) => match weapon(item) {
@@ -1234,6 +1286,21 @@ impl Rival {
                 // Nothing else that is close by may answer to the key.
                 intent.act = matches!(scene.tools.offer(self.me), Some(Use::Repair(_)));
                 true
+            }
+            Wish::OpenGift => {
+                self.turn_to(task.target);
+                intent.act = scene.tools.offer(self.me) == Some(Use::Open);
+                self.set_doing(if intent.act {
+                    Doing::Loading
+                } else {
+                    Doing::Standing
+                });
+                let closed = scene.tools.gift(self.owner);
+                let closed = closed.is_some_and(|gift| gift.state != GiftState::Open);
+                if closed && since > PATIENCE {
+                    self.leave_gift();
+                }
+                closed && since <= PATIENCE
             }
             Wish::FetchPlanks => {
                 self.set_doing(Doing::Standing);
@@ -1406,6 +1473,7 @@ impl Rival {
     fn with_miss(&mut self, task: &Task) -> Vec3 {
         let practice = match task.wish {
             Wish::Use(item) if item.marks() => return task.target,
+            Wish::SmashGift => &mut self.parcels.practice,
             Wish::RockAtFoe | Wish::ScareAnimals => {
                 if self.foe_practice.spot.ground_distance(task.target) > STILL {
                     self.foe_practice.shots = 0;

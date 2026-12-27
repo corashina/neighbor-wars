@@ -105,6 +105,17 @@ impl Den {
         self
     }
 
+    /// Free in the room, and held by the floor. Nobody can carry it away.
+    pub fn rooted(mut self, x: f32, z: f32, item: Item) -> Self {
+        let foot = v(x, self.floor, z);
+        self.fittings.push(Fitting {
+            body: None,
+            blocks: true,
+            ..standing(&item, foot, 0.0)
+        });
+        self
+    }
+
     /// Hanging from the floor or the ceiling above.
     pub fn ceiling(mut self, x: f32, z: f32, item: Item) -> Self {
         let foot = v(x, self.floor + self.high, z);

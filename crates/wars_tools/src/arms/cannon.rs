@@ -184,6 +184,10 @@ impl Gadget for Cannon {
         self.filling = self.fill;
     }
 
+    fn hurry(&mut self) {
+        self.filling = 0.0;
+    }
+
     fn readiness(&self) -> Readiness {
         if self.filling > 0.0 {
             Readiness::Waiting(self.filling / self.fill)

@@ -289,7 +289,7 @@ fn clap(b: &mut [f32], rng: &mut Rng, gain: f32) {
 }
 
 /// Synthetic trumpets play all of `notes` for a moment. Each is a pair, a little out of tune.
-fn stab(b: &mut [f32], notes: &[f32], length: f32, bright: (f32, f32), gain: f32) {
+pub(super) fn stab(b: &mut [f32], notes: &[f32], length: f32, bright: (f32, f32), gain: f32) {
     let mut band = silence(length);
     for (i, hz) in notes
         .iter()
@@ -317,7 +317,7 @@ fn stab(b: &mut [f32], notes: &[f32], length: f32, bright: (f32, f32), gain: f32
 }
 
 /// One note of the tune: a bright pluck, between a toy piano and a bell.
-fn pluck(b: &mut [f32], hz: f32, length: f32, gain: f32) {
+pub(super) fn pluck(b: &mut [f32], hz: f32, length: f32, gain: f32) {
     let string = [
         mode(hz, length, 1.0),
         mode(hz * 2.0, length * 0.6, 0.5),

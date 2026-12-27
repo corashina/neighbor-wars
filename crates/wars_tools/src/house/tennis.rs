@@ -159,6 +159,12 @@ impl Gadget for TennisMachine {
         self.state = State::Filling(FILLS / 2.0);
     }
 
+    fn hurry(&mut self) {
+        if matches!(self.state, State::Filling(_)) {
+            self.state = State::Ready;
+        }
+    }
+
     fn readiness(&self) -> Readiness {
         match self.state {
             State::Ready => Readiness::Ready,

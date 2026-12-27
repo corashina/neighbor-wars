@@ -12,6 +12,7 @@
 
 mod animals;
 mod character;
+mod gift;
 mod guard;
 mod math;
 mod mind;

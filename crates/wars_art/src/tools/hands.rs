@@ -259,6 +259,11 @@ pub fn held_cord(hands: &[Hand; 2], eye: Mat4, to: Vec3) -> [Mat4; 3] {
     ]
 }
 
+/// The ends of a ribbon in both hands, which are tied at `to` in the world.
+pub fn held_ribbon(hands: &[Hand; 2], eye: Mat4, to: Vec3) -> [Mat4; 2] {
+    [0, 1].map(|side| stretched(held(hands, side, eye).w_axis.truncate(), to))
+}
+
 /// The matrix for a tool in both hands. Its grip is in the right one and it looks ahead. `on` is that
 /// of [`Hold::Tool`].
 pub fn held_tool(kind: ThingKind, on: f32, hands: &[Hand; 2], eye: Mat4) -> Mat4 {
@@ -329,6 +334,9 @@ pub enum Hold {
     Tool { kind: ThingKind, on: f32 },
     /// Pulls at a string that ends at this place in the world.
     Cord { to: [f32; 3] },
+    /// Tears at a bow at this place in the world, with an end of the ribbon in each hand. One tug for
+    /// each unit of `beat`.
+    Ribbon { to: [f32; 3], beat: f32 },
 }
 
 impl Hold {
@@ -605,6 +613,24 @@ impl Hand {
                     [at + Vec3::Y * tense, along, fingers].map(|p| mirrored(p, side));
                 Self::around(at, along, fingers, CLOSED)
             }
+            Hold::Ribbon { beat, .. } => {
+                // Reaches out, tears it back with a jerk, and holds it tight.
+                let p = beat.rem_euclid(1.0);
+                let back = if p < 0.4 {
+                    1.0 - smooth(p / 0.4)
+                } else {
+                    let k = ((p - 0.4) / 0.6 * 3.2).min(3.2);
+                    1.0 - (-3.0 * k).exp() * (k * 6.0).cos()
+                };
+                let near = v(0.215, -0.235, -0.400);
+                let far = v(0.130, -0.275, -0.520);
+                Self::around(
+                    far.lerp(near, back),
+                    v(-0.35, 0.30, -0.85),
+                    v(-0.80, 0.25, -0.30),
+                    CLOSED,
+                )
+            }
             Hold::Tool { kind, on } => {
                 let shake = v((t * 71.0).sin(), (t * 83.0).cos(), 0.0) * (0.0025 * on);
                 let mut hand = if right {
@@ -715,6 +741,11 @@ impl Hand {
         };
         Mat4::from_rotation_translation(turn, mirrored(self.wrist, i))
     }
+}
+
+/// From 0 to 1, slower at both ends.
+fn smooth(k: f32) -> f32 {
+    k * k * (3.0 - 2.0 * k)
 }
 
 /// Matrices for the hand of `side`, 0 for the left. `eye` is the place of the camera.

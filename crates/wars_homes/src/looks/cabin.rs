@@ -101,10 +101,10 @@ pub fn holiday_cabin(house: &House) -> Home {
             ("cabin.s0.living", honey, |d| {
                 d.wall(North, -1.55, fireplace())
                     .wall(West, 1.95, sofa(1.8, p::DOOR_RED))
-                    .wall(South, -3.15, armchair(p::HEDGE))
+                    .wall(East, 2.5, armchair(p::HEDGE))
                     .wall(North, -4.25, lamp(p::WALL_BUTTER))
                     .stand(-2.6, 2.1, 0.0, rug(2.4, 1.6, p::DOOR_RED))
-                    .stand(-3.1, 2.1, FRAC_PI_2, coffee_table(p::WALL_NAVY))
+                    .stand(-2.35, 1.72, 0.0, indoor_tent())
                     .ceiling(-2.2, 2.0, pendant(p::MONEY))
             }),
             ("cabin.s0.kitchen", butter, |d| {

@@ -7,6 +7,7 @@ mod calls;
 mod clouds;
 mod defence;
 mod garden;
+mod gift;
 mod house;
 mod storm;
 mod support;
@@ -18,6 +19,7 @@ use wars_tools::{Event, Item, Moment, Part, Tools};
 
 use crate::Neighbour;
 pub use arms::moved;
+pub use gift::moment as gift;
 
 /// Things that can sound without an end. Each side has its own of each.
 #[derive(Clone, Copy, Debug)]
@@ -46,6 +48,7 @@ pub enum Hum {
     Gas,
     Grill,
     Car,
+    Parcel,
     /// What falls from a cloud.
     Downpour,
     Wind,
@@ -201,6 +204,7 @@ impl Used {
             animals::hums(self, &there, owner);
             clouds::hums(self, owner, cx);
             support::hums(self, owner, cx);
+            gift::hums(self, owner, cx);
         }
         storm::hums(self, cx);
     }

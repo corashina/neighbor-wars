@@ -8,7 +8,7 @@ use wars_gear::save::{self, Loaded};
 use wars_gear::{Diary, FreePlay, Progress, Shop};
 use wars_guide::Lessons;
 use wars_levels::{Campaign, House, Rules, Topic};
-use wars_tools::{Item, Kit};
+use wars_tools::{Help, Item, Kit};
 use wars_ui::dom::{LocalStore, Ui};
 use wars_ui::fight::{FightView, left};
 use wars_ui::guide::{GuideView, Tip};
@@ -20,11 +20,20 @@ use web_sys::HtmlElement;
 use crate::page::Wish;
 use crate::{Controls, Display, Fight, Helper, Playing, career};
 
-/// The player sees the end of the fight for this many seconds before the result covers it.
+/// The player sees a lost fight for this many seconds before the result covers it. A win has an end
+/// of its own, see [`Fight::triumph`].
 const SEE_THE_END: f32 = 4.0;
 
 /// Frames between two saves of the diary, about five seconds.
 const SAVE_EVERY: u32 = 300;
+
+/// Seconds from the end of the fight to its result.
+fn wait(winner: Owner) -> f32 {
+    match winner {
+        Owner::You => 0.0,
+        Owner::Neighbour => SEE_THE_END,
+    }
+}
 
 /// What the page has to do because of the menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,6 +181,16 @@ impl Menus {
         }
     }
 
+    /// Takes something out of the player's open parcel with the keys, before [`Self::steer`] can take a
+    /// tool with them. `helps` is `None` while no parcel is open. Returns what does nothing for them.
+    pub fn pick(
+        &self,
+        controls: &mut Controls,
+        helps: Option<[bool; Help::ALL.len()]>,
+    ) -> Option<Help> {
+        controls.pick(helps, |action| self.ui.take_pressed(action))
+    }
+
     /// Whether the player wants to go back to their garden.
     pub fn wants_home(&self) -> bool {
         self.ui.take_pressed(GameAction::Garden)
@@ -313,17 +332,22 @@ impl Menus {
         }
         self.write_down(playing);
         let intent = controls.intent();
-        let fight = &playing.fight;
+        let news = playing.news();
+        let fight = &mut playing.fight;
         let display = Display::new(fight, &intent);
         self.ui.update_fight(&FightView {
             leads_to: playing.lead.goal(),
+            news,
             ..display.view()
         });
         // Whoever pauses now sees the result at once. The pause menu would let them leave without it.
+        // A look at the tools is no pause: they may want to choose one for the last seconds.
+        let paused = self.ui.is_paused() && !self.ui.explains_tools();
         if let Some((winner, seconds)) = fight.winner()
             && !self.finished
-            && (seconds > SEE_THE_END || self.ui.is_paused())
+            && (seconds > wait(winner) || paused)
         {
+            fight.end_triumph();
             self.finish(winner, fight);
         }
     }
@@ -377,7 +401,7 @@ impl Menus {
         };
         self.finished = true;
         let house = &self.campaign.houses[number];
-        let theirs = fight.damage(Owner::Neighbour);
+        let theirs = fight.prize_share();
         let won = winner == Owner::You;
         let neighbour = self.campaign.neighbour(&house.id).cloned();
         let (who, beaten, gloats) =

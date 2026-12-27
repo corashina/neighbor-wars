@@ -240,8 +240,10 @@ impl Collapse {
 
     /// Moves the time of creaking rooms on.
     fn creak(&mut self) {
-        for left in &mut self.braced {
-            *left = (*left - STEP).max(0.0);
+        for (left, waits) in self.braced.iter_mut().zip(self.sheltered) {
+            if !waits {
+                *left = (*left - STEP).max(0.0);
+            }
         }
         let lowest = Owner::BOTH.map(|owner| {
             let creaks = |r: &&RoomState| {
@@ -251,7 +253,9 @@ impl Collapse {
         });
         for room in &mut self.rooms {
             if let RoomStatus::Cracking { left } = &mut room.status {
-                room.creaked += STEP;
+                if !self.sheltered[room.owner.index()] {
+                    room.creaked += STEP;
+                }
                 let above = room.storey - lowest[room.owner.index()].unwrap_or(room.storey);
                 let time = CREAK + room.later + room.waits + STOREY_LATER * above as f32;
                 *left = (time - room.creaked).max(0.0);
@@ -445,9 +449,11 @@ impl Collapse {
             at.with_y(0.0)
                 .distance(at.clamp(room.min, room.max).with_y(0.0))
         };
+        let sheltered = self.sheltered;
         let closest = self
             .rooms
             .iter_mut()
+            .filter(|room| !sheltered[room.owner.index()])
             .filter(|room| room.storey == 0 && room.status != RoomStatus::Fallen)
             // A chimney is not worth a visit.
             .filter(|room| !room.id.ends_with(".stack") && far(room) <= reach)
@@ -474,6 +480,9 @@ impl Collapse {
             let RoomStatus::Cracking { left } = room.status else {
                 continue;
             };
+            if self.sheltered[room.owner.index()] {
+                continue;
+            }
             let worn = CREAKING * room.creaked / (room.creaked + left);
             let clean = self.lost_its_hold(section.room, sections) && !self.is_small(section.room);
             self.repaint(section.pieces[0]);
@@ -503,7 +512,9 @@ impl Collapse {
                     RoomStatus::Cracking { left } => left > 0.0,
                     _ => false,
                 };
-                !s.held && !(s.main && waits(&self.rooms[s.room]))
+                let room = &self.rooms[s.room];
+                let safe = self.sheltered[room.owner.index()];
+                !s.held && !safe && !(s.main && waits(room))
             })
             .collect();
         self.take_turns(sections, &mut drops);

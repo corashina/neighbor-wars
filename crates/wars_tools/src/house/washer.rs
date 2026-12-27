@@ -246,6 +246,12 @@ impl Gadget for Washer {
         self.state = State::Home;
     }
 
+    fn hurry(&mut self) {
+        if matches!(self.state, State::Drying(_)) {
+            self.state = State::Home;
+        }
+    }
+
     fn readiness(&self) -> Readiness {
         match self.state {
             State::Home => Readiness::Ready,

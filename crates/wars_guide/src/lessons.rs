@@ -15,6 +15,10 @@ pub enum Lesson {
     Stuck,
     /// A room of the player's house is about to fall.
     Prop,
+    /// How to open the player's own parcel.
+    Parcel,
+    /// How to smash the neighbour's parcel.
+    TheirParcel,
     Walk,
     Throw,
     /// What the damage numbers mean.
@@ -46,10 +50,12 @@ pub enum Lesson {
 }
 
 impl Lesson {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::Dodge,
         Self::Stuck,
         Self::Prop,
+        Self::Parcel,
+        Self::TheirParcel,
         Self::Walk,
         Self::Throw,
         Self::Damage,
@@ -82,6 +88,8 @@ impl Lesson {
             Self::Fix => "fix",
             Self::Planks => "planks",
             Self::Pile => "pile",
+            Self::Parcel => "parcel",
+            Self::TheirParcel => "their_parcel",
             Self::Load => "load",
             Self::Phone => "phone",
             Self::Ask => "ask",

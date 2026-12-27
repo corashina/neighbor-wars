@@ -350,6 +350,10 @@ impl Gadget for Animals {
         true
     }
 
+    fn hurry(&mut self) {
+        self.rest = 0.0;
+    }
+
     fn readiness(&self) -> Readiness {
         match &self.out {
             Some(pack) if pack.doing == Doing::Coming => Readiness::OnItsWay(pack.arrives_in()),

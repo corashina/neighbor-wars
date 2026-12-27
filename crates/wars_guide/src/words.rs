@@ -185,6 +185,20 @@ pub fn of(lesson: Lesson, key: usize, relative: GameAction) -> (&'static str, &'
                 Key(USE),
             ],
         ),
+        Lesson::Parcel => (
+            "Your parcel",
+            &[
+                Say("You are far behind, so here is some help. Hold"),
+                Key(USE),
+                Say("next to it, then pick one of three things."),
+            ],
+        ),
+        Lesson::TheirParcel => (
+            "Their parcel",
+            &[Say(
+                "It helps them to catch up. Once it lands, smash it with a rock before they open it.",
+            )],
+        ),
         Lesson::Stuck => (
             "Stuck?",
             &[

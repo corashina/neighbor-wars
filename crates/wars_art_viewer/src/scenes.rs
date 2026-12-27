@@ -49,7 +49,7 @@ pub const ARMS: Vec3 = Vec3::new(5.5, 0.0, 4.5);
 pub const FAMILY: Vec3 = Vec3::new(4.0, 0.0, 2.4);
 
 /// Your house is on +Z, the neighbour's on -Z, and the fence at `z = 0`.
-pub const SCENES: [Scene; 17] = [
+pub const SCENES: [Scene; 18] = [
     around("fight", Vec3::new(0.0, 2.0, 0.0), 1.05, 0.30, 27.0),
     around("tools", Vec3::new(-0.7, 0.8, 5.0), -2.95, 0.24, 4.4),
     around("arms", Vec3::new(ARMS.x - 0.7, 0.9, ARMS.z), -2.9, 0.2, 3.3),
@@ -89,6 +89,13 @@ pub const SCENES: [Scene; 17] = [
         3.4,
     ),
     around(
+        "parcel",
+        Vec3::new(ARMS.x - 0.1, 1.5, ARMS.z),
+        -2.85,
+        0.16,
+        5.4,
+    ),
+    around(
         "calls",
         Vec3::new(ARMS.x - 0.9, 1.7, ARMS.z),
         -2.75,
@@ -120,7 +127,7 @@ pub fn find(name: &str) -> Scene {
 }
 
 /// Every way to hold something.
-pub const HOLDS: [&str; 21] = [
+pub const HOLDS: [&str; 22] = [
     "empty",
     "rock",
     "gnome",
@@ -142,6 +149,7 @@ pub const HOLDS: [&str; 21] = [
     "grill",
     "remote",
     "speaker",
+    "ribbon",
 ];
 
 /// How high the party speaker is while it plays. It jumps on every beat.
@@ -199,6 +207,11 @@ pub fn hold(name: &str, s: f32) -> Hold {
         // To the lawn in front of the eye.
         "cord" => Hold::Cord {
             to: [2.1, 0.03, 3.4],
+        },
+        // The bow of a parcel in front of the feet.
+        "ribbon" => Hold::Ribbon {
+            to: [2.5, 0.85, 3.7],
+            beat: s / 0.75,
         },
         _ => Hold::Empty,
     }

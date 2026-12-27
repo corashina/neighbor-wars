@@ -40,7 +40,7 @@ impl Collapse {
             let bond = self.structure.bonds[i];
             let (a, b) = (self.position(bond.a), self.position(bond.b));
             let near = 1.0 - ((a.translation + b.translation) / 2.0).distance(at) / reach;
-            if self.bonds[i].broken || near <= 0.0 {
+            if self.bonds[i].broken || near <= 0.0 || self.safe(bond.a) {
                 continue;
             }
             let state = &mut self.bonds[i];
@@ -56,6 +56,9 @@ impl Collapse {
         }
         // The shock also ruins the ground that is left around the hole.
         for (state, piece) in self.pieces.iter_mut().zip(&self.structure.pieces) {
+            if self.sheltered[piece.owner.index()] {
+                continue;
+            }
             let Some(nearest) = piece.feet.iter().map(|f| f.distance(at)).reduce(f32::min) else {
                 continue;
             };

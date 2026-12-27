@@ -44,6 +44,9 @@ pub trait Gadget: Debug + Send + Sync {
     /// The machine broke just now.
     fn broke(&mut self) {}
 
+    /// Ends its wait, so that it can be used at once. What it is doing now goes on as usual.
+    fn hurry(&mut self) {}
+
     /// The other side has a leaf blower on. `in_wind` says whether a place is in its wind, which
     /// blows along `look`.
     fn blown(&mut self, _in_wind: &dyn Fn(Vec3) -> bool, _look: Vec3) {}
@@ -670,6 +673,11 @@ pub enum Model {
     Plank,
     /// In both arms. The origin is the middle of its bottom.
     PartySpeaker,
+    /// The parcel, closed and open. It stands on its place.
+    Gift,
+    GiftOpen,
+    /// Above a parcel in the air. Its lines come together at its place, on top of the parcel.
+    Parachute,
 }
 
 impl Model {

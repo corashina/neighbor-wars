@@ -6,7 +6,8 @@ use common::{Plot, house, tools, yard};
 use wars_core::Owner;
 use wars_rival::{Character, Doing, Foe, Rival, Scene};
 use wars_tools::{
-    Flyer, Intent, Item, Job, JobKind, Kit, Load, Order, Person, STEP, Supply, Tools, Vec3, World,
+    Event, Flyer, GiftMoment, Intent, Item, Job, JobKind, Kit, Load, Order, Person, STEP, Supply,
+    Tools, Vec3, World,
 };
 
 pub const ME: Owner = Owner::Neighbour;
@@ -22,6 +23,7 @@ pub struct Garden {
     pub tools: Tools,
     pub foe: Foe,
     pub player: Person,
+    damage: f32,
     foe_damage: f32,
     coins: u32,
     jobs: Vec<Job>,
@@ -43,6 +45,7 @@ impl Garden {
                 safe: false,
             },
             player: Person::default(),
+            damage: 0.0,
             foe_damage: 0.0,
             coins: 0,
             jobs: Vec::new(),
@@ -54,7 +57,7 @@ impl Garden {
     pub fn step(&mut self, world: &impl World) {
         let scene = Scene {
             foe: self.foe,
-            damage: 0.0,
+            damage: self.damage,
             foe_damage: self.foe_damage,
             coins: self.coins,
             targets: &TARGETS,
@@ -62,6 +65,7 @@ impl Garden {
         };
         let person = self.rival.step(&scene, world);
         self.intent = person.intent;
+        self.tools.tell_damage([self.foe_damage, self.damage]);
         self.tools.step(&[self.player, person], &self.jobs, world);
         self.orders.extend(self.tools.orders());
         for order in self.tools.orders() {
@@ -137,7 +141,7 @@ fn a_broken_catapult_is_put_together_again() {
     let mut garden = Garden::new(5);
     garden.run(1.0);
     let place = garden.tools.catapult(ME).middle();
-    garden.tools.hit(Load::Piano, place);
+    garden.tools.hit(Load::Piano, ME.other(), place);
     assert_eq!(garden.tools.jobs(ME).count(), 0, "listed in the next step");
     garden.run(0.1);
     assert_eq!(garden.tools.jobs(ME).count(), 1);
@@ -396,4 +400,31 @@ fn a_cardboard_house_goes_up_on_the_lawn() {
     garden.run(40.0);
     let decoy = garden.tools.decoy(ME).expect("it stands on the lawn");
     assert!(decoy.z < -1.0 && decoy.z > house(ME).1.z, "{decoy}");
+}
+
+#[test]
+fn whoever_is_far_behind_opens_the_parcel_and_uses_what_they_pick() {
+    for seed in 0..10 {
+        // It can come while they do something else.
+        let mut garden = Garden::new(seed);
+        garden.run(12.0 + seed as f32);
+        garden.damage = 0.3;
+        let (mut opened, mut picked) = (false, false);
+        garden.count(30.0, |g| {
+            for event in g.tools.events() {
+                if let Event::Gift {
+                    owner: ME, moment, ..
+                } = event
+                {
+                    opened |= *moment == GiftMoment::Opens;
+                    picked |= matches!(moment, GiftMoment::Picked(_));
+                }
+            }
+            false
+        });
+        assert!(opened && picked, "in game {seed}: {opened}, {picked}");
+        assert!(garden.tools.gift(ME).is_none());
+        // They have no coins, so a call can only be the free one.
+        assert!(!garden.tools.calls_free(ME), "still free in game {seed}");
+    }
 }

@@ -223,6 +223,12 @@ impl Gadget for Vacuum {
         }
     }
 
+    fn hurry(&mut self) {
+        if matches!(self.state, State::Cooling(_)) {
+            self.state = State::Empty;
+        }
+    }
+
     fn readiness(&self) -> Readiness {
         match self.state {
             State::Cooling(left) => Readiness::Waiting((left / COOLS).min(1.0)),

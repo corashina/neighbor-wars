@@ -266,6 +266,10 @@ impl Gadget for Fireworks {
         }
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.fuse.is_some() || self.waiting > 0 {
             Readiness::Waiting(1.0)

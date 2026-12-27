@@ -440,6 +440,7 @@ fn gown_lag(action: Action, walk: f32, t: f32, s: &Stance) -> Turn {
         Action::Walk => (walk, 0.06),
         Action::Panic | Action::Run => (0.46, 0.07),
         Action::Gloat => (0.9, 0.06),
+        Action::GiveUp => (fight::WAVE_SECONDS, 0.05),
         Action::Dance => (2.0 * fight::BEAT_SECONDS, 0.08),
         _ => (1.15, 0.025),
     };
@@ -993,7 +994,9 @@ fn scowl(action: Action, t: f32, look: f32) -> Turn {
         Action::Alert => tilt(0.035, 0.12 * look),
         Action::Panic => tilt(0.04, 0.10 * wave(t, 0.92, 0.0)),
         Action::Aim | Action::Throw | Action::Repair | Action::Operate => tilt(-0.018, 0.0),
-        Action::Fall | Action::Hide | Action::Run | Action::Dance => tilt(0.04, 0.05),
+        Action::Fall | Action::Hide | Action::Run | Action::Dance | Action::GiveUp => {
+            tilt(0.04, 0.05)
+        }
         Action::Gloat => tilt(0.03 * wave(t, 0.45, 0.0), 0.0),
         _ => Turn::default(),
     }

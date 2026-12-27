@@ -21,7 +21,7 @@ pub const FOLDED: Vec2 = vec2(0.80, 0.94);
 
 /// A flat piece with corners around it in any order of turning. `out` is the side that one sees.
 #[inline(never)]
-fn flat(m: &mut Mesh, corners: &[Vec3], out: Vec3, s: Surface) {
+pub(super) fn flat(m: &mut Mesh, corners: &[Vec3], out: Vec3, s: Surface) {
     let area: Vec3 = (1..corners.len() - 1)
         .map(|i| (corners[i] - corners[0]).cross(corners[i + 1] - corners[0]))
         .sum();
@@ -414,16 +414,16 @@ pub fn cord() -> Mesh {
 
 // ---- The cardboard house.
 
-fn board() -> Rgb {
+pub(super) fn board() -> Rgb {
     palette::WOOD_LIGHT.mix(palette::MORTAR, 0.35)
 }
 
 /// The edge of a box shows its waves, so it is lighter.
-fn edge() -> Rgb {
+pub(super) fn edge() -> Rgb {
     palette::WOOD_LIGHT.mix(palette::BONE, 0.45)
 }
 
-fn tape() -> Surface {
+pub(super) fn tape() -> Surface {
     shiny(palette::SOIL_SAND.mix(palette::BONE, 0.35))
 }
 

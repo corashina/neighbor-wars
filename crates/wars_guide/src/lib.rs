@@ -49,6 +49,8 @@ pub struct Guide {
     facts: Facts,
     captions: Captions,
     shown: Option<Shown>,
+    /// The fight is decided, and nobody needs hints any more.
+    rests: bool,
     /// Seconds until a card may come back that the player did not follow, by [`Lesson`].
     pauses: [f32; Lesson::ALL.len()],
 }
@@ -65,6 +67,7 @@ impl Guide {
             facts: Facts::new(sim),
             captions: Captions::default(),
             shown: None,
+            rests: false,
             pauses: [0.0; Lesson::ALL.len()],
         }
     }
@@ -84,6 +87,19 @@ impl Guide {
         self.facts.note(Deed::OpenedTools);
     }
 
+    /// Somebody has won. There are no more cards, and only the sounds go on.
+    pub fn rest(&mut self) {
+        self.rests = true;
+        self.shown = None;
+    }
+
+    /// Whether the card that is up explains the player's parcel or is at least as urgent.
+    #[must_use]
+    pub fn outranks_the_parcel(&self) -> bool {
+        let urgency = self.shown.map(|shown| rules::urgency(shown.lesson));
+        urgency >= Some(rules::urgency(Lesson::Parcel))
+    }
+
     /// Follows one step of the fight. Call it after the tools and the simulation have taken theirs.
     /// `events` is what the tools did in it, `coins` is what the player owns, and `yaw` is the
     /// direction of the view.
@@ -93,7 +109,9 @@ impl Guide {
         for pause in &mut self.pauses {
             *pause -= STEP;
         }
-        self.turn_the_card();
+        if !self.rests {
+            self.turn_the_card();
+        }
     }
 
     fn turn_the_card(&mut self) {

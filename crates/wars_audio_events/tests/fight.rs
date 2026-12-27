@@ -8,8 +8,8 @@ use wars_core::{Owner, Parcel};
 use wars_rival::Event as Did;
 use wars_sim::{Board, Burst, Furniture, Missile, MissileKind, STEP, Sim, Strike, Vector};
 use wars_tools::{
-    Aim, Flyer, Intent, Item, Kit, Load, Order, Person, Tool, Tools, Wall, Weapon, World, Yard,
-    aim::aim,
+    Aim, Flyer, Gift, Intent, Item, Kit, Load, Order, Person, Tool, Tools, Wall, Weapon, World,
+    Yard, aim::aim,
 };
 
 const CATAPULT: Vector = Vector::new(-4.0, 0.0, 4.5);
@@ -218,8 +218,8 @@ impl Fight {
             if let wars_sim::Event::Stopped { board, .. } = event {
                 self.tools.bumped(*board, Load::Rock);
             }
-            if let wars_sim::Event::Burst { kind, at, .. } = event {
-                self.tools.went_off(*kind, *at);
+            if let wars_sim::Event::Burst { kind, owner, at } = event {
+                self.tools.went_off(*kind, *owner, *at);
             }
         }
         let feet = self.people[1].eye.with_y(0.0);
@@ -755,4 +755,56 @@ fn clapping_on_the_beat_plays_a_tune() {
     assert_eq!(tune, [-3, 0, 2, 5, 2, -3, -2, 2, 0, 4]);
     assert_eq!(heard(Sound::PartyEnds).count(), 1);
     assert_eq!(heard(Sound::CueTick).count(), 0);
+}
+
+/// You must know without a look whose parcel comes, and hear when the neighbour opens one.
+#[test]
+fn a_parcel_says_whose_it_is_and_rustles_while_it_is_opened() {
+    let mut fight = Fight::new(0);
+    fight.run(1.0);
+    fight.tools.tell_damage([0.0, 0.3]);
+    fight.step();
+    let comes = [Sound::GiftForYou, Sound::GiftForThem];
+    assert_eq!(comes.map(|one| fight.count(&[one], 0.0, 99.0)), [0, 1]);
+    fight.run(6.5);
+    assert_eq!(fight.count(&[Sound::GiftLands], 0.0, 99.0), 1);
+
+    let place = Gift::place(Owner::Neighbour);
+    let eye = place + Vector::new(0.0, 1.6, -0.8);
+    fight.people[1].eye = eye;
+    fight.people[1].intent.pitch = -1.0;
+    fight.people[1].intent.act = true;
+    fight.run(2.9);
+    assert!(fight.voices.contains_key(&Sound::GiftRustles));
+    fight.run(0.3);
+    assert!(!fight.voices.contains_key(&Sound::GiftRustles));
+    assert_eq!(fight.count(&[Sound::GiftOpens], 0.0, 99.0), 1);
+}
+
+/// The last seconds of a win: your tools are heard, and then nothing lasts.
+#[test]
+fn after_a_win_the_tools_are_heard_until_they_rest() {
+    let mut fight = Fight::new(0);
+    let target = middle(&fight.sim, Owner::Neighbour, 1.0);
+    fight.start(Owner::You, Item::Catapult, target);
+    let winds = |fight: &Fight| fight.voices.contains_key(&Sound::Winch);
+    while !winds(&fight) {
+        fight.step();
+        assert!(fight.now() < 9.0, "it never winds up");
+    }
+    fight.tools.triumph(Owner::You);
+    let (neighbour, voice) = ([0.0, 1.5, -5.0], 1.0);
+    let won = wars_audio::Fight::Won { neighbour, voice };
+    fight.director.event(won.into());
+    fight.step();
+    assert!(winds(&fight), "a win does not stop the winch");
+    fight.run(6.0);
+    assert!(fight.count(&[Sound::CatapultFire], 0.0, 99.0) >= 2);
+    assert_eq!(fight.count(&[Sound::NeighbourBeaten], 0.0, 99.0), 1);
+    while !winds(&fight) {
+        fight.step();
+    }
+    fight.over = true;
+    fight.step();
+    assert!(fight.running.is_empty(), "{:?}", fight.running);
 }

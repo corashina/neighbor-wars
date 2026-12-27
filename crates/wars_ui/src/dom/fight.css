@@ -33,6 +33,17 @@
 .wars-ui .crack path { stroke: var(--yellow); stroke-width: 5; }
 .wars-ui .crack b { font-weight: 700; }
 
+/* Nothing breaks the house for so many seconds. */
+.wars-ui .shelter { display: flex; align-items: center; gap: .2em; }
+.wars-ui .shelter b { min-width: 1.15em; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* After a win: the seconds that are left to flatten the rest, in the place of both houses */
+.wars-ui .triumph { display: flex; align-items: center; gap: .8em; padding: .35em 1.1em .45em .5em; }
+.wars-ui .triumph .seconds { min-width: 1.75em; padding: .05em .25em .1em; background: var(--yellow); color: var(--ink); border-radius: var(--radius-small); font-size: 1.7em; font-weight: 700; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.wars-ui .triumph p > b { display: block; font-size: 1.2em; font-weight: 700; }
+.wars-ui .triumph p > span { display: flex; align-items: center; gap: .4em; font-size: .85em; color: var(--on-panel-quiet); }
+.wars-ui .triumph .cap { padding-block: 0 .02em; }
+
 /* The next attack says its name. Those after it are a picture and the seconds. */
 .wars-ui .attacks { display: flex; align-items: stretch; justify-content: center; gap: .35em; }
 .wars-ui .threat { display: flex; align-items: center; gap: .5em; padding: .2em .7em .25em .4em; background: var(--yellow); border-radius: var(--radius); line-height: 1.2; }
@@ -72,6 +83,7 @@
 .wars-ui .place :is(.ammo, .cost) { position: absolute; right: 0; bottom: 0; padding: 0 .3em; background: var(--paper); border-top-left-radius: var(--radius-small); font-size: .78em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .wars-ui .place .cost { display: flex; align-items: center; gap: .15em; }
 .wars-ui .place .cost b { font-weight: 700; }
+.wars-ui .place .cost[data-free] .coin { display: none; }
 .wars-ui .place .coin { width: 1em; height: 1em; }
 .wars-ui .place .ammo:empty { display: none; }
 .wars-ui .place[data-in-use] { background: var(--yellow); box-shadow: 0 0 0 .12em var(--ink), 0 0 0 .3em var(--on-panel); z-index: 1; }
@@ -92,6 +104,15 @@
 .wars-ui .in-hand[data-kick=b] { animation: name-b 2s; }
 @keyframes name-a { from, 75% { opacity: 1; } }
 @keyframes name-b { from, 75% { opacity: 1; } }
+
+/* An open parcel: three things, each with its key. One that would do nothing says why. */
+.wars-ui .helps { display: flex; align-items: center; justify-content: center; gap: .4em; max-width: 100%; padding: .45em .5em; }
+.wars-ui .helps > b { padding-inline: .4em .3em; font-weight: 700; white-space: nowrap; }
+.wars-ui .help { display: flex; align-items: center; gap: .45em; min-width: 0; padding: .3em .7em .35em .4em; background: var(--hand); color: var(--ink); border-radius: var(--radius-small); font-weight: 600; line-height: 1.15; text-wrap: balance; }
+.wars-ui .help .icon { width: 1.6em; height: 1.6em; }
+.wars-ui .help .cap { flex: none; }
+.wars-ui .help[data-no-use] { background: var(--locked); font-weight: 500; }
+.wars-ui .help[data-no-use] :is(.icon, .cap) { opacity: .4; }
 
 /* What the player owns: things for the machines, planks and coins */
 .wars-ui .corner { grid-area: corner; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: .4em; }
@@ -159,21 +180,33 @@
     radial-gradient(circle at 15% 101%, var(--paint) 14%, transparent 14.6%), radial-gradient(circle at 82% 104%, var(--paint) 15%, transparent 15.6%);
 }
 
+/* Beside a long row and the family, the three things need the room of the title. */
+@container (max-width: 84em) {
+  .wars-ui .middle:has(.place:nth-child(8):not([hidden])) .helps > b { display: none; }
+}
 /* A narrow window: both corners move above the row. */
 @container (max-width: 66em) {
   .wars-ui .upper { grid-template: "top" auto "hints" auto / 100%; }
   .wars-ui .lower { grid-template: "family corner" auto "middle middle" auto / 1fr auto; }
   .wars-ui .middle { justify-self: center; }
+  .wars-ui .helps > b { display: none; }
+}
+/* The panel of the parcel reaches up to the line for the use key. */
+@container (max-height: 38em) {
+  .wars-ui .fight:has(.helps:not([hidden])) .prompt { display: none; }
 }
 /* A low window or large text: one line at a time, right above the row. */
 @container (max-height: 27em) {
   .wars-ui .fight { padding: .5em; }
   .wars-ui .fight:has(.advice:not([hidden])) .prompt { display: none; }
-  .wars-ui .prompt { top: auto; bottom: 5.4em; }
+  .wars-ui .prompt { top: auto; bottom: 5.15em; }
   .wars-ui .in-hand { display: none; }
   .wars-ui .aim { scale: .8; }
   .wars-ui .bearing { scale: .75; }
+  /* Otherwise the corner would reach up to the aim. */
+  .wars-ui .fight:has(.helps:not([hidden])) :is(.hints, .stock) { display: none; }
+  .wars-ui .helps { font-size: .9em; padding: .3em; }
 }
 @container (max-width: 66em) and (max-height: 27em) {
-  .wars-ui .lower { grid-template-rows: auto minmax(6.9em, auto); }
+  .wars-ui .lower { grid-template-rows: auto minmax(7.4em, auto); }
 }

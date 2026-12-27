@@ -233,6 +233,12 @@ impl Gadget for Laser {
         self.state = State::Cooling { left: self.cool };
     }
 
+    fn hurry(&mut self) {
+        if matches!(self.state, State::Cooling { .. }) {
+            self.state = State::Ready;
+        }
+    }
+
     fn readiness(&self) -> Readiness {
         match self.state {
             State::Ready => Readiness::Ready,

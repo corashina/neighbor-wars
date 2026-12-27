@@ -60,6 +60,8 @@ pub struct SoundLink {
     greets: f32,
     /// Whether they say their own line when they dance next, instead of laughing.
     own_line: bool,
+    /// You have won and flatten what is left. The neighbour has given up, so they say nothing more.
+    flattens: bool,
     /// Who the neighbour is.
     pub person: Person,
 }
@@ -79,14 +81,15 @@ impl SoundLink {
             win_share,
             greets: GREETS,
             own_line: false,
+            flattens: false,
             person: Person::default(),
         }
     }
 
     /// Reports everything that happened in the last step. Call it after each step, also when one
     /// frame runs several, because the next step clears the events. `rival_feet` is where the
-    /// neighbour stands. Leave the tools out as soon as somebody has won: they rest then, and what
-    /// they report is old.
+    /// neighbour stands. Leave the tools out as soon as they rest, because what they report is old
+    /// then: after a loss at once, and after a win when its last seconds are over.
     pub fn step(
         &mut self,
         sim: &Sim,
@@ -121,6 +124,7 @@ impl SoundLink {
                     at: rival_feet,
                     strength,
                 }),
+                _ if self.flattens => continue,
                 Did::Startled => there.says(Line::Startled),
                 Did::Hides => there.says(Line::Grumble),
                 Did::Gloats => {
@@ -133,6 +137,9 @@ impl SoundLink {
                 }
             });
         }
+        // At the end, so that the last room still gets its cry.
+        let theirs = sim.damage_share(Owner::Neighbour);
+        self.flattens = tools.is_some() && theirs >= self.win_share;
     }
 
     fn simulation(
@@ -194,7 +201,7 @@ impl SoundLink {
                         energy,
                     }));
                     let their_wall = material.is_some() && Owner::of_side(at.z) == Owner::Neighbour;
-                    if owner == Owner::You && their_wall && self.patience == 0.0 {
+                    if owner == Owner::You && their_wall && self.patience == 0.0 && !self.flattens {
                         self.patience = COMPLAINS;
                         director.event(there.says(Line::Angry));
                     }
@@ -291,7 +298,7 @@ impl SoundLink {
                 size,
             }));
         }
-        if size >= ROOM && owner == Owner::Neighbour {
+        if size >= ROOM && owner == Owner::Neighbour && !self.flattens {
             director.event(there.says(Line::Despair));
         }
     }
@@ -306,7 +313,7 @@ impl SoundLink {
             tension: lost[0].max(lost[1]),
             stress: strain.worst,
             weakest: strain.at.into(),
-            collapsing: self.falling[theirs].is_falling() && lost[theirs] >= 1.0,
+            collapsing: self.flattens || self.falling[theirs].is_falling() && lost[theirs] >= 1.0,
             menu: false,
         }
     }

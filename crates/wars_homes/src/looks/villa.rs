@@ -66,10 +66,10 @@ pub fn garden_villa(house: &House) -> Home {
         0.2,
         vec![
             ("villa.s0.salon", blossom, |d| {
-                d.wall(East, 1.3, piano())
-                    .wall(West, 1.65, sofa(1.8, p::WALL_LILAC))
+                d.wall(West, 1.65, piano())
+                    .wall(East, 1.3, sofa(1.8, p::WALL_LILAC))
                     .wall(South, -3.0, armchair(p::BLOSSOM))
-                    .wall(North, -1.75, picture(p::HEDGE))
+                    .wall(North, -1.82, hedge_files())
                     .wall(North, -4.4, lamp(p::WALL_LILAC))
                     .stand(-3.2, 1.7, FRAC_PI_2, rug(2.2, 1.5, p::BLOSSOM))
                     .ceiling(-3.1, 1.7, pendant(p::WALL_BUTTER))

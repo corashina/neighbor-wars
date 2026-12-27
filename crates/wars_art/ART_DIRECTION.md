@@ -44,12 +44,35 @@ Each house must be recognisable from its outline and from its main colour alone.
 - Roof edges, dormers, towers and furniture are fixed to the nearest piece of the house and fall with it. A new part of a house must do the same.
 - Furniture, lamps and pictures have bodies of their own and stay whole. What is fixed to a piece shrinks with it when the piece crumbles into rubble.
 - Furniture is decoration and pays nothing. It is drawn only when the house is broken or the player is inside. Rooms farther than 4.5 m from the eye show copies without small things (`wars_render/src/rooms.rs`), and rooms outside of the picture are left out. Skirting boards, door frames and curtains come from `wars_homes/src/trimmings.rs` in short lengths, each held by the wall behind it. [All furniture](../../docs/art/furniture.jpg), [rooms](../../docs/art/rooms.jpg).
+- Each neighbour has [one thing that nobody else would own](#one-thing-of-their-own), in the front room.
 - The fence between the gardens belongs to the neighbour (`Between` in `garden/between.rs`) and fills a third of the first picture. It tells one thing about them, once, near the place where the player looks at the start. The outer sides are a `Fence`.
 - One must see through it, at least as well as through pickets, and it has no wall at its foot, because toy cars and animals pass below it. Extra things stay closer than 0.6 m to it and belong to one length, so that they sink with it.
 - The way to the front door is a `Way` (`garden/ways.rs`). It starts at the door that the level has. Your own stones end where you stand at the start.
 - Garden things stay clear of the paths and of the places for the tools. `cargo test -p wars_homes` checks this.
 - A house without a look of its own gets a plain one.
 - Garages, sheds, patios and other parts around a house share its colours but keep an outline of their own. All of them together stay below 8,000 triangles, furniture not counted.
+
+### One thing of their own
+
+It tells the joke of the quarrel in `wars_levels/data/neighbours.json` without words. The things are in `wars_homes/src/furniture/personal.rs`.
+
+| House | Room | Thing |
+|---|---|---|
+| Garden shed | den | a stove hidden below a wheelbarrow, letters with red stamps held by a garden fork |
+| Holiday cabin | living room | a tent on the rug with a broom for a pole, boots in front |
+| Brick cottage | living room | a board with a photo of your car and red threads, binoculars at the window |
+| Bungalow | lounge | four chewed shoes on a shelf like cups, the dog's basket below |
+| Beach house | surf room | a bed made of drink crates and your ladder |
+| Garden villa | salon | shelves of green folders, a model of your hedge with a ruler |
+| Town house | parlour | a tower of televisions, one shows your washing; one worn chair |
+| Farmhouse | kitchen | the hen's nest in the best armchair, a heart balloon, your football |
+| Glass villa | living room | a model of your garden with a helicopter, your house in the bin |
+| Grand mansion | salon | a portrait of the mole with darts all around it, a molehill through the rug |
+
+- The thing faces the front wall, because one sees it from your garden once that wall is gone. Nothing high stands in front of it.
+- From there the rooms show their simpler copies. A part below 0.5 m or thinner than 12 cm is gone, so the joke must work without it.
+- It takes the place of an ordinary piece, so a house has at most 500 triangles more for it.
+- Your own house is the same cottage as Mr Nowak's. `wars_homes::own_home` leaves his board and binoculars out.
 
 ## Characters
 
@@ -100,6 +123,7 @@ The dog cannot fight. It has fewer moves.
 | `Operate` | cranks the catapult |
 | `Repair` | hammers at a wall |
 | `Hide`, `Gloat` | crouches with both hands over the head; dances after a good hit |
+| `GiveUp` | waves a white tea towel on a wooden spoon slowly from side to side, the other hand up; the towel comes by itself |
 | `Carry` | holds the net, the rug, its cord, the folded cardboard or barbecue, the remote control, or the speaker on a shoulder, also on the run; `held_at` says where it is |
 | `Dance` | hips to one side and an arm up on every beat, 100 beats a minute (`BEAT_SECONDS`); second 0 is a beat |
 | `Fall` | topples over and gets up again, 3 s in all |
@@ -194,6 +218,8 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - A `Grip` in `tools/hands.rs` says how far each finger closes. Look at a new one from the front and from the side: no finger may go through the thing.
 - The hands stay in the lower half of the picture. Only a throw and a hammer blow go higher.
 - Each storm is one model with joints (`tools/storm.rs`, `tools/cyclone.rs`). One must tell the four kinds apart from the other garden by outline and by value: funnel, black heap, pale heap with icicles, spiral with a hole. They must stand out from a bright sky and from the night.
+- The parcel (`tools/gift.rs`) means help, so it has a red bow, and nothing on it has the colours of a threat. It has one draw call, and its parachute another. The parachute throws no shadow. It swings by its height, so it needs no clock (`wars_app/src/things.rs`).
+- Thin cloth has two sides a few millimetres apart. The copy for far away merges points in the same place, and both sides would get the light of one.
 - The test `models_stay_small` has a triangle limit for each tool.
 
 ![Hands](../../docs/art/hands.jpg)
@@ -203,6 +229,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - `wars_app/src/blasts.rs` has one table entry for each thing that goes off and for each cloud that lingers. Each has a shape in colours of its own, so that it can be told apart from 12 to 20 m away.
 - An entry is a list of `Spray`s: a `Shape`, colours, sizes and speeds. A new `Shape` needs a branch in `SPRITE_FRAGMENT`.
 - Use few large puffs. A blast has up to 28 sprites, and one that comes in eights up to 12.
+- `gift` in the same file has the moments of a parcel, and `BOUNCE` is what hits a house under shelter.
 - At most one flash in 0.4 s, however much goes off. "Less flashing" leaves all of them out, so nothing may depend on a flash.
 - Fire is orange, then soot. It harms houses and nobody else.
 
@@ -222,6 +249,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 | A sky of its own for each house, with clouds that have depth, see [Skies](#skies) | `sky/`, `wars_render/src/sky.rs` | yes, but the clouds change more slowly |
 | Leaves and blades of grass in the wind | `shader.rs`, vertices | yes |
 | Smoke around the eye: the haze begins at the eye and the sky goes pale, so one still sees dimly out. No sprites, so it is free (`Frame::smoke`) | `shader.rs`, solid and sky | yes |
+| A skin like a soap bubble on a house that nothing can break (`Frame::shelters`). It stays pale enough that one still sees holes and cracks | `shader.rs`, solid | yes |
 | Pollen by day, fireflies by night | `effects.rs` | yes |
 | Tornado, thundercloud, hail cloud and cyclone over one house, only from weapons, each with its shadow on that house. The sky itself never changes in a fight | `weather.rs`, `tools/storm.rs`, `tools/cyclone.rs`, `wars_render/src/weather.rs` | yes |
 | Dark corners where things meet, up to 22 m away | `finish.rs` | no |
