@@ -2,6 +2,7 @@
 
 use crate::level;
 use crate::limp;
+use crate::pictures::Stage;
 use crate::rows;
 use crate::scenes::{self, ARMS, FAMILY, Scene};
 use crate::sky::Sky;
@@ -13,7 +14,7 @@ use wars_levels::{House, Plot};
 use wars_render::{
     Action, Animal, AnimalAction, AnimalKind, Burst, Carried, Catapult, Frame, Hands, Hold,
     JUMP_SECONDS, Kind, Level, Loot, Mark, Person, Piece, PieceMaterial, Place, Plane, Renderer,
-    Site, Soil, Stats, Thing, ThingKind,
+    Site, Soil, Stats, Studio, Thing, ThingKind,
 };
 use wars_sim::{
     Doll, Event, Furniture, Intent, Missile, MissileKind, STEP, Sim, SoilMesh, Vector, Whirl,
@@ -31,6 +32,8 @@ const PLANE: f32 = 25.0;
 const NEIGHBOUR: Vector = Vector::new(0.8, 0.0, -3.6);
 
 pub struct Fight {
+    /// Takes the place of everything but the houses and gardens.
+    pub stage: Option<Stage>,
     /// With light in the air and a glow.
     pub rich: bool,
     pub fine: bool,
@@ -121,6 +124,7 @@ impl Fight {
         let theirs = yours.split_off(count);
         renderer.set_pieces([yours, theirs])?;
         let mut fight = Self {
+            stage: None,
             rich: true,
             fine: true,
             simple: false,
@@ -230,6 +234,11 @@ impl Fight {
     pub fn neighbour(&self) -> [f32; 3] {
         let doll = self.sim.doll(Owner::Neighbour);
         doll.map_or(NEIGHBOUR + Vector::Y, Doll::middle).to_array()
+    }
+
+    /// How the next pictures differ from those of a fight.
+    pub fn studio(&mut self, studio: Studio) {
+        self.renderer.studio = studio;
     }
 
     pub fn stats(&self) -> Stats {
@@ -468,6 +477,26 @@ impl Fight {
         let furniture = (0..self.sim.furniture().len())
             .map(|i| level::place(self.sim.furniture_pose_between(i, blend), 0.0, 1.0));
         let places: Vec<Place> = pieces.chain(furniture).collect();
+        if let Some(stage) = &self.stage {
+            return self.renderer.frame(&Frame {
+                size,
+                eye: eye.to_array(),
+                yaw,
+                pitch,
+                dt,
+                places: &places,
+                people: &stage.people,
+                things: &stage.things,
+                animals: &stage.animals,
+                catapults: &stage.catapults,
+                planes: &stage.planes,
+                storms: &stage.storms,
+                rich: self.rich,
+                fine: self.fine,
+                clouds: self.clouds,
+                ..Frame::default()
+            });
+        }
         let person = |kind, x: f32, z: f32| Person {
             kind,
             action: self.action.0,

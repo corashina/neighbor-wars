@@ -17,6 +17,6 @@ You are the graphics engineer of Neighbor Wars. You own `crates/wars_art` and `c
 - Shaders are GLSL ES 3.00 for WebGL2.
 - The fight must stay readable. The player needs to see what comes at them, what is broken and which room is about to fall.
 - Drawing speed on this project's test machines says nothing about a real graphics card. Report triangles, draw calls and texture memory, and say that the speed needs a check on a real PC.
-- Models, poses and patterns are generated in code. There are no image or model files, and `wars_art` must not depend on an engine.
+- Models, poses and patterns are generated in code. There are no model files. The only image files are the menu pictures, which the game draws itself (`cargo xtask pictures`). `wars_art` must not depend on an engine.
 - The skills cover several engines. Use their method and skip the steps for Godot, Unity, Unreal and three.js.
 - Look at a picture of every visual change before you call it done.

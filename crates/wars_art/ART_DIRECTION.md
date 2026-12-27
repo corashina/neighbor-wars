@@ -14,7 +14,7 @@ The pictures come from `wars_art_viewer`: run `cargo xtask web wars_art_viewer`,
 |---|---|
 | Shape | Big, chunky, few. Nothing is perfectly square: walls lean 1 to 4 degrees, tops are wider or narrower than bottoms, roofs are oversized and sag. |
 | Edges | Always soft. Use `Mesh::hexa` and `Mesh::block` with a visible bevel: 2 to 4 cm on furniture and trim, 4 to 8 cm on beams and stones. |
-| Detail | Put it where players look: faces, hands, doors, windows, tools. Large walls get theirs from a [surface](#surfaces), never from triangles. Nothing comes from image files. |
+| Detail | Put it where players look: faces, hands, doors, windows, tools. Large walls get theirs from a [surface](#surfaces), never from triangles. Nothing in the garden comes from image files. The pictures in the menus are made by the game itself, with `cargo xtask pictures`. |
 | Colour | Only from `palette.rs`. One leading wall colour per house, cream trim, one red accent. Vary planks and tiles by `shade(0.9..1.1)`. |
 | Value | It must still read in black and white. The neighbour is the darkest or brightest thing near them. |
 | Light | One sun per house, coloured shade, never black (see "The ten houses"). Each room has a warm lamp. |

@@ -97,7 +97,6 @@ pub fn start() -> Result<(), JsValue> {
                 says: neighbour.says.clone(),
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 prize: house.payout,
-                size: number as u8 + 1,
                 locked: number > BEATEN,
             })
         })
@@ -269,6 +268,7 @@ impl Preview {
 
     fn show_result(&self, ending: Ending, theirs: f32, yours: f32) {
         self.ui.show_result(HouseReport {
+            id: "bungalow".to_owned(),
             who: "Sandra".to_owned(),
             says: match ending {
                 Ending::Won => "Dennis! That's not a stick, that's the banister.",

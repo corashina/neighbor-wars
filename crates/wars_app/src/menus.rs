@@ -331,6 +331,7 @@ impl Menus {
         let (who, beaten, gloats) =
             neighbour.map_or_else(Default::default, |n| (n.who, n.beaten, n.gloats));
         let mut report = HouseReport {
+            id: house.id.clone(),
             who,
             says: if won { beaten } else { gloats },
             ending: if won { Ending::Won } else { Ending::Lost },

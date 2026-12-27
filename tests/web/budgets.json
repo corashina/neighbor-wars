@@ -1,5 +1,6 @@
 {
   "downloadKB": 3000,
+  "menuPicturesKB": 1150,
   "firstFrameMs": 3000,
   "largestHouseMs": 3000,
   "nextHouseMs": 300,

@@ -20,6 +20,18 @@ fn fail(e: impl std::fmt::Debug) -> JsError {
     JsError::new(&format!("{e:?}"))
 }
 
+pub(crate) fn context(canvas: &HtmlCanvasElement) -> Result<WebGl2RenderingContext, JsError> {
+    let options = WebGlContextAttributes::new();
+    options.set_antialias(true);
+    options.set_alpha(false);
+    canvas
+        .get_context_with_context_options("webgl2", &options)
+        .map_err(fail)?
+        .ok_or_else(|| JsError::new("This browser has no WebGL2"))?
+        .dyn_into()
+        .map_err(fail)
+}
+
 #[wasm_bindgen]
 impl Viewer {
     #[wasm_bindgen(constructor)]
@@ -27,15 +39,7 @@ impl Viewer {
         std::panic::set_hook(Box::new(|panic| {
             web_sys::console::error_1(&panic.to_string().into());
         }));
-        let a = WebGlContextAttributes::new();
-        a.set_antialias(true);
-        a.set_alpha(false);
-        let context = canvas
-            .get_context_with_context_options("webgl2", &a)
-            .map_err(fail)?
-            .ok_or_else(|| JsError::new("This browser has no WebGL2"))?
-            .dyn_into::<WebGl2RenderingContext>()
-            .map_err(fail)?;
+        let context = context(canvas)?;
         // The brick cottage and the garden shed, as in the first fight.
         let houses = [2, 0];
         let gl = glow::Context::from_webgl2_context(context.clone());
