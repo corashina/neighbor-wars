@@ -159,6 +159,10 @@ It costs one more draw call for each house in the picture, and up to 13,000 tria
 
 What the other parts of a plain picture cost, found by leaving out one at a time: smooth edges (4 samples) 19%, daylight 10%, surfaces 9%, stains 8%, four shadow reads instead of one 6%. The colour of solid things together is 63%.
 
+### Strips of the garden
+
+`zones.rs` cuts the garden into strips of zones, and one call can only draw zones that follow each other. Every second strip runs backwards, so zones at the same distance touch at the end of two strips. From the back corner of your own garden, with every tool against the mansion, that saves 4 or 5 draw calls: 73 instead of 77 at the start of a fight, and about 95 instead of 101 at worst. That is the dearest view found so far, and no browser test looks from there. The number of triangles stays the same. Of a picture of 1280 x 720, at most 293 pixels change, where two surfaces lie at the same distance.
+
 ## Beyond the fence
 
 Added on 2026-12-27. The land beyond the fence was part of the garden and used the shader for solid things. Now it is a mesh of its own (`wars_art/src/scenery`, `wars_render/src/scenery.rs`) with a shader of its own (`scenery/look.rs`).
