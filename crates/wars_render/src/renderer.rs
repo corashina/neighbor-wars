@@ -183,6 +183,9 @@ pub struct Frame<'a> {
     pub clouds: f32,
     /// How deep the eye is in thick smoke, from 0 to 1. One still sees dimly out. It costs nothing.
     pub smoke: f32,
+    /// How much one sees that nothing can break your house and the neighbour's, from 0 to 1. It costs no
+    /// draw call.
+    pub shelters: [f32; 2],
     /// Storms over one house each. Keep the same order from frame to frame.
     pub storms: &'a [Storm],
 }
@@ -208,6 +211,7 @@ impl Default for Frame<'_> {
             simple: false,
             clouds: 1.0,
             smoke: 0.0,
+            shelters: [0.0; 2],
             storms: &[],
         }
     }
@@ -1140,7 +1144,8 @@ impl Renderer {
             }
             self.fixed.end_distance(gl);
             light(&later.piece);
-            for (house, site) in self.houses.iter().zip(&self.sites) {
+            let sites = self.sites.iter().zip(frame.shelters);
+            for (house, (site, shelter)) in self.houses.iter().zip(sites) {
                 if !house.open && !ball_seen(&camera, house.ball.0, house.ball.1) {
                     continue;
                 }
@@ -1157,7 +1162,9 @@ impl Renderer {
                     .seen(house.tight && !house.ajar && !inside, !inside);
                 house.poses.bind(gl);
                 let (w, d) = site.house;
-                let old = [w * 0.5, d * 0.5, site.home.age, 0.0];
+                // In a room it would only be in the way.
+                let shelter = if inside { 0.35 * shelter } else { shelter };
+                let old = [w * 0.5, d * 0.5, site.home.age, shelter];
                 later.piece.set(gl, "u_house", &old);
                 let seen = |middle: Vec3, radius: f32| {
                     let on_plot = site.turn() * middle + Vec3::Z * site.middle;

@@ -301,6 +301,8 @@ impl View {
         for piece in fight.take_patched() {
             self.renderer.patch(piece);
         }
+        let shelters = Owner::BOTH.map(|owner| shows(fight.tools().sheltered(owner)));
+        fight.dust_mut().shelter(shelters.map(|shows| shows > 0.0));
         let sim = fight.sim();
         let moved = self.follow_pieces(fight, moment.look[0], blend);
         self.things.clear();
@@ -431,6 +433,7 @@ impl View {
             clouds: moment.clouds,
             smoke: self.smoke,
             storms: &storms,
+            shelters,
         })
     }
 
@@ -561,6 +564,7 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         Doing::Repairing => Action::Repair,
         Doing::Hiding => Action::Hide,
         Doing::Gloating => Action::Gloat,
+        Doing::GivingUp => Action::GiveUp,
         Doing::Resting => Action::Fall,
         Doing::Fetching => Action::Hide,
         // Their limp body is drawn instead.
@@ -597,6 +601,16 @@ fn nap(seconds: f32) -> f32 {
     } else {
         LIES + (seconds - LIES) % WIGGLE
     }
+}
+
+/// How much a shelter shows that lasts for `left` more seconds. It flickers before it goes.
+fn shows(left: f32) -> f32 {
+    const WARNS: f32 = 3.0;
+    if left > WARNS || left <= 0.0 {
+        return f32::from(u8::from(left > 0.0));
+    }
+    let share = left / WARNS;
+    share.sqrt() * (0.7 + 0.3 * (left * PI * 3.0).cos())
 }
 
 /// How deep a place is in smoke, from 0 at its edge to 1.

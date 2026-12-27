@@ -2,8 +2,8 @@
 
 use crate::dsp::{Biquad, Rng, SR, fade_out, samples};
 use crate::synth::{
-    animals, blasts, defence, fight, garden, house, machines, menu, neighbour, people, support,
-    weather,
+    animals, blasts, defence, fight, garden, gift, house, machines, menu, neighbour, people,
+    support, weather,
 };
 
 /// How a sound sits in the mix.
@@ -291,6 +291,27 @@ sounds! {
     PartyStops = "Party speaker: breaks down", spec(-17.0, 1, 24.0, 2, 0.3, 0.0), support::party_stops;
     /// The song is over.
     PartyEnds = "Party speaker: last chord", spec(-14.0, 1, 26.0, 2, 0.3, 0.0), support::party_ends;
+
+    /// Your parcel is in the air. Both of these reach far, because they are high up.
+    GiftForYou = "Parcel: yours comes", spec(-16.0, 1, 40.0, 2, 0.5, 0.0), gift::comes_for_you;
+    /// The neighbour's parcel is in the air.
+    GiftForThem = "Parcel: theirs comes", spec(-16.0, 1, 40.0, 2, 0.5, 0.0), gift::comes_for_them;
+    /// A parcel stands on the lawn.
+    GiftLands = "Parcel: lands", spec(-20.0, 1, 18.0, 1, 0.2, 0.04), gift::lands;
+    /// Somebody opens a parcel. The other side still has time to smash it.
+    GiftRustles = "Parcel: is unwrapped", endless(-22.0, 18.0, 2), gift::rustles;
+    /// A parcel is open.
+    GiftOpens = "Parcel: ta-daa!", spec(-17.0, 1, 26.0, 2, 0.3, 0.0), gift::opens;
+    /// A parcel is smashed.
+    GiftSmashed = "Parcel: smashed", spec(-15.0, 1, 26.0, 2, 0.3, 0.03), gift::smashed;
+    /// Help from the parcel: all machines are ready.
+    GiftMachines = "Parcel: machines are ready", spec(-17.0, 1, 24.0, 2, 0.3, 0.0), gift::machines;
+    /// Help from the parcel: the next call is free.
+    GiftCall = "Parcel: a free call", spec(-19.0, 1, 24.0, 2, 0.3, 0.0), gift::phone_rings;
+    /// Help from the parcel: nothing breaks the house for a while.
+    GiftShelter = "Parcel: shelter closes", spec(-18.0, 1, 26.0, 2, 0.3, 0.0), gift::shelter_closes;
+    /// The house can break again.
+    GiftShelterPops = "Parcel: shelter pops", spec(-24.0, 1, 24.0, 2, 0.3, 0.0), gift::shelter_pops;
 
     /// A vacuum cleaner. Its pitch says what it does.
     VacuumRuns = "Vacuum cleaner", endless(-19.0, 14.0, 2), machines::vacuum_runs;

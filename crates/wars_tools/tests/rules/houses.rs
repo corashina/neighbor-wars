@@ -163,8 +163,11 @@ impl Fight {
             }
             self.sim.step(&wars_sim::Intent::default());
             for seen in self.sim.events() {
-                if let Seen::Hit { kind, at, .. } = *seen {
-                    self.tools.hit(load(kind), at);
+                if let Seen::Hit {
+                    kind, owner, at, ..
+                } = *seen
+                {
+                    self.tools.hit(load(kind), owner, at);
                     self.hits.push((load(kind), at));
                 }
             }

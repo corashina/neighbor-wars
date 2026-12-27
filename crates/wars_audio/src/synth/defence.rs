@@ -129,7 +129,12 @@ pub fn boing_dull(rng: &mut Rng) -> Vec<f32> {
 }
 
 /// Loose cloth that beats against the air, `from` times a second and `to` times at the end.
-fn flutter(rng: &mut Rng, length: f32, mut cloth: Biquad, (from, to): (f32, f32)) -> Vec<f32> {
+pub(super) fn flutter(
+    rng: &mut Rng,
+    length: f32,
+    mut cloth: Biquad,
+    (from, to): (f32, f32),
+) -> Vec<f32> {
     let mut b = silence(length);
     let mut turn = 0.0_f32;
     for (i, s) in b.iter_mut().enumerate() {
@@ -272,7 +277,7 @@ pub fn rug_cracks(rng: &mut Rng) -> Vec<f32> {
 }
 
 /// A big empty box of cardboard. It booms a little, and its walls buzz against each other.
-fn cardboard(b: &mut [f32], rng: &mut Rng, at: f32, hz: f32, gain: f32) {
+pub(super) fn cardboard(b: &mut [f32], rng: &mut Rng, at: f32, hz: f32, gain: f32) {
     // Closer together than in wood, and dead at once.
     let walls = [
         mode(hz, 0.13, 1.0),

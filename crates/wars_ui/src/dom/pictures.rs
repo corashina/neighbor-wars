@@ -63,6 +63,12 @@ pub(super) const PIANO: Icon = &[
     ("p", "M5 28l39 1v7H5z"),
     ("n", "M12 29v6M19 29v6M26 29v6M33 29v6M39 29v6"),
 ];
+/// It still has a dial.
+pub(super) const PHONE: Icon = &[
+    ("a", "M5 44l5-20h28l5 20z"),
+    ("p", "M24 25a8 8 0 1 0 .1 0z"),
+    ("stone", "M3 20C3 2 45 2 45 20l-2 5-11-1-1-8H17l-1 8-11 1z"),
+];
 /// On a house that lies flat.
 pub(super) const FLAG: Icon = &[("n", "M12 45V4"), ("p", "M13 5 42 14 13 25z")];
 pub(super) const STAR: Icon = &[("y", "M24 3l6 14 15 1-12 10 4 16-13-9-14 9 5-16L3 18l15-1z")];

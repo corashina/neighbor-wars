@@ -2,11 +2,12 @@
 
 use std::borrow::Cow;
 
-use wars_tools::{Cooking, Item, Supply, Way};
+use wars_core::Owner;
+use wars_tools::{Cooking, Help, Item, Supply, Way};
 
 use crate::fight::{
-    HouseValues, Line, Named, PhoneLine, Praise, Prompt, Readiness, Refusal, ThreatValues, Tool,
-    ToolValues,
+    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, ThreatValues,
+    Tool, ToolValues,
 };
 
 /// On a machine that nobody has switched on.
@@ -29,6 +30,26 @@ pub fn praise(praise: Praise) -> String {
     match praise {
         Praise::Block { .. } => "Perfect!".to_owned(),
         Praise::Combo { tools, .. } => format!("Combo x{tools}"),
+    }
+}
+
+/// On a call that costs nothing this time.
+pub const FREE: &str = "Free";
+/// Before the three things in a parcel.
+pub const PICK: &str = "Pick one";
+/// After a win, while the rest may still fall.
+pub const TRIUMPH: &str = "You won! Flatten the rest";
+/// The key that ends it at once, and what it does.
+pub const TRIUMPH_ENDS: [&str; 2] = ["Esc", "ends it"];
+
+/// Something in a parcel, or why it is of no use to the player.
+pub fn help(help: Help, does_something: bool) -> &'static str {
+    match (help, does_something) {
+        (Help::Machines, true) => "Machines ready",
+        (Help::Machines, false) => "No machine here",
+        (Help::Call, true) => "One free call",
+        (Help::Call, false) => "Nobody to call",
+        (Help::Shelter, _) => "House safe for 15\u{a0}s",
     }
 }
 
@@ -58,6 +79,7 @@ pub fn tool_state(values: ToolValues) -> String {
         Readiness::Empty => "empty",
         Readiness::Off => "switched off",
         Readiness::Ready if values.too_expensive => "not enough coins",
+        Readiness::Ready if values.free => "free this time",
         Readiness::Ready => "ready",
     };
     match values.ammo {
@@ -74,10 +96,14 @@ pub fn left(percent: u8) -> String {
 /// A house on the display, for screen readers.
 pub fn house(name: &str, house: HouseValues) -> String {
     let left = left(house.left_percent);
+    let safe = match house.sheltered {
+        0 => String::new(),
+        seconds => format!(", safe for {seconds} s"),
+    };
     match house.cracking {
-        0 => format!("{name}: {left} left"),
-        1 => format!("{name}: {left} left, a room is cracking"),
-        rooms => format!("{name}: {left} left, {rooms} rooms are cracking"),
+        0 => format!("{name}: {left} left{safe}"),
+        1 => format!("{name}: {left} left, a room is cracking{safe}"),
+        rooms => format!("{name}: {left} left, {rooms} rooms are cracking{safe}"),
     }
 }
 
@@ -96,9 +122,22 @@ pub fn line(line: Line) -> String {
         Line::Down(seconds) => format!("Up again in {seconds}"),
         Line::Refused(why) => refusal(why).to_owned(),
         Line::Dances => "You have to dance! Run behind a wall.".to_owned(),
+        Line::News(news) => self::news(news).to_owned(),
         Line::Hidden => "The smoke hides you".to_owned(),
         Line::Quick(seconds) => format!("Well fed! You are quick for {seconds} s"),
         Line::Call(item, line) => phone(item, line),
+    }
+}
+
+fn news(news: News) -> &'static str {
+    match news {
+        News::Comes(Owner::You) => "A parcel for you!",
+        News::Comes(Owner::Neighbour) => "They get a parcel. Once it lands, smash it with a rock!",
+        News::Smashed(Owner::You) => "They smashed your parcel. How rude.",
+        News::Smashed(Owner::Neighbour) => "Smashed! Return to sender.",
+        News::TheyPicked(Help::Machines) => "Their parcel: all their machines are ready again",
+        News::TheyPicked(Help::Call) => "Their parcel: their next call is free",
+        News::TheyPicked(Help::Shelter) => "Their parcel: nothing breaks their house for 15 s",
     }
 }
 
@@ -157,6 +196,7 @@ pub fn prompt(prompt: Prompt, haul: Option<Named>) -> Cow<'static, str> {
         Prompt::Repair => "Hold to repair",
         Prompt::NailPlanks => "Hold to nail planks",
         Prompt::HoldUpRoom => "Hold to put up a support",
+        Prompt::OpenParcel => "Hold to open your parcel",
         Prompt::TakePlanks => "Take planks",
         Prompt::TakeUp(Item::CardboardHouse) => "Take the cardboard house down",
         Prompt::TakeUp(Item::RemoteCar) => "Pick the car up",
@@ -272,6 +312,9 @@ fn refusal(refusal: Refusal) -> &'static str {
         Refusal::Raw => "Not golden yet. Wait for the ring.",
         Refusal::NotHeard => "The neighbour can't hear it. Get closer, with no wall in between.",
         Refusal::NoRoom => "No room there. Find free lawn, away from your house.",
+        Refusal::NoUse(Help::Machines) => "You have no machine that it could help.",
+        Refusal::NoUse(Help::Call) => "You have no phone number to call.",
+        Refusal::NoUse(Help::Shelter) => "That does nothing now.",
         Refusal::NothingForFamily => {
             "Nothing to do there. Look at their house, or at your own things."
         }

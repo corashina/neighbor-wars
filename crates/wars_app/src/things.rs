@@ -1,5 +1,6 @@
 //! Turns what the tools show into models of the renderer.
 
+use wars_art::tools::gift::CANOPY;
 use wars_render::{GRILL_SIDE, Thing, ThingKind};
 use wars_sim::{MissileKind, Sim, Vector};
 use wars_tools::{Model, Part};
@@ -10,6 +11,20 @@ pub fn thing(part: &Part) -> Thing {
     if part.model == Model::Grill {
         // It turns about its feet, and lies on the edge of its kettle.
         position[1] += GRILL_SIDE * part.roll.sin().abs();
+    }
+    let (mut roll, mut stretch) = (part.roll, part.stretch);
+    if matches!(part.model, Model::Gift | Model::Parachute) {
+        let below = if part.model == Model::Gift { BOX } else { 0.0 };
+        let up = position[1] + below - BOX;
+        let turn;
+        (roll, turn) = swing(up);
+        let out = turn * (CANOPY + below);
+        position[0] -= out * part.yaw.cos();
+        position[2] -= out * part.yaw.sin();
+        if part.model == Model::Parachute {
+            // The cloth goes slack as the parcel lands, but stays above the eyes of who stands there.
+            stretch = (0.75 + 0.25 * up / SINKS).min(1.0);
+        }
     }
     Thing {
         kind: match part.model {
@@ -73,11 +88,26 @@ pub fn thing(part: &Part) -> Thing {
             Model::RemoteControl => ThingKind::RemoteControl,
             Model::Plank => ThingKind::Plank,
             Model::PartySpeaker => ThingKind::PartySpeaker,
+            Model::Gift => ThingKind::Gift,
+            Model::GiftOpen => ThingKind::GiftOpen,
+            Model::Parachute => ThingKind::Parachute,
         },
         position,
-        rotation: turned([part.yaw, part.pitch, part.roll]),
-        stretch: part.stretch,
+        rotation: turned([part.yaw, part.pitch, roll]),
+        stretch,
     }
+}
+
+/// Height of the parcel, where its parachute begins, in metres.
+const BOX: f32 = 0.8;
+/// The parachute goes slack over the last metres.
+const SINKS: f32 = 0.6;
+
+/// How a parcel leans that hangs `up` metres above the lawn, and the sine of that. It comes down
+/// evenly, so its height is as good as a clock, and it stands straight when it lands.
+fn swing(up: f32) -> (f32, f32) {
+    let roll = 0.13 * (0.85 * up).sin() * (up / 4.0).min(1.0);
+    (roll, roll.sin())
 }
 
 /// Paint lies this far out, so that it covers the frames of windows too, in metres.

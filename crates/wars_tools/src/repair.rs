@@ -91,6 +91,8 @@ pub enum Use {
     PutDown,
     /// Repairs while the key stays down.
     Repair(Job),
+    /// Opens the own parcel while the key stays down.
+    Open,
 }
 
 /// A repair that a person is busy with.

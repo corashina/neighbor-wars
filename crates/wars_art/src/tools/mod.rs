@@ -10,6 +10,7 @@ pub mod catapult;
 pub mod cyclone;
 pub mod drops;
 pub mod garden;
+pub mod gift;
 pub mod guard;
 pub mod hands;
 pub mod house;
@@ -195,6 +196,11 @@ mod tests {
             ("toy car", support::toy_car(), 700),
             ("remote control", support::remote_control(), 300),
             ("party speaker", support::party_speaker(), 700),
+            ("parcel", gift::gift(), 700),
+            ("open parcel", gift::gift_open(), 1_100),
+            ("parachute", gift::parachute(), 600),
+            ("strip of ribbon", gift::strip(), 40),
+            ("tea towel", gift::towel(), 450),
             ("tornado", storm::build(StormKind::Tornado), 1_450),
             ("thundercloud", storm::build(StormKind::Thunder), 1_450),
             ("hail cloud", storm::build(StormKind::Hail), 1_450),
@@ -209,8 +215,12 @@ mod tests {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| mesh.vertices[i as usize]);
                 let out = (b.position() - a.position()).cross(c.position() - a.position());
                 let normal = a.normal_vec() + b.normal_vec() + c.normal_vec();
+                // The sun shines through the cloth of the parachute, so the inside of it has the
+                // normals of the outside on purpose. Its faces look to the middle.
+                let middle = Vec3::Y * 1.2;
+                let lit_through = name == "parachute" && out.dot(a.position() - middle) < 0.0;
                 assert!(
-                    out.dot(normal) >= -1e-5,
+                    lit_through || out.dot(normal) >= -1e-5,
                     "{name} has a face that looks inwards at {}",
                     a.position()
                 );

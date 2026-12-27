@@ -28,6 +28,9 @@ pub struct Character {
     pub cunning: f32,
     /// Chance that a new target is one of the player's machines and not the house.
     pub spite: f32,
+    /// Chance that they throw rocks at the player's parcel, and how long after it has landed they
+    /// begin. Below 0 the first rock is on its way before that.
+    pub smashes: (f32, f32),
     /// Time between two rocks at the player instead of the house.
     pub player_pause: f32,
     /// Time between two calls, however many coins they have.
@@ -86,6 +89,7 @@ impl Character {
             likes: PLAYER,
             cunning: 0.5,
             spite: 0.15,
+            smashes: (0.8, 0.4),
             player_pause: 12.0,
             call_pause: 45.0,
             repair_pause: Some(14.0),
@@ -114,6 +118,7 @@ impl Character {
             spread: 2.8,
             learning: 0.75,
             cunning: 0.3,
+            smashes: (0.4, 1.2),
             timing: (0.1, 0.3),
             alertness: 0.4,
             reaction: 0.8,
@@ -131,6 +136,7 @@ impl Character {
             learning: 0.5,
             cunning: 0.75,
             spite: 0.25,
+            smashes: (0.9, 0.0),
             call_pause: 25.0,
             repair_pause: Some(8.0),
             timing: (0.5, 0.3),

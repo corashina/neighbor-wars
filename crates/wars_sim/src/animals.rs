@@ -72,6 +72,9 @@ impl Sim {
     /// Digs the ground away below the footings that are between `from` and `to` metres from
     /// `corner`, seen from above. Once that is far enough, the room at the corner gives way.
     pub fn undermine(&mut self, owner: Owner, corner: Vector, from: f32, to: f32) {
+        if self.house.is_sheltered(owner) {
+            return;
+        }
         let feet: Vec<Vector> = self
             .footings(owner)
             .filter(|foot| (from..to).contains(&(*foot - corner).with_y(0.0).length()))

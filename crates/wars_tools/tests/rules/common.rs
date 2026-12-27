@@ -304,9 +304,9 @@ impl Fight {
                         self.tools.bumped(board, Load::Rock);
                     }
                     Seen::BlownBack { id, owner, .. } => self.tools.blown_back(owner, id),
-                    Seen::Burst { kind, at, .. } => {
+                    Seen::Burst { kind, owner, at } => {
                         self.bursts.push(kind);
-                        self.tools.went_off(kind, at);
+                        self.tools.went_off(kind, owner, at);
                     }
                     Seen::Cracking { .. } => self.cracked = true,
                     Seen::Hit {
@@ -322,7 +322,7 @@ impl Fight {
                         }
                         self.landed.push(at);
                         if let MissileKind::Furniture(parcel) = kind {
-                            self.tools.hit(Load::Furniture(parcel), at);
+                            self.tools.hit(Load::Furniture(parcel), owner, at);
                         }
                     }
                     _ => {}

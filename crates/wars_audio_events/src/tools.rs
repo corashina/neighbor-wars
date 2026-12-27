@@ -2,7 +2,7 @@
 
 use wars_audio::{BigTool, Director, Event as Heard, Fight, Sound, Ui};
 use wars_core::{Owner, Who};
-use wars_tools::{Body, Catapult, Event, Item, Threat, Tools};
+use wars_tools::{Body, Catapult, CatapultState, Event, Item, Threat, Tools};
 
 use crate::{Neighbour, side, used};
 
@@ -14,6 +14,8 @@ pub struct Sky {
     /// The stone that is or was last in each catapult, by [`Owner::index`], as the number of its
     /// [`Threat`].
     stones: [u32; 2],
+    /// Whose catapult was being wound up in the last step, by [`Owner::index`].
+    winds: [bool; 2],
 }
 
 impl Sky {
@@ -24,6 +26,20 @@ impl Sky {
             }
         }
         for owner in Owner::BOTH {
+            // It can break in the middle of a wind-up, and the fight can end there.
+            let machine = tools.map(|tools| tools.catapult(owner));
+            let machine =
+                machine.filter(|one| matches!(one.state, CatapultState::WindingUp { .. }));
+            if std::mem::replace(&mut self.winds[owner.index()], machine.is_some())
+                && machine.is_none()
+            {
+                let stops = Fight::Wound {
+                    side: side(owner),
+                    at: [0.0; 3],
+                    ready: false,
+                };
+                director.event(stops.into());
+            }
             let plane = tools.and_then(|tools| tools.plane(owner));
             let plane = plane.filter(|plane| plane.close());
             let place = plane.map(|plane| plane.position(1.0));
@@ -103,17 +119,7 @@ impl Sky {
                 ready: true,
             }),
             Event::MachineHit { at, .. } => tell(Fight::MachineHit { at: at.into() }),
-            Event::MachineBroke { owner, at } => {
-                // A catapult can break in the middle of a wind-up.
-                if tools.catapult(owner).middle() == at {
-                    tell(Fight::Wound {
-                        side: side(owner),
-                        at: at.into(),
-                        ready: false,
-                    });
-                }
-                tell(Fight::MachineBreaks { at: at.into() });
-            }
+            Event::MachineBroke { at, .. } => tell(Fight::MachineBreaks { at: at.into() }),
             Event::PlaneCalled { owner, .. } => {
                 if owner == Owner::Neighbour {
                     let seconds = tools.plane(owner).map_or(10.0, |plane| plane.lands_in());
@@ -147,6 +153,7 @@ impl Sky {
             | Event::Blocked { .. }
             | Event::Combo { .. }
             | Event::Sold { .. } => {}
+            Event::Gift { owner, moment, at } => tell(used::gift(owner, moment, at)),
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {
                 let pitch = match who {

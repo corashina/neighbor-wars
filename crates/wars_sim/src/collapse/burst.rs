@@ -18,7 +18,7 @@ impl Collapse {
     pub fn burst(&mut self, at: Vector, blast: &Blast, events: &mut Vec<Event>) {
         // What flew here has often knocked the closest piece loose just before.
         let start = self.piece_within(at, blast.reach, |piece| self.standing(piece));
-        if let Some(start) = start.filter(|_| blast.energy > 0.0) {
+        if let Some(start) = start.filter(|&i| blast.energy > 0.0 && !self.safe(i)) {
             self.crack_around(at, blast);
             self.repaint(start);
             let useful = blast.energy.min(MOST * self.holds(start));

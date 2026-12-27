@@ -15,13 +15,18 @@ use crate::{
     clouds::{Cloud, Clouds},
     combo::Combos,
     defence::rolls,
-    gadget, over,
+    gadget,
+    gift::{Aid, opened},
+    over,
     repair::{Progress, Work},
     scramble,
     supply::Stock,
 };
 
+mod aid;
 mod carry;
+
+use aid::Triumph;
 
 /// How far away a place can be marked for the plane, in metres.
 const MARK_REACH: f32 = 60.0;
@@ -205,17 +210,36 @@ struct Hands {
     /// What they carry to machines, by [`Supply::index`].
     carried: [u32; 3],
     work: Option<Work>,
+    /// Seconds for which they have been opening their parcel.
+    opens: f32,
     offer: Option<Use>,
     can_mark: bool,
 }
 
 impl Hands {
     fn busy(&self) -> bool {
-        self.work.is_some() || self.tied > 0.0 || self.hauls.is_some() || self.spent
+        let works = self.work.is_some() || self.opens > 0.0;
+        works || self.tied > 0.0 || self.hauls.is_some() || self.spent
     }
 }
 
 impl Slot {
+    /// Without a load and switched off, a machine only ends what it has begun. Returns its body as it
+    /// was, for [`Self::refill`].
+    fn empty(&mut self) -> Option<Body> {
+        let kept = self.body;
+        if let Some(body) = &mut self.body {
+            (body.on, body.loads, body.things) = (false, 0, Pile::default());
+        }
+        kept
+    }
+
+    fn refill(&mut self, kept: Option<Body>) {
+        if let (Some(body), Some(kept)) = (&mut self.body, kept) {
+            (body.on, body.loads, body.things) = (kept.on, kept.loads, kept.things);
+        }
+    }
+
     /// The repair that a broken machine needs.
     fn job(&self, id: u32) -> Option<Job> {
         let body = self.body.as_ref()?;
@@ -292,6 +316,12 @@ pub struct Tools {
     fed: [f32; 2],
     /// Coins for what the car of each side brought home.
     sold: [u32; 2],
+    /// How much of each house has come down, as the caller last said.
+    damage: [f32; 2],
+    /// The parcel of each side, by [`Owner::index`].
+    aids: [Aid; 2],
+    /// Somebody has won.
+    triumph: Option<Triumph>,
     jobs: Vec<Job>,
     seed: u32,
     next_id: u32,
@@ -353,6 +383,9 @@ impl Tools {
             combos: Combos::default(),
             fed: [0.0; 2],
             sold: [0; 2],
+            damage: [0.0; 2],
+            aids: [Aid::default(); 2],
+            triumph: None,
             kits,
             yards,
             hands: [Hands {
@@ -390,15 +423,17 @@ impl Tools {
         jobs: &[Job],
         world: &impl World,
     ) {
-        let crew: Vec<_> = Who::ALL
-            .into_iter()
-            .zip(people.iter().chain(family))
+        let crew = Who::ALL.into_iter().zip(people.iter().chain(family));
+        let crew: Vec<_> = crew
+            .map(|(who, person)| (who, self.or_idle(who, person)))
             .collect();
+        let crew: Vec<_> = crew.iter().map(|(who, person)| (*who, person)).collect();
         self.orders.clear();
         self.events.clear();
         self.drop_lost();
         self.combos.step();
         self.attacks.follow(&world.flying(), world);
+        self.step_aids(&crew);
         self.splash(&crew, world);
         self.jobs.clear();
         self.jobs.extend_from_slice(jobs);
@@ -639,11 +674,12 @@ impl Tools {
                 self.events.push(Event::TookPlanks { owner: to });
             }
             _ => {
-                self.sold[mine] += PRICE;
+                let coins = if self.triumph.is_some() { 0 } else { PRICE };
+                self.sold[mine] += coins;
                 self.events.push(Event::Sold {
                     owner: to,
                     at,
-                    coins: PRICE,
+                    coins,
                 });
             }
         }
@@ -721,13 +757,20 @@ impl Tools {
             goods: Owner::BOTH.map(|owner| self.goods(owner)),
         };
         for slot in 0..self.slots.len() {
+            let gave_up = self.gave_up(self.slots[slot].owner);
+            let kept = gave_up.then(|| self.slots[slot].empty()).flatten();
             self.run(slot, crew, world, &around);
+            self.slots[slot].refill(kept);
         }
     }
 
     fn run(&mut self, index: usize, crew: &[(Who, &Person)], world: &impl World, around: &Around) {
         let user = self.user_of(index, crew);
         let clouded = self.clouded(index);
+        let mut tuning = self.slots[index].tuning;
+        if self.calls_free(self.slots[index].owner) {
+            tuning.price = 0.0;
+        }
         let slot = &mut self.slots[index];
         let owner = slot.owner;
         if slot.used.is_some() && slot.used != user {
@@ -755,7 +798,7 @@ impl Tools {
             bodies: &around.bodies,
             body: slot.body.as_mut(),
             pulled: slot.pulled.is_some(),
-            tuning: slot.tuning,
+            tuning,
             foe_plane: self.planes[owner.other().index()]
                 .as_ref()
                 .filter(|plane| plane.close() && plane.left > 0.0)
@@ -775,9 +818,12 @@ impl Tools {
         let before = cx.orders.len();
         slot.gadget.step(&input, &mut cx);
         let item = slot.item;
-        for order in &self.orders[before..] {
-            self.events.extend(self.combos.works(owner, item, order));
+        if self.triumph.is_none() {
+            for order in &self.orders[before..] {
+                self.events.extend(self.combos.works(owner, item, order));
+            }
         }
+        self.use_free_call(owner, before);
     }
 
     /// Whether another tool of the same side has a cloud over the other house, where only one fits.
@@ -997,8 +1043,11 @@ impl Tools {
         over(self.no_pile[owner.index()])
     }
 
-    /// Tells the tools that something landed.
-    pub fn hit(&mut self, load: Load, at: Vec3) {
+    /// Tells the tools that something of `owner` landed.
+    pub fn hit(&mut self, load: Load, owner: Owner, at: Vec3) {
+        if load.harm() > 0 {
+            self.smash(owner, at, false);
+        }
         self.harm(at, load.reach(), load.harm());
         for stock in &mut self.stocks {
             stock.landed(load, at);
@@ -1015,13 +1064,19 @@ impl Tools {
 
     /// Tells the tools that something of this person hit a wall or a roof.
     pub fn hit_house(&mut self, owner: Owner, load: Load, at: Vec3) {
-        let combo = self.combos.landed(owner, load, at);
-        self.events.extend(combo);
+        // Combos are about coins, and after the end nobody gets any.
+        if self.triumph.is_none() {
+            let combo = self.combos.landed(owner, load, at);
+            self.events.extend(combo);
+        }
     }
 
-    /// Tells the tools that something went off.
-    pub fn went_off(&mut self, kind: BurstKind, at: Vec3) {
+    /// Tells the tools that something of `owner` went off.
+    pub fn went_off(&mut self, kind: BurstKind, owner: Owner, at: Vec3) {
         let blast = kind.blast();
+        if blast.harm > 0 {
+            self.smash(owner, at, false);
+        }
         self.harm(at, blast.reach, blast.harm);
         self.clouds.went_off(kind, at);
         if kind == BurstKind::Paint {
@@ -1258,6 +1313,9 @@ impl Tools {
             slot.gadget.show(slot.body.as_ref(), out);
         }
         out.extend(self.paints.iter().flatten().map(Paint::part));
+        for gift in self.aids.iter().filter_map(|aid| aid.gift.as_ref()) {
+            gift.show(out);
+        }
     }
 
     /// What an item is doing, for the display.
@@ -1312,6 +1370,9 @@ impl Tools {
     /// Coins for one use of an item, with the improvements of this person.
     #[must_use]
     pub fn price(&self, owner: Owner, item: Item) -> u32 {
+        if self.calls_free(owner) {
+            return 0;
+        }
         self.kit(owner).tuning(item).price(item)
     }
 
@@ -1372,11 +1433,10 @@ impl Tools {
             });
         }
         self.see_off();
-        // Without a load and switched off, a machine only ends what it has begun.
-        let kept: Vec<_> = self.slots.iter().map(|slot| slot.body).collect();
-        for body in self.slots.iter_mut().filter_map(|slot| slot.body.as_mut()) {
-            (body.on, body.loads, body.things) = (false, 0, Pile::default());
+        for owner in Owner::BOTH {
+            self.aids[owner.index()].step(owner, 0.0);
         }
+        let kept: Vec<_> = self.slots.iter_mut().map(Slot::empty).collect();
         let idle = people.map(|person| Person {
             intent: crate::Intent::default(),
             ..person
@@ -1387,9 +1447,7 @@ impl Tools {
         let crew: Vec<_> = Who::ALL.into_iter().zip(&idle).collect();
         self.run_all(&crew, world);
         for (slot, kept) in self.slots.iter_mut().zip(kept) {
-            if let (Some(body), Some(kept)) = (&mut slot.body, kept) {
-                (body.on, body.loads, body.things) = (kept.on, kept.loads, kept.things);
-            }
+            slot.refill(kept);
         }
         // What somebody carries through the air moves on too.
         self.effects
@@ -1451,13 +1509,12 @@ impl Tools {
         self.hands[who.into().index()].offer
     }
 
-    /// Share of the present repair that is done, from 0 to 1.
+    /// Share of the present repair that is done, or of opening the parcel, from 0 to 1.
     #[must_use]
     pub fn work(&self, who: impl Into<Who>) -> Option<f32> {
-        self.hands[who.into().index()]
-            .work
-            .as_ref()
-            .map(Work::share)
+        let hands = &self.hands[who.into().index()];
+        let opens = (hands.opens > 0.0).then(|| opened(hands.opens));
+        hands.work.as_ref().map(Work::share).or(opens)
     }
 
     /// What this person can repair: holes, cracking rooms and broken machines on their own side.
@@ -1562,6 +1619,9 @@ impl Tools {
     /// The catapult looks for a place on the other house, turns there and pulls its arm, for as
     /// long as there are stones.
     fn wind_up(&mut self, owner: Owner, world: &impl World) {
+        if self.gave_up(owner) {
+            return;
+        }
         let machine = &mut self.catapults[owner.index()];
         if machine.state != CatapultState::Ready || machine.stored() == 0 {
             return;
@@ -1755,11 +1815,14 @@ impl Tools {
             let (at, what) = slot.gadget.key(slot.item)?;
             Some((within(at, HOLD_REACH)?, what))
         });
+        let gift = self.can_open(who);
+        let gift = gift.and_then(|(at, what)| Some((within(at, HOLD_REACH)?, what)));
         let begun = self.hands[who.index()].work;
         // The smaller number comes first.
         let turn = |what: &Use| match what {
             Use::Repair(job) if job.kind == JobKind::Cracking => 0,
             Use::Repair(job) if begun.is_some_and(|work| work.is_on(job)) => 1,
+            Use::Open => 1,
             // Somebody points at it, and everything else is only near.
             Use::Take(_) => 2,
             // With empty arms this only says what is missing. With full ones it is why they came, also
@@ -1771,6 +1834,7 @@ impl Tools {
         jobs.chain(hold)
             .chain(pile)
             .chain(lying)
+            .chain(gift)
             .chain(self.offer_thing(owner, person, world))
             .min_by(|(a, x), (b, y)| turn(x).cmp(&turn(y)).then(a.total_cmp(b)))
             .map(|(_, what)| what)
@@ -1793,6 +1857,11 @@ impl Tools {
         let offer = self
             .offer_at(who, person, world)
             .filter(|_| person.intent.act);
+        if offer == Some(Use::Open) {
+            self.hands[i].work = None;
+            return self.go_on_opening(who);
+        }
+        self.hands[i].opens = 0.0;
         let Some(Use::Repair(job)) = offer else {
             self.hands[i].work = None;
             match offer.filter(|_| pressed) {
@@ -1958,7 +2027,9 @@ impl Tools {
             owner,
             at: plane.at,
         });
+        let before = self.orders.len();
         self.orders.push(Order::Pay { owner, coins });
+        self.use_free_call(owner, before);
         self.planes[owner.index()] = Some(plane);
     }
 }
@@ -2094,9 +2165,9 @@ pub(crate) mod tests {
         let body = *tools.body(YOU, Item::Crank).expect("it stands there");
         assert_eq!(body.yaw, 0.4);
 
-        tools.hit(Load::Rock, body.middle());
+        tools.hit(Load::Rock, Owner::Neighbour, body.middle());
         assert_eq!(tools.holds(YOU), Some(Item::Crank));
-        tools.hit(Load::Rock, body.middle());
+        tools.hit(Load::Rock, Owner::Neighbour, body.middle());
         assert_eq!(tools.holds(YOU), None);
         assert_eq!(tools.readiness(YOU, Item::Crank), Readiness::Broken);
 

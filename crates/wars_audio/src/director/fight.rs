@@ -289,7 +289,8 @@ pub enum Fight {
     /// The neighbour says something.
     Says { line: Line, at: Vec3, voice: f32 },
 
-    /// The neighbour's house is gone.
+    /// The neighbour's house is gone. The tools of the player may go on for a while, so what lasts
+    /// is only stopped by its own event.
     Won { neighbour: Vec3, voice: f32 },
     /// Your house is gone.
     Lost { neighbour: Vec3, voice: f32 },
@@ -305,6 +306,9 @@ const HARD_THROW: f32 = 400.0;
 /// Sounds of this many decibels and more shake the house.
 const CRASH: f32 = -10.5;
 
+/// The neighbour gives up so many seconds after a win: when the last chord of its music fades, and
+/// before the next piece begins.
+const GIVES_UP: f64 = 3.1;
 /// A creak of the house needs this many seconds without loud party music.
 const CREAKS_FOR: f64 = 1.1;
 
@@ -493,9 +497,15 @@ impl Director {
             Fight::Says { line, at, voice } => self.says(line, at, voice),
 
             Fight::Won { neighbour, voice } => {
-                self.end_fight();
-                self.says(Line::Beaten, neighbour, voice);
+                self.fight = Mood::default();
                 self.sting(Stinger::HouseDown, true);
+                self.speaks(
+                    Sound::NeighbourBeaten,
+                    Line::Beaten as u8,
+                    (GIVES_UP, 1.5),
+                    neighbour,
+                    voice,
+                );
             }
             Fight::Lost { neighbour, voice } => {
                 self.end_fight();
@@ -710,10 +720,7 @@ impl Director {
     /// Nothing of the fight goes on after it.
     fn end_fight(&mut self) {
         self.stop_everything();
-        self.fight = Mood {
-            talking: (0.0, 0),
-            ..Mood::default()
-        };
+        self.fight = Mood::default();
     }
 
     /// Moves the plane that is loop number `i`. Its pitch bends as it passes, more than in reality,

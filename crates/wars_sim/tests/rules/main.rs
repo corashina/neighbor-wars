@@ -9,4 +9,5 @@ mod ragdoll;
 mod repair;
 mod rooms;
 mod rubble;
+mod shelter;
 mod undermined;

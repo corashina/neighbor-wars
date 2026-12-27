@@ -551,6 +551,12 @@ impl Shed {
                 out.extend(all.map(|at| near(cord, [at; MAX_JOINTS])));
                 None
             }
+            Hold::Ribbon { to, .. } => {
+                let ribbon = Shape::Thing(ThingKind::Ribbon);
+                let ends = hands::held_ribbon(&pair, eye, to.into());
+                out.extend(ends.map(|at| near(ribbon, [at; MAX_JOINTS])));
+                None
+            }
             _ => None,
         };
         out.extend(held.map(|(shape, at)| near(shape, [at; MAX_JOINTS])));
@@ -565,6 +571,7 @@ pub fn held(held: Held, hand: Mat4) -> Drawn {
         Held::Rock => (Shape::Thing(ThingKind::Rock), 1.35, 0.12),
         Held::Phone => (Shape::Phone, 1.8, 0.03),
         Held::Hammer => (Shape::Hammer, 1.8, 0.0),
+        Held::TeaTowel => (Shape::Thing(ThingKind::TeaTowel), 1.15, 0.0),
     };
     let place = Mat4::from_translation(Vec3::Y * up) * Mat4::from_scale(Vec3::splat(size));
     Drawn {

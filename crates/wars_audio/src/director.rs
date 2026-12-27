@@ -108,7 +108,9 @@ pub struct Scene {
     pub stress: f32,
     /// Where that part is.
     pub weakest: Vec3,
-    /// True while a whole house is coming down. A single room is not enough.
+    /// True while a whole house is coming down, and for as long as the winner flattens what is left.
+    /// A single room is not enough. The music is at its liveliest then, and nothing creaks, because
+    /// there is nothing to save any more.
     pub collapsing: bool,
     /// True in menus, which have their own music and no creaks.
     pub menu: bool,

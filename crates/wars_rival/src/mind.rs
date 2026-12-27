@@ -28,6 +28,10 @@ pub(crate) enum Wish {
     Play,
     /// Hold up a room before it falls.
     SaveRoom,
+    /// Wait for the own parcel, and open it.
+    OpenGift,
+    /// Throw a rock at the parcel of the other side.
+    SmashGift,
     FixMachine,
     FixHole,
     FetchPlanks,
@@ -60,6 +64,12 @@ pub(crate) struct Facts<'a> {
     /// A shield that stands in the wrong place.
     pub shield: Option<Item>,
     pub cracking_room: bool,
+    /// Their own parcel lands or stands there.
+    pub own_gift: bool,
+    /// They want to smash the other one.
+    pub foe_gift: bool,
+    /// What they want to call for nothing.
+    pub free_call: Option<Item>,
     /// How much they like the machines that they brought, if one is broken.
     pub broken_machine: Option<f32>,
     pub hole: bool,
@@ -78,6 +88,8 @@ pub(crate) struct Facts<'a> {
 
 /// Scores differ by up to this much from one choice to the next, so nobody can predict them all.
 const WHIM: f32 = 0.2;
+/// Added for a call that costs nothing.
+const FREE: f32 = 0.6;
 /// Taken off for doing the same thing twice in a row.
 const BORED: f32 = 0.1;
 
@@ -104,6 +116,12 @@ pub(crate) fn choose(
         ),
         (Wish::SaveRoom, repairs && f.cracking_room, 1.6),
         (
+            Wish::OpenGift,
+            f.own_gift && !(repairs && f.cracking_room),
+            1.8,
+        ),
+        (Wish::SmashGift, f.may_attack && f.foe_gift, 1.45),
+        (
             Wish::FixMachine,
             f.broken_machine.is_some(),
             f.broken_machine.unwrap_or(0.0),
@@ -129,12 +147,13 @@ pub(crate) fn choose(
     let tools = f.tools.iter().map(|&item| {
         let like = who.likes(item);
         // Calls are the way back into a fight that goes badly.
+        let free = if f.free_call == Some(item) { FREE } else { 0.0 };
         let hurry = if item.way() == Way::Phone {
             0.2 * f.losing
         } else {
             0.0
         };
-        (Wish::Use(item), attack && like > 0.0, like + hurry)
+        (Wish::Use(item), attack && like > 0.0, like + hurry + free)
     });
     let errands = f.errands.iter().map(|&(wish, score)| {
         let possible =

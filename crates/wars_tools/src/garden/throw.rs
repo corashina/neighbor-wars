@@ -106,6 +106,10 @@ impl Gadget for Thrower {
         cx.happens(self.what.item, Moment::Fires, at);
     }
 
+    fn hurry(&mut self) {
+        self.wait = Wait::default();
+    }
+
     fn readiness(&self) -> Readiness {
         if self.wait.over() {
             Readiness::Ready

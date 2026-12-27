@@ -75,6 +75,10 @@ impl Gadget for Blower {
         }
     }
 
+    fn hurry(&mut self) {
+        self.battery.left = 1.0;
+    }
+
     fn readiness(&self) -> Readiness {
         if self.battery.left < 1.0 {
             Readiness::Waiting(1.0 - self.battery.left)

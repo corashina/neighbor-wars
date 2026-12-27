@@ -1,6 +1,7 @@
 //! Turns what happens in a step into clouds of dust, chips and clods, and into blasts and haze.
 
 use wars_art::palette::{self, Rgb};
+use wars_core::Owner;
 use wars_render::{Burst, Soil};
 use wars_sim::{Event, Sim, Vector, Who};
 use wars_tools::{Cloud as Lingering, Event as Used, Item, Moment, StormKind};
@@ -35,6 +36,8 @@ pub struct Dust {
     burnt: u32,
     /// What the simulation's numbers for materials look like.
     splinters: Vec<Rgb>,
+    /// Whose house nothing can break now.
+    sheltered: [bool; 2],
 }
 
 impl Dust {
@@ -44,7 +47,13 @@ impl Dust {
             steps: 0,
             burnt: 0,
             splinters: sim.materials().map(splinters).collect(),
+            sheltered: [false; 2],
         }
+    }
+
+    /// Whose house nothing can break from now on. What hits it bounces off with a spark.
+    pub fn shelter(&mut self, houses: [bool; 2]) {
+        self.sheltered = houses;
     }
 
     /// Raises the dust of the last step. `lingering` is what hangs in the air for longer.
@@ -57,6 +66,14 @@ impl Dust {
             if let Event::Burst { kind, at, .. } = *event {
                 let all = blasts::blast(kind, at).map(|burst| (burst, at.to_array(), UP));
                 self.waiting.extend(all);
+            }
+        }
+        for event in used {
+            if let Used::Gift { moment, at, .. } = *event
+                && let Some((burst, up)) = blasts::gift(moment)
+            {
+                let at = at + Vector::Y * up;
+                self.waiting.push((burst, at.to_array(), UP));
             }
         }
         self.linger(lingering);
@@ -94,6 +111,9 @@ impl Dust {
             Event::Hit {
                 at, material: None, ..
             } => Some((Burst::Dig(Soil::Topsoil), at.to_array(), UP)),
+            Event::Hit { at, .. } if self.sheltered[Owner::of_side(at.z).index()] => {
+                Some((blasts::BOUNCE, at.to_array(), UP))
+            }
             Event::Hit {
                 kind,
                 at,

@@ -4,7 +4,7 @@
 //! Every kind of message has a lane of its own, and the lanes are cells of one grid. So messages
 //! push each other away instead of lying on top of each other, at every window and text size.
 
-use super::build::{add, add_html, add_shape, add_svg, kick};
+use super::build::{add, add_html, add_shape, add_svg, add_text, kick};
 use super::family::FamilyPanel;
 use super::goods::{icon as tool_icon, sign};
 use super::guide::turn;
@@ -13,14 +13,14 @@ use crate::arsenal::{PLANKS, role};
 use crate::controls::{Controls, GameAction};
 use crate::fight::{
     AimValue, CueValue, Earnings, FightValues, FightView, HouseValues, Line, MAX_THREATS, Named,
-    PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, ThreatValues, Tool,
-    ToolValues,
+    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, ThreatValues,
+    Tool, ToolValues,
 };
 use crate::screens::Pick;
 use crate::text::{self, KeyLayout, fight as words, heading};
 use wars_gear::Shop;
 use wars_levels::Role;
-use wars_tools::{Control, Item, Supply};
+use wars_tools::{Control, Help, Item, Supply};
 use wasm_bindgen::JsValue;
 use web_sys::{Element, HtmlElement};
 
@@ -59,8 +59,13 @@ pub(super) struct FightDisplay {
     shown: Option<FightValues>,
     earnings: Earnings,
     shown_change: i64,
+    /// Both houses. It makes room for `triumph` once the fight is won.
+    score: HtmlElement,
     yours: House,
     theirs: House,
+    triumph: HtmlElement,
+    triumph_words: Element,
+    triumph_seconds: Element,
     purse: HtmlElement,
     coins: Element,
     change: Element,
@@ -69,6 +74,9 @@ pub(super) struct FightDisplay {
     /// What the player carries to the machines, by [`Supply::index`].
     carried: Vec<(HtmlElement, Element)>,
     row: Vec<Place>,
+    /// What is in the open parcel.
+    helps: HtmlElement,
+    choices: Vec<Choice>,
     /// What is printed on the key of each action.
     keys: [String; GameAction::ALL.len()],
     /// What each tool is for.
@@ -106,6 +114,15 @@ struct House {
     share: Element,
     crack: HtmlElement,
     cracking: Element,
+    shelter: HtmlElement,
+    sheltered: Element,
+}
+
+/// One of the three things in a parcel.
+struct Choice {
+    root: Element,
+    key: Element,
+    text: Element,
 }
 
 /// One tool in the row, during a fight and in the window that explains the tools.
@@ -140,9 +157,20 @@ impl FightDisplay {
         let upper = add(&root, "div", "upper")?;
         let hints = add(&upper, "div", "hints")?;
         let top = add(&upper, "div", "top")?;
-        let score = add(&top, "div", "panel score")?;
+        let score = add_html(&top, "div", "panel score")?;
         let yours = House::new(&score, "yours", heading::YOUR_HOUSE)?;
         let theirs = House::new(&score, "theirs", heading::THEIR_HOUSE)?;
+        let triumph = add_html(&top, "div", "panel triumph")?;
+        triumph.set_hidden(true);
+        let triumph_seconds = add(&triumph, "b", "seconds")?;
+        let says = add(&triumph, "p", "")?;
+        // The seconds are left out, or a screen reader would never stop.
+        says.set_attribute("role", "status")?;
+        let triumph_words = add(&says, "b", "")?;
+        let ends = add(&says, "span", "")?;
+        let [key, what] = words::TRIUMPH_ENDS;
+        add_text(&ends, "kbd", "cap", key)?;
+        add_text(&ends, "span", "", what)?;
         let attacks = add(&top, "div", "attacks")?;
         let threat = || Threat::new(&attacks);
         let threats = [threat()?, threat()?, threat()?];
@@ -159,6 +187,13 @@ impl FightDisplay {
         let in_hand = add_html(&middle, "span", "panel in-hand")?;
         // Every place says its own name.
         in_hand.set_attribute("aria-hidden", "true")?;
+        let helps = add_html(&middle, "div", "panel helps")?;
+        helps.set_attribute("role", "status")?;
+        helps.set_hidden(true);
+        add_text(&helps, "b", "", words::PICK)?;
+        let choices = Help::ALL.into_iter();
+        let choices = choices.map(|help| Choice::new(&helps, help));
+        let choices = choices.collect::<Result<_, _>>()?;
         let belt = add(&middle, "div", "panel row-of-tools")?;
         let row = (0..ROW_PLACES).map(|_| Place::new(&belt, "div"));
         let row = row.collect::<Result<_, _>>()?;
@@ -220,8 +255,12 @@ impl FightDisplay {
             shown: None,
             earnings: Earnings::default(),
             shown_change: 0,
+            score,
             yours,
             theirs,
+            triumph,
+            triumph_words,
+            triumph_seconds,
             purse,
             coins,
             change,
@@ -229,6 +268,8 @@ impl FightDisplay {
             planks_count,
             carried,
             row,
+            helps,
+            choices,
             keys: Default::default(),
             shop: Shop::default(),
             family,
@@ -328,6 +369,12 @@ impl FightDisplay {
                 house.show(now, before)?;
             }
         }
+        if changed(&values, shown, |v| v.triumph) {
+            self.show_triumph(values.triumph, shown.and_then(|s| s.triumph))?;
+        }
+        if changed(&values, shown, |v| v.helps) {
+            self.show_helps(values.helps)?;
+        }
         if changed(&values, shown, |v| v.coins) {
             let coins = values.coins.to_string();
             self.coins.set_text_content(Some(&coins));
@@ -405,6 +452,39 @@ impl FightDisplay {
         Ok(())
     }
 
+    /// The last seconds of a win take the place of both houses.
+    fn show_triumph(&self, seconds: Option<u8>, before: Option<u8>) -> Drawn {
+        self.score.set_hidden(seconds.is_some());
+        self.triumph.set_hidden(seconds.is_none());
+        let Some(seconds) = seconds else {
+            return Ok(());
+        };
+        let count = seconds.to_string();
+        self.triumph_seconds.set_text_content(Some(&count));
+        if before.is_none() {
+            // Written now, so that a screen reader says it.
+            self.triumph_words.set_text_content(Some(words::TRIUMPH));
+            kick(&self.triumph)?;
+        }
+        Ok(())
+    }
+
+    /// What the player can take out of their open parcel.
+    fn show_helps(&self, helps: Option<[bool; Help::ALL.len()]>) -> Drawn {
+        self.helps.set_hidden(helps.is_none());
+        let Some(helps) = helps else { return Ok(()) };
+        let choices = self.choices.iter().zip(Help::ALL).zip(PICKS);
+        for (((choice, help), key), does_something) in choices.zip(helps) {
+            choice.key.set_text_content(Some(&self.keys[key as usize]));
+            let words = words::help(help, does_something);
+            choice.text.set_text_content(Some(words));
+            choice
+                .root
+                .toggle_attribute_with_force("data-no-use", !does_something)?;
+        }
+        kick(&self.helps)
+    }
+
     /// A ring closes around the aim, and the tile of the tool fills. Both say "now" together.
     fn show_cue(&self, cue: Option<CueValue>, row: &Row) -> Drawn {
         let (state, steps) = match cue {
@@ -472,7 +552,12 @@ impl FightDisplay {
         let Some(line) = line else { return Ok(()) };
         let name = match line {
             Line::Call(item, _) => Some(item.name()),
-            Line::Down(_) | Line::Refused(_) | Line::Dances | Line::Hidden | Line::Quick(_) => None,
+            Line::Down(_)
+            | Line::Refused(_)
+            | Line::Dances
+            | Line::News(_)
+            | Line::Hidden
+            | Line::Quick(_) => None,
         };
         self.line_name.set_hidden(name.is_none());
         self.line_name.set_text_content(name);
@@ -525,9 +610,12 @@ impl House {
         let left = add_html(&bar, "i", "")?;
         let share = add(&root, "b", "share")?;
         let crack = add_html(&root, "span", "crack")?;
-        let sign = add_svg(&crack, "", "0 0 40 40")?;
-        add_shape(&sign, "path", &[("class", "n"), ("d", CRACK)])?;
+        let wall = add_svg(&crack, "", "0 0 40 40")?;
+        add_shape(&wall, "path", &[("class", "n"), ("d", CRACK)])?;
         let cracking = add(&crack, "b", "")?;
+        let shelter = add_html(&root, "span", "shelter")?;
+        sign(&shelter, Role::Defence)?;
+        let sheltered = add(&shelter, "b", "")?;
         Ok(Self {
             root,
             name,
@@ -535,6 +623,8 @@ impl House {
             share,
             crack,
             cracking,
+            shelter,
+            sheltered,
         })
     }
 
@@ -548,6 +638,9 @@ impl House {
         self.crack.set_hidden(now.cracking == 0);
         self.cracking
             .set_text_content(Some(&now.cracking.to_string()));
+        self.shelter.set_hidden(now.sheltered == 0);
+        self.sheltered
+            .set_text_content(Some(&now.sheltered.to_string()));
         self.root
             .toggle_attribute_with_force("data-low", now.is_low())?;
         let label = words::house(self.name, now);
@@ -556,6 +649,20 @@ impl House {
             kick(&self.root)?;
         }
         Ok(())
+    }
+}
+
+impl Choice {
+    fn new(parent: &Element, help: Help) -> Result<Self, JsValue> {
+        let root = add(parent, "span", "help")?;
+        let key = add(&root, "kbd", "cap")?;
+        match help {
+            Help::Machines => pictures::icon(&root, "icon", pictures::CATAPULT)?,
+            Help::Call => pictures::icon(&root, "icon", pictures::PHONE)?,
+            Help::Shelter => sign(&root, Role::Defence)?,
+        };
+        let text = add(&root, "span", "")?;
+        Ok(Self { root, key, text })
     }
 }
 
@@ -629,9 +736,14 @@ impl Place {
         };
         self.ammo.set_text_content(ammo.as_deref());
         // While it is on its way, the seconds take the place of the price.
-        let priced = values.price > 0 && seconds.is_empty();
+        let priced = (values.price > 0 || values.free) && seconds.is_empty();
         self.price.set_hidden(!priced);
-        let price = values.price.to_string();
+        self.price
+            .toggle_attribute_with_force("data-free", values.free)?;
+        let price = match values.free {
+            true => words::FREE.to_owned(),
+            false => values.price.to_string(),
+        };
         self.price_count.set_text_content(Some(&price));
         scale(&self.cover, "scaleY", covered)?;
         // What works by itself all the time does not call for attention each time.

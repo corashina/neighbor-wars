@@ -2,6 +2,7 @@
 
 use std::f32::consts::PI;
 
+use wars_art::tools::gift::BOW;
 use wars_core::{Owner, Who};
 use wars_feel::Sway;
 use wars_render::{BEAT_SECONDS, Hands, Hold, ThingKind};
@@ -18,6 +19,8 @@ const FLICK: f32 = 0.28;
 const FLICKS: [f32; 2] = [0.32, 0.12];
 /// Seconds between two blows of the hammer.
 const BLOW: f32 = 0.4;
+/// Seconds between two tugs at the ribbon of a parcel.
+const TUG: f32 = 0.75;
 /// Metres in two steps, and speed of a full walk in metres per second.
 const DOUBLE_STEP: f32 = 1.3;
 const WALK: f32 = 4.0;
@@ -135,8 +138,14 @@ impl Follow {
             Tool::Rocks => false,
         };
         let nails = matches!(tools.offer(you), Some(Use::Repair(job)) if job.kind == JobKind::Hole);
+        let opens = tools.offer(you) == Some(Use::Open) && self.worked > 0.0;
         let hold = if tools.holds(you).is_some() || tools.hauls(you).is_some() {
             Hold::Machine
+        } else if let Some(gift) = tools.gift(you).filter(|_| opens) {
+            Hold::Ribbon {
+                to: (gift.at + Vector::Y * BOW).to_array(),
+                beat: self.worked / TUG,
+            }
         } else if self.worked > 0.0 {
             Hold::Hammer {
                 beat: self.worked / BLOW,

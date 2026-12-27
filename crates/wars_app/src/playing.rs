@@ -8,9 +8,9 @@ use wars_feel::Feel;
 use wars_guide::{Guide, Lessons};
 use wars_levels::{House, Rules};
 use wars_sim::Sim;
-use wars_tools::{Event, Item, Kit, Moment};
+use wars_tools::{Event, Help, Item, Kit, Moment, STEP};
 use wars_ui::GameAction;
-use wars_ui::fight::{Praise, Refusal};
+use wars_ui::fight::{News, Praise, Refusal};
 use wars_ui::guide::{GuideView, Tip};
 
 use crate::{
@@ -19,6 +19,9 @@ use crate::{
     lead::{self, Lead},
     neighbours,
 };
+
+/// News of a parcel stays for so many seconds.
+const NEWS: f32 = 5.0;
 
 pub struct Playing {
     pub fight: Fight,
@@ -30,6 +33,8 @@ pub struct Playing {
     refusal: Option<Refusal>,
     praise: Option<Praise>,
     paint: Option<f32>,
+    /// What has happened to a parcel, and for how many seconds it is still news.
+    news: Option<(News, f32)>,
 }
 
 impl Playing {
@@ -56,6 +61,7 @@ impl Playing {
             refusal: None,
             praise: None,
             paint: None,
+            news: None,
             fight: Fight::new(sim, houses, rules, kits, seed),
         }
     }
@@ -63,7 +69,7 @@ impl Playing {
     /// Moves the fight on by one step. `director` hears what happens, if there is sound.
     pub fn step(&mut self, intent: &Intent, director: Option<&mut Director>) {
         let fight = &mut self.fight;
-        let before = fight.winner();
+        let (before, goes_on) = (fight.winner(), fight.goes_on());
         let pulled = fight.tools().power(Owner::You).unwrap_or(0.0);
         fight.step(intent);
         self.feel.step(fight.sim(), &intent.walk());
@@ -76,6 +82,15 @@ impl Playing {
         self.refusal = display::refusal(used).or(self.refusal);
         self.praise = display::praise(used).or(self.praise);
         self.paint = display::paint(used).or(self.paint);
+        if let Some((_, left)) = &mut self.news {
+            *left -= STEP;
+        }
+        let news = display::news(used).map(|news| (news, NEWS));
+        self.news = news.or(self.news.filter(|(_, left)| *left > 0.0));
+        if fight.winner().is_some() {
+            self.news = None;
+            self.guide.rest();
+        }
         self.guide.step(
             fight.sim(),
             fight.tools(),
@@ -88,7 +103,7 @@ impl Playing {
         };
         let neighbour = fight.neighbour(1.0).at.to_array();
         let events = fight.rival().events();
-        let tools = before.is_none().then(|| fight.tools());
+        let tools = goes_on.then(|| fight.tools());
         self.sound
             .step(fight.sim(), tools, events, neighbour, director);
         if let (None, Some((winner, _))) = (before, fight.winner()) {
@@ -132,6 +147,17 @@ impl Playing {
         self.refusal.take()
     }
 
+    /// The player asked for something in their parcel that does nothing for them.
+    pub fn refuse(&mut self, help: Help) {
+        self.refusal = Some(Refusal::NoUse(help));
+    }
+
+    /// What has just happened to a parcel.
+    #[must_use]
+    pub fn news(&self) -> Option<News> {
+        self.news.map(|(news, _)| news)
+    }
+
     /// What the player did well, once.
     pub fn take_praise(&mut self) -> Option<Praise> {
         self.praise.take()
@@ -148,12 +174,19 @@ impl Playing {
         self.guide.view(self.fight.sim(), yaw)
     }
 
-    /// The way to what the player chose among all tools.
+    /// The way to what the player chose among all tools, or else to their parcel. `hints` says whether
+    /// they want cards for new players: one that is more urgent, or explains the parcel, goes first.
     #[must_use]
-    pub fn way(&self, yaw: f32) -> Option<Tip> {
+    pub fn way(&self, yaw: f32, hints: bool) -> Option<Tip> {
         let eye = self.fight.sim().person().eye();
         let tools = self.fight.tools();
-        lead::car(tools, eye, yaw).or_else(|| self.lead.tip(tools, eye, yaw))
+        let parcel = || {
+            let waits = hints && self.guide.outranks_the_parcel() || self.fight.winner().is_some();
+            (!waits).then(|| lead::parcel(tools, eye, yaw)).flatten()
+        };
+        lead::car(tools, eye, yaw)
+            .or_else(|| self.lead.tip(tools, eye, yaw))
+            .or_else(parcel)
     }
 
     /// Where the player listens from, and how the fight sounds in this frame.
