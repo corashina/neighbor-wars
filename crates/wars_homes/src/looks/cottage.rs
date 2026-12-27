@@ -5,7 +5,7 @@ use std::f32::consts::FRAC_PI_2;
 use super::*;
 
 /// Red brick, plum tiles, white shutters and flowers everywhere at midday. Your own house.
-pub fn brick_cottage(house: &House) -> Home {
+pub fn brick_cottage(house: &House, owner: Owner) -> Home {
     let grounds = Grounds {
         plants: 1.5,
         between: Between::Bricks,
@@ -62,15 +62,17 @@ pub fn brick_cottage(house: &House) -> Home {
             (
                 "cottage.s0.living",
                 (p::WALL_BUTTER.mix(p::PAPER, 0.35), PLAIN),
-                |d| {
-                    d.wall(West, 1.72, sofa(1.8, p::WALL_CORAL))
-                        .wall(East, 1.15, fireplace())
-                        .wall(South, -2.0, television())
-                        .wall(South, -4.3, plant(1.0))
-                        .wall(North, -4.35, clock())
-                        .stand(-2.9, 1.4, 0.0, rug(2.2, 1.7, p::WALL_CORAL))
-                        .stand(-3.25, 1.72, FRAC_PI_2, coffee_table(p::WALL_TEAL))
-                        .ceiling(-3.0, 2.0, pendant(p::WALL_CORAL))
+                match owner {
+                    Owner::You => |d| living(d).wall(South, -2.0, television()),
+                    // You have no reason to watch his gate.
+                    Owner::Neighbour => |d| {
+                        living(d).wall(North, -1.93, suspect_board()).stand(
+                            -3.1,
+                            3.4,
+                            0.0,
+                            spyglass(),
+                        )
+                    },
                 },
             ),
             (
@@ -261,4 +263,15 @@ pub fn brick_cottage(house: &House) -> Home {
         );
     }
     s.home
+}
+
+/// The living room, without what only one of its two owners has in it.
+fn living(d: Den) -> Den {
+    d.wall(West, 1.72, sofa(1.8, p::WALL_CORAL))
+        .wall(East, 1.15, fireplace())
+        .wall(South, -4.3, plant(1.0))
+        .wall(North, -4.35, clock())
+        .stand(-2.9, 1.4, 0.0, rug(2.2, 1.7, p::WALL_CORAL))
+        .stand(-3.25, 1.72, FRAC_PI_2, coffee_table(p::WALL_TEAL))
+        .ceiling(-3.0, 2.0, pendant(p::WALL_CORAL))
 }

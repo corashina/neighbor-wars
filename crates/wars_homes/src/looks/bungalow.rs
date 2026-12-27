@@ -76,10 +76,10 @@ pub fn bungalow(house: &House) -> Home {
                 "main.s0.lounge",
                 (p::WALL_CORAL.mix(p::CLOUD, 0.5), PLAIN),
                 |d| {
-                    d.wall(North, -1.62, television())
+                    d.wall(North, -1.59, shoe_shelf())
+                        .wall(North, -1.78, dog_basket())
                         .wall(South, -2.76, sofa(1.8, p::WALL_BUTTER))
                         .wall(West, 1.35, armchair(p::WALL_TEAL))
-                        .wall(North, -4.4, lamp(p::BLOSSOM))
                         .stand(-2.8, 1.8, 0.0, rug(2.2, 1.7, p::WALL_TEAL))
                         .stand(-2.8, 2.05, 0.0, coffee_table(p::CLOUD))
                         .ceiling(-2.8, 1.8, pendant(p::WALL_TEAL))

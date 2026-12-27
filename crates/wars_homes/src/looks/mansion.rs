@@ -110,8 +110,9 @@ pub fn grand_mansion(house: &House) -> Home {
                     .ceiling(0.0, 2.7, chandelier())
             }),
             ("mansion.s0.salon", moss, |d| {
-                d.wall(North, 2.95, fireplace())
-                    .wall(South, 3.3, sofa(1.8, p::DOOR_RED))
+                d.wall(North, 3.0, sofa(1.8, p::DOOR_RED))
+                    .wall(North, 3.0, mole_portrait())
+                    .rooted(3.0, 1.75, molehill(p::DOOR_RED))
                     .wall(West, 0.95, armchair(p::MONEY))
                     .wall(North, 4.2, lamp(p::MONEY))
                     .stand(3.2, 2.0, 0.0, rug(2.2, 1.5, p::DOOR_RED))

@@ -166,7 +166,12 @@ impl View {
             return false;
         };
         if let Some(house) = houses.get(homes.len()) {
-            homes.push(wars_homes::home(house));
+            // Yours is the first of them.
+            homes.push(if homes.is_empty() {
+                wars_homes::own_home(house)
+            } else {
+                wars_homes::home(house)
+            });
             self.homes_due = Some(homes);
             return true;
         }

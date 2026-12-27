@@ -86,7 +86,10 @@ impl Fight {
             Site {
                 house: (east - west, south - north),
                 middle: owner.sign() * plot.middle[owner.index()],
-                home: wars_homes::home(house),
+                home: match owner {
+                    Owner::You => wars_homes::own_home(house),
+                    Owner::Neighbour => wars_homes::home(house),
+                },
             }
         };
         let mut renderer = Renderer::new(gl)?;
