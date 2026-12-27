@@ -12,6 +12,10 @@ What makes the picture richer, what each part costs, and how to measure a new on
 
 `AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes and its second the rich part. Both keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
 
+If even the least sharp picture misses 60 FPS, or if the processor is what is slow, the game draws a steady 30 pictures a second in a fight. A steady rate looks smoother than one that jumps between 30 and 60, and with twice the time for each picture it can be sharper again. The rules of the fight still run 60 times a second. Menus are not slowed down.
+
+The browser keeps what the PC could do (`neighbor-wars.picture`), once it was smooth for 5 seconds. The next visit starts there instead of stuttering first. After 40 smooth seconds the game tries something better, and then again every 10 as long as that works.
+
 ## Cost
 
 Milliseconds for one picture of 1280 x 720, drawn by the processor in Chromium (SwiftShader) on 2026-12-24. **These numbers only compare versions. They say nothing about the frame rate on a real graphics card**, which has not been measured yet.

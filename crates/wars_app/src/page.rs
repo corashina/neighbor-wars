@@ -4,8 +4,10 @@ use std::{cell::RefCell, rc::Rc};
 
 use wars_audio::{Ear, Scene};
 use wars_core::{AutoResolution, FixedStep, Owner};
+use wars_gear::save::SaveStore;
 use wars_sim::Sim;
 use wars_tools::{Kit, Tool};
+use wars_ui::dom::LocalStore;
 use wars_ui::screens::Pick;
 use wasm_bindgen::{convert::FromWasmAbi, prelude::*};
 use web_sys::{
@@ -38,6 +40,9 @@ const LOAD_AHEAD_MS: f64 = 4.0;
 /// shows a large fall in slow motion. Catching up instead would make each frame slower still.
 const STEPS_MS: f64 = 26.0;
 
+/// Where the browser keeps how rich a picture this PC can draw.
+const PICTURE_KEY: &str = "neighbor-wars.picture";
+
 type FrameCallback = Closure<dyn FnMut(f64)>;
 
 /// Everything on the page. The files next to this one read it through [`with_page`].
@@ -61,6 +66,8 @@ pub(crate) struct Page {
     pub left: Option<(usize, Sim)>,
     pub speaker: Speaker,
     pub last_time_ms: Option<f64>,
+    /// When the screen last wanted a picture, even if it got none.
+    asked_ms: f64,
     /// Size of the last picture, if the world stood still in it.
     pub still_picture: Option<(u32, u32)>,
     /// Width and height of the canvas on the page, and the frames until that is measured again.
@@ -117,7 +124,7 @@ fn start() -> Result<(), JsValue> {
         canvas: canvas.clone(),
         view: View::new(gl)?,
         clock: FixedStep::new(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME),
-        resolution: AutoResolution::default(),
+        resolution: remembered_picture(),
         controls: Controls::default(),
         playing: None,
         house: 0,
@@ -127,6 +134,7 @@ fn start() -> Result<(), JsValue> {
         menus: Menus::new(&overlay)?,
         speaker: Speaker::default(),
         last_time_ms: None,
+        asked_ms: 0.0,
         still_picture: None,
         shown: [0.0; 2],
         measure_in: 0,
@@ -139,6 +147,13 @@ fn start() -> Result<(), JsValue> {
         with_page(|page| page.measure_in = 0);
     })?;
     start_frames(window)
+}
+
+/// What this PC could draw the last time. Without a memory it starts with the richest picture.
+fn remembered_picture() -> AutoResolution {
+    let memory = LocalStore.read(PICTURE_KEY).ok().flatten();
+    let memory = memory.and_then(|text| text.parse().ok());
+    memory.map_or_else(AutoResolution::default, AutoResolution::known)
 }
 
 fn start_frames(window: Window) -> Result<(), JsValue> {
@@ -189,6 +204,16 @@ fn request_frame(window: &Window, callback: &FrameCallback) -> Result<i32, JsVal
 
 impl Page {
     fn frame(&mut self, time_ms: f64) {
+        self.resolution.tick((time_ms - self.asked_ms) / 1000.0);
+        self.asked_ms = time_ms;
+        // Menus and loading stay as fluid as they can be.
+        let fights = self.playing.is_some() && self.loading.is_none() && !self.menus.is_paused();
+        if let Some(last) = self.last_time_ms
+            && fights
+            && self.resolution.skips((time_ms - last) / 1000.0)
+        {
+            return;
+        }
         let first_frame = self.last_time_ms.is_none();
         let elapsed_ms = time_ms - self.last_time_ms.unwrap_or(time_ms);
         self.last_time_ms = Some(time_ms);
@@ -201,6 +226,10 @@ impl Page {
         {
             self.resolution
                 .frame(elapsed_ms / 1000.0, self.steps_ms / 1000.0);
+            if let Some(memory) = self.resolution.news() {
+                // Without it the game finds out again the next time.
+                let _ = LocalStore.write(PICTURE_KEY, &memory.to_string());
+            }
         }
         self.follow_menus();
         let kit = self.playing.as_ref().map_or(Kit::new([]), |playing| {
