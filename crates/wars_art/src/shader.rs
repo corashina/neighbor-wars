@@ -118,7 +118,7 @@ uniform vec3 u_eye;
 uniform vec4 u_grow;
 // Colour and height of the grass, see [`crate::sward`]. Only for its blades: `u_grow.w` is 1 then.
 uniform sampler2D u_turf;
-// Half the size of the house along x and z, and how old it is. 0 for everything else.
+// Half the size of the house along x and z, how old it is, and the shelter. 0 for everything else.
 uniform vec4 u_house;
 //JOINT
 out vec3 v_world;
@@ -328,6 +328,8 @@ uniform vec3 u_horizon;
 uniform sampler2D u_yard;
 // Half the size of the plot, and how much of your and the neighbour's house still stands.
 uniform vec4 u_plot;
+// The last number says how much a shelter shows on this house, from 0 to 1.
+uniform vec4 u_house;
 // Metres from the eye that have a fine grain, and those that have the finest of all. 0 on a slow PC.
 uniform vec4 u_near;
 // How much of the sky each half metre sees, and the sun that comes back to it from things around,
@@ -548,6 +550,17 @@ void main() {
         float edge = 1.0 - clamp(dot(normalize(v_normal), v), 0.0, 1.0);
         float beat = 0.65 + 0.35 * sin(u_air.z * 4.5);
         base += vec3(1.0, 0.72, 0.30) * -v_crack * beat * (0.36 + 0.75 * edge * edge);
+    }
+
+    // Nothing breaks a house under shelter: it has a skin like that of a soap bubble. Its colours run
+    // up in bands, and are strong where one looks along the wall.
+    if (u_house.w > 0.0) {
+        float edge = 1.0 - abs(dot(normalize(v_normal), v));
+        float run = dot(v_world, vec3(0.16, 0.30, 0.16)) + 0.22 * sin(v_world.x * 0.9 + v_world.y * 0.6 + u_air.z) - u_air.z * 0.28;
+        vec3 film = 0.55 + 0.45 * cos(6.2832 * (run + vec3(0.0, 0.30, 0.62)));
+        float band = 0.5 + 0.5 * sin(6.2832 * run);
+        float shows = 0.12 + 0.20 * band * band * band * band + 0.38 * edge * edge;
+        base = mix(base, film * (0.35 + 0.75 * u_sky + 0.30 * u_sun), u_house.w * shows);
     }
 
     // Haze, brighter towards the sun. What is near stays clear.

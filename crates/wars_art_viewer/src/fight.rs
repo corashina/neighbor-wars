@@ -36,6 +36,8 @@ pub struct Fight {
     /// How many tiles of the sky to paint in a frame. The game paints one.
     pub clouds: f32,
     pub sky: Sky,
+    /// Whether nothing can break the neighbour's house. It only shows, and changes nothing.
+    pub shelter: bool,
     renderer: Renderer,
     sim: Sim,
     materials: Vec<PieceMaterial>,
@@ -122,6 +124,7 @@ impl Fight {
             fine: true,
             clouds: 1.0,
             sky: Sky::default(),
+            shelter: false,
             materials: sim.materials().map(level::material).collect(),
             renderer,
             sim,
@@ -170,6 +173,7 @@ impl Fight {
                 self.sim
                     .shock(NEIGHBOUR + Vector::new(sin, 0.0, cos), 3.0, 1.0);
             }
+            "shelter" => self.shelter = !self.shelter,
             "break" => self.broken = !self.broken,
             "repair" => {
                 for hole in self.sim.holes().iter().take(6) {
@@ -399,6 +403,9 @@ impl Fight {
         if scene.name == "support" {
             things.extend(rows::support(self.clock));
         }
+        if scene.name == "parcel" {
+            things.extend(rows::parcel(self.clock));
+        }
         if let Action::Carry { what, .. } = self.action.0 {
             let feet = Vec3::from(NEIGHBOUR.to_array());
             let since = self.clock - self.action.1;
@@ -557,6 +564,7 @@ impl Fight {
                 hold,
                 ..Hands::default()
             }),
+            shelters: [0.0, f32::from(u8::from(self.shelter))],
             storms: &self.sky.storms(),
             ..Frame::default()
         })
@@ -660,6 +668,7 @@ fn action(name: &str) -> Option<Action> {
         "hold remote" => carry(Carried::Remote),
         "hold speaker" => carry(Carried::Speaker),
         "gloat" => Action::Gloat,
+        "give up" => Action::GiveUp,
         "dance" => Action::Dance,
         "fall" => Action::Fall,
         "point" => Action::Point,

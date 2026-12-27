@@ -94,6 +94,8 @@ pub enum Action {
     Hide,
     /// Dances after a good hit.
     Gloat,
+    /// Has lost: waves a white tea towel from side to side, for as long as it takes.
+    GiveUp,
     /// Has to dance to the music of somebody else, with a beat every [`BEAT_SECONDS`] from the start.
     Dance,
     /// Holds something for both hands in front of the body. [`held_at`] says where it is.
@@ -137,6 +139,7 @@ pub enum Held {
     Rock,
     Phone,
     Hammer,
+    TeaTowel,
 }
 
 impl Action {
@@ -146,6 +149,7 @@ impl Action {
             Self::Throw if t < RELEASE_SECONDS => Some(Held::Rock),
             Self::Phone => Some(Held::Phone),
             Self::Repair => Some(Held::Hammer),
+            Self::GiveUp => Some(Held::TeaTowel),
             _ => None,
         }
     }
