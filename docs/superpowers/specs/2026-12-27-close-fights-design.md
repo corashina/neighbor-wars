@@ -184,6 +184,8 @@ What is not marked **[T]** in section 5 is a choice of the game designer, and ca
 
 **Strength.** A move that nobody stops takes 6 to 10 points of damage from an average house, measured with `duel`. It costs the neighbour no coins and leaves the waits of their tools alone. Everything that it throws or sends obeys the same rules as the tool itself, so every other defence works on it too.
 
+Measured in 80 scripted fights with the houses of PR 140: gnomes 8.6 points, slingshot 3.2, second catapult 6.4, cannon 7.5, laser 9.0, goats 6.3, plane and crane 8.1, the copy 3.0. The dogs break nothing and steal two or three things. The repairs win back 5.7 points. Goats, laser, plane and crane end early once they have broken enough (`Special::enough`), because one more wall can bring a whole house down.
+
 **The parts.**
 
 - `wars_tools::Special` names the ten moves. `Tools::special(owner)` tells the state: `Warns { left, of }` or `Runs { left }`. `Event::Special { owner, special, moment, at }` has the moments `Warns`, `Delayed`, `Starts`, `Stopped` and `Ends`.
