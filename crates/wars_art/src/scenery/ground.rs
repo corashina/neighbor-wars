@@ -161,11 +161,14 @@ impl Ground {
     pub fn lay(&self, m: &mut Mesh, paint: &dyn Fn(Vec2, Rgb) -> Rgb) {
         let (base, first) = (m.vertices.len() as u32, m.indices.len());
         for t in RINGS {
+            // The soil of the plot ends a little before the fence line, so the land begins below it.
+            let (inside, down) = if t == 0.0 { (0.3, 0.05) } else { (0.0, 0.0) };
             for i in 0..=2 * (SLICES[0] + SLICES[1]) {
                 let p = self.corner(i, t);
                 let color = paint(p, self.color(p));
+                let p = p - p.signum() * inside;
                 m.vertex(
-                    Vec3::new(p.x, self.wave(p), p.y),
+                    Vec3::new(p.x, self.wave(p) - down, p.y),
                     Vec3::Y,
                     self.surface(color),
                 );

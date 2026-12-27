@@ -19,6 +19,7 @@
             { "room": "hall", "side": "south", "at": 0.4 },
             { "room": "hall", "side": "north", "at": 0.4 },
             { "room": "conservatory", "side": "south", "at": 3.2 },
+            { "room": "conservatory", "side": "east", "at": 1.6 },
             { "room": "salon", "side": "east", "at": 2.8 },
             { "room": "kitchen", "side": "east", "at": -2.8 },
             { "room": "salon", "side": "north", "at": -3 },
@@ -35,7 +36,24 @@
             { "room": "lilac", "side": "east", "at": 2.8 },
             { "room": "sewing", "side": "east", "at": -2.8 },
             { "room": "bedroom", "side": "west", "at": 2 },
-            { "room": "bathroom", "side": "west", "at": -2 } ] } ] }
+            { "room": "bathroom", "side": "west", "at": -2 } ] } ] },
+    { "id": "patio", "joins": "west", "open": true, "at": [7.3, 1.6], "size": [4.6, 4.8], "storeys": 1, "storey_height": 2.5,
+      "walls": "wood", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.15, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "table", "area": [-2.3, -2.4, 2.3, 2.4] } ],
+          "doors": [] } ] },
+    { "id": "greenhouse", "at": [-9.9, -0.6], "size": [3.6, 5.6], "storeys": 1, "storey_height": 2.2,
+      "walls": "glass", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 1.1, "material": "glass" },
+      "plan": [
+        { "rooms": [
+            { "id": "plants", "area": [-1.8, -2.8, 1.8, 2.8] } ],
+          "doors": [
+            { "room": "plants", "side": "south", "at": 0 } ] } ] }
   ],
   "chimneys": [
     { "id": "chimney", "at": [-5.5, -0.5], "size": [1.0, 1.0], "height": 9.2, "depth": 0.6, "material": "brick" }

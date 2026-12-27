@@ -111,6 +111,14 @@ impl World for Houses<'_> {
         Some(Wall { at, out })
     }
 
+    fn grounds(&self, side: Owner) -> Vec<(Vector, Vector)> {
+        self.sim.grounds(side)
+    }
+
+    fn edge(&self) -> f32 {
+        self.sim.edge()
+    }
+
     fn flying(&self) -> Vec<Flyer> {
         let flying = self.sim.flying().iter().filter(|one| one.lies.is_none());
         let flying = flying.map(|one| Flyer {
@@ -796,11 +804,9 @@ fn door(plot: &Plot, owner: Owner, house: &House) -> Vector {
     /// From the wall to a visitor, in metres.
     const APART: f32 = 1.1;
     let front = house.outline()[3];
-    let doors = house.blocks.iter().flat_map(|block| {
-        let [x, _] = block.at;
-        let south = block.garden_doors().filter(|door| door.side == Side::South);
-        south.map(move |door| x + door.at)
-    });
+    let block = house.main();
+    let south = block.garden_doors().filter(|door| door.side == Side::South);
+    let doors = south.map(|door| block.at[0] + door.at);
     let x = doors.min_by(|a, b| a.abs().total_cmp(&b.abs()));
     plot.place(owner, [x.unwrap_or(0.0), 0.0, front + APART])
         .into()
@@ -809,15 +815,17 @@ fn door(plot: &Plot, owner: Owner, house: &House) -> Vector {
 /// Where the people played by the computer walk on this side.
 fn ground(plot: &Plot, owner: Owner, house: &House) -> Ground {
     let [x, z] = plot.half;
-    let [west, back, east, front] = house.outline();
-    let (low, high) = plot.place_box(owner, [west, 0.0, back], [east, 3.0, front]);
+    let wall = |[west, back, east, front]: [f32; 4]| {
+        let (low, high) = plot.place_box(owner, [west, 0.0, back], [east, 3.0, front]);
+        (low.into(), high.into())
+    };
     let [start_x, start_z] = plot.start(owner);
     Ground {
         ground: match owner {
             Owner::You => (Vector::new(-x, 0.0, FENCE), Vector::new(x, 0.0, z)),
             Owner::Neighbour => (Vector::new(-x, 0.0, -z), Vector::new(x, 0.0, -FENCE)),
         },
-        walls: vec![(low.into(), high.into())],
+        walls: house.footprints().into_iter().map(wall).collect(),
         start: Vector::new(start_x, 0.0, start_z),
     }
 }
@@ -879,7 +887,7 @@ mod tests {
         fight.purses[0].earned = 150;
         let eye = fight.sim.person().eye();
         // Over the edge of the roof, not at the wall below it.
-        let roof = Vector::new(0.5, 7.0, -10.5);
+        let roof = Vector::new(0.5, 3.8, -9.5);
         let aim = aim(Weapon::Phone, eye, roof).expect("in sight");
         let call = |fire| Intent {
             yaw: aim.yaw,
@@ -901,7 +909,7 @@ mod tests {
     fn a_plane_flies_away_after_the_last_hit() {
         let mut fight = first();
         fight.purses[0].earned = 100;
-        let roof = Vector::new(0.5, 7.0, -10.5);
+        let roof = Vector::new(0.5, 3.8, -9.5);
         let aim = aim(Weapon::Phone, fight.sim.person().eye(), roof).expect("in sight");
         let call = |fire| Intent {
             yaw: aim.yaw,

@@ -49,6 +49,14 @@ impl World for Houses<'_> {
         Some(Wall { at, out })
     }
 
+    fn grounds(&self, side: Owner) -> Vec<(Vec3, Vec3)> {
+        self.0.grounds(side)
+    }
+
+    fn edge(&self) -> f32 {
+        self.0.edge()
+    }
+
     fn flying(&self) -> Vec<Flyer> {
         let flying = self.0.flying().iter().filter(|one| one.lies.is_none());
         let flying = flying.map(|one| Flyer {

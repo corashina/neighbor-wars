@@ -110,7 +110,7 @@ pub fn grand_mansion(house: &House) -> Home {
             ("mansion.s0.salon", moss, |d| {
                 d.wall(North, 2.95, fireplace())
                     .wall(South, 3.3, sofa(1.8, p::DOOR_RED))
-                    .wall(East, 1.85, armchair(p::MONEY))
+                    .wall(West, 0.95, armchair(p::MONEY))
                     .wall(North, 4.2, lamp(p::MONEY))
                     .stand(3.2, 2.0, 0.0, rug(2.2, 1.5, p::DOOR_RED))
                     .ceiling(3.2, 1.9, pendant(p::MONEY))
@@ -195,15 +195,59 @@ pub fn grand_mansion(house: &House) -> Home {
             ..Finish::default()
         }
     });
-    s.put(fountain(1.6), 9.0, 4.4, 0.0);
+    s.put(fountain(1.6), 8.8, 5.9, 0.0);
     for x in [-1.0f32, 1.0] {
         s.put(street_lamp(), x * 6.7, 10.2, 0.0);
     }
     s.put(statue(), -8.8, 3.4, 0.5);
     for (i, z) in [-1.4f32, 0.65].into_iter().enumerate() {
-        s.put(box_hedge(2.0, 1.3, 0.9, 80 + i as u32), -11.8, z, FRAC_PI_2);
+        s.put(box_hedge(2.0, 1.3, 0.9, 80 + i as u32), -14.8, z, FRAC_PI_2);
     }
     s.put(bench(p::TRIM_CREAM), 11.4, 7.6, -2.0);
+    let glass = Coat {
+        wall: (p::CLOUD, PLAIN),
+        roof: (p::CLOUD, PLAIN),
+        trim: p::TRIM_CREAM,
+        door: p::WALL_NAVY,
+        ..Coat::default()
+    };
+    s.annex("orangery", 0.2, glass);
+    s.annex("coach_house", 0.35, sides);
+    let w = s.wing("coach_house");
+    s.fit(gate(&w, 1.7, p::WALL_NAVY, p::TRIM_CREAM));
+    s.fit(w.corners(0.22, cream, true));
+    s.fit([w.dormer(1.0, 0.0, 0.2, &dormer, true)]);
+    s.put(driveway(3.3, 1.7), -10.6, 3.65, 0.0);
+    let columns = Coat {
+        wall: (p::CLOUD, PLAIN),
+        ..sides
+    };
+    s.annex("pavilion", 0.35, columns);
+    s.fit(bulbs(&s.wing("pavilion"), &[p::WINDOW_GLOW]));
+    s.dens(
+        0.2,
+        vec![("coach_house.s0.car", (p::PAPER, Material::Plaster), |d| {
+            d.stand(-12.0, -0.6, 0.0, car(p::MONEY))
+                .wall(East, -0.6, workbench(1.8))
+                .wall(North, -9.4, crates())
+        })],
+    );
+    s.dens(
+        0.1,
+        vec![
+            ("orangery.s0.trees", (p::CLOUD, PLAIN), |d| {
+                d.wall(North, 6.0, plant(1.3))
+                    .wall(North, 7.0, plant(1.1))
+                    .wall(North, 9.6, plant(1.4))
+                    .wall(East, 2.2, plant(1.2))
+                    .stand(8.3, 1.4, 0.0, coffee_table(p::MONEY))
+            }),
+            ("pavilion.s0.music", (p::CLOUD, PLAIN), |d| {
+                d.stand(13.8, -1.0, 0.3, piano())
+                    .stand(13.6, 0.4, 0.0, rug(2.6, 1.6, p::DOOR_RED))
+            }),
+        ],
+    );
     s.home
 }
 
