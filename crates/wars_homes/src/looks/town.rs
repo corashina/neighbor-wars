@@ -1,6 +1,6 @@
 use wars_levels::Side::{East, North, South, West};
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::*;
 
@@ -84,10 +84,9 @@ pub fn town_house(house: &House) -> Home {
             }),
             ("house.s0.parlour", green, |d| {
                 d.wall(North, -0.6, fireplace())
-                    .wall(South, -0.6, sofa(1.8, p::HEDGE))
-                    .wall(North, 0.77, armchair(p::DOOR_RED))
+                    .wall(North, 0.79, tv_tower())
                     .wall(North, -2.1, lamp(p::WALL_BUTTER))
-                    .wall(South, 0.8, plant(0.9))
+                    .stand(0.05, 2.15, PI - 0.3, worn_chair())
                     .stand(-0.6, 1.95, 0.0, rug(2.4, 1.6, p::WALL_NAVY))
                     .ceiling(-0.6, 2.0, pendant(p::DOOR_RED))
             }),

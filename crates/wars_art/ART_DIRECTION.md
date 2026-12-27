@@ -44,12 +44,35 @@ Each house must be recognisable from its outline and from its main colour alone.
 - Roof edges, dormers, towers and furniture are fixed to the nearest piece of the house and fall with it. A new part of a house must do the same.
 - Furniture, lamps and pictures have bodies of their own and stay whole. What is fixed to a piece shrinks with it when the piece crumbles into rubble.
 - Furniture is decoration and pays nothing. It is drawn only when the house is broken or the player is inside. Rooms farther than 4.5 m from the eye show copies without small things (`wars_render/src/rooms.rs`), and rooms outside of the picture are left out. Skirting boards, door frames and curtains come from `wars_homes/src/trimmings.rs` in short lengths, each held by the wall behind it. [All furniture](../../docs/art/furniture.jpg), [rooms](../../docs/art/rooms.jpg).
+- Each neighbour has [one thing that nobody else would own](#one-thing-of-their-own), in the front room.
 - The fence between the gardens belongs to the neighbour (`Between` in `garden/between.rs`) and fills a third of the first picture. It tells one thing about them, once, near the place where the player looks at the start. The outer sides are a `Fence`.
 - One must see through it, at least as well as through pickets, and it has no wall at its foot, because toy cars and animals pass below it. Extra things stay closer than 0.6 m to it and belong to one length, so that they sink with it.
 - The way to the front door is a `Way` (`garden/ways.rs`). It starts at the door that the level has. Your own stones end where you stand at the start.
 - Garden things stay clear of the paths and of the places for the tools. `cargo test -p wars_homes` checks this.
 - A house without a look of its own gets a plain one.
 - Garages, sheds, patios and other parts around a house share its colours but keep an outline of their own. All of them together stay below 8,000 triangles, furniture not counted.
+
+### One thing of their own
+
+It tells the joke of the quarrel in `wars_levels/data/neighbours.json` without words. The things are in `wars_homes/src/furniture/personal.rs`.
+
+| House | Room | Thing |
+|---|---|---|
+| Garden shed | den | a stove hidden below a wheelbarrow, letters with red stamps held by a garden fork |
+| Holiday cabin | living room | a tent on the rug with a broom for a pole, boots in front |
+| Brick cottage | living room | a board with a photo of your car and red threads, binoculars at the window |
+| Bungalow | lounge | four chewed shoes on a shelf like cups, the dog's basket below |
+| Beach house | surf room | a bed made of drink crates and your ladder |
+| Garden villa | salon | shelves of green folders, a model of your hedge with a ruler |
+| Town house | parlour | a tower of televisions, one shows your washing; one worn chair |
+| Farmhouse | kitchen | the hen's nest in the best armchair, a heart balloon, your football |
+| Glass villa | living room | a model of your garden with a helicopter, your house in the bin |
+| Grand mansion | salon | a portrait of the mole with darts all around it, a molehill through the rug |
+
+- The thing faces the front wall, because one sees it from your garden once that wall is gone. Nothing high stands in front of it.
+- From there the rooms show their simpler copies. A part below 0.5 m or thinner than 12 cm is gone, so the joke must work without it.
+- It takes the place of an ordinary piece, so a house has at most 500 triangles more for it.
+- Your own house is the same cottage as Mr Nowak's. `wars_homes::own_home` leaves his board and binoculars out.
 
 ## Characters
 

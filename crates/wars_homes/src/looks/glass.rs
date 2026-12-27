@@ -81,7 +81,7 @@ pub fn glass_villa(house: &House) -> Home {
                 d.stand(4.1, 1.6, -FRAC_PI_2, lounge(p::WALL_TEAL))
                     .wall(North, 0.95, television())
                     .wall(North, 4.15, plant(1.7))
-                    .wall(South, 0.55, plant(1.4))
+                    .stand(1.45, 1.6, 0.1, model_garden())
                     .stand(2.5, 1.35, FRAC_PI_2, rug(2.6, 2.0, p::WALL_BUTTER))
                     .ceiling(1.6, 1.35, pendant(p::WALL_CORAL))
                     .ceiling(3.0, 1.35, pendant(p::WALL_CORAL))

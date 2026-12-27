@@ -86,11 +86,10 @@ pub fn beach_house(house: &House) -> Home {
                     .ceiling(-0.5, -2.3, pendant(p::WALL_CORAL))
             }),
             ("house.s0.surf", white, |d| {
-                d.wall(North, 1.75, surf_rack())
-                    .wall(North, 3.85, workbench(1.7))
+                d.wall(North, 1.66, surf_rack())
+                    .wall(North, 3.62, ladder_bed())
                     .wall(South, 2.85, sofa(1.8, p::WALL_CORAL))
                     .wall(East, 1.65, crates())
-                    .wall(South, 4.4, plant(1.1))
                     .stand(2.7, 1.6, 0.0, rug(2.2, 1.4, p::WALL_BUTTER))
                     .ceiling(2.8, 1.6, pendant(p::ROOF_SEA))
             }),

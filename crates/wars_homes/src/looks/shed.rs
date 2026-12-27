@@ -79,12 +79,13 @@ pub fn garden_shed(house: &House) -> Home {
                 (p::WALL_CORAL.mix(p::PAPER, 0.5), BOARDS),
                 |d| {
                     d.wall(West, 1.5, sofa(1.8, p::WALL_BUTTER))
-                        .wall(North, -2.3, television())
+                        .wall(North, -2.4, secret_stove())
+                        .wall(North, -2.3, letters())
                         .wall(North, -3.5, lamp(p::DOOR_RED))
                         .wall(East, 0.35, shelf(0.9, false))
                         .stand(-2.4, 1.4, 0.0, rug(2.0, 1.5, p::WALL_TEAL))
                         .stand(-2.55, 1.5, FRAC_PI_2, coffee_table(p::WALL_MINT))
-                        .ceiling(-2.0, 1.4, pendant(p::WALL_TEAL))
+                        .ceiling(-0.8, 1.4, pendant(p::WALL_TEAL))
                 },
             ),
             (
@@ -92,7 +93,6 @@ pub fn garden_shed(house: &House) -> Home {
                 (p::WALL_BUTTER.mix(p::PAPER, 0.3), BOARDS),
                 |d| {
                     d.wall(North, -2.0, counter(1.8, p::WALL_CORAL))
-                        .wall(North, -3.4, stove())
                         .wall(South, -3.45, fridge(p::WALL_MINT))
                         .wall(South, -2.1, shelf(1.4, true))
                         .wall(East, -0.72, plant(0.9))

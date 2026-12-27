@@ -21,6 +21,7 @@ use wars_art::mesh::{Grain, Material, Mesh, Surface};
 use wars_art::palette::{self as p, Rgb};
 use wars_art::scenery::Kind;
 use wars_art::sky::{self, Sky};
+use wars_core::Owner;
 use wars_levels::{Axis, House};
 
 use self::annexes::{barn_leaves, bulbs, gate, vine};
@@ -215,13 +216,24 @@ pub fn places(house: &str) -> &'static [Kind] {
     }
 }
 
-/// The look of a level. A house without a look of its own gets the plain one.
+/// The look of a level, with its neighbour living in it. A house without a look of its own gets the
+/// plain one.
 #[must_use]
 pub fn home(house: &House) -> Home {
+    look(house, Owner::Neighbour)
+}
+
+/// The look of your own house. You live in the same cottage as Mr Nowak, without his secrets.
+#[must_use]
+pub fn own_home(house: &House) -> Home {
+    look(house, Owner::You)
+}
+
+fn look(house: &House, owner: Owner) -> Home {
     let mut home = match house.id.as_str() {
         "garden_shed" => shed::garden_shed(house),
         "holiday_cabin" => cabin::holiday_cabin(house),
-        "brick_cottage" => cottage::brick_cottage(house),
+        "brick_cottage" => cottage::brick_cottage(house, owner),
         "bungalow" => bungalow::bungalow(house),
         "beach_house" => beach::beach_house(house),
         "garden_villa" => villa::garden_villa(house),
