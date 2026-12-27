@@ -1,5 +1,6 @@
 //! Joins the menus, the display and the saves to the game.
 
+use wars_art::scenery::Kind;
 use wars_core::{Owner, Relative};
 use wars_gear::save::SaveDocument;
 use wars_gear::save::{self, Loaded};
@@ -15,6 +16,7 @@ use wars_ui::{GameAction, Settings, UiAction};
 use wasm_bindgen::JsValue;
 use web_sys::HtmlElement;
 
+use crate::page::Wish;
 use crate::{Controls, Display, Fight, Helper, Playing, career};
 
 /// The player sees the end of the fight for this many seconds before the result covers it.
@@ -108,14 +110,18 @@ impl Menus {
         self.campaign.pair(number)
     }
 
-    /// The house whose sky is over the fight at this place, as its own place in the campaign.
-    pub fn sky(&self, number: usize) -> usize {
-        let chosen = match self.mode {
-            Mode::Street => None,
-            Mode::Free => self.free.sky.as_ref(),
+    /// What the player chose for the fight at the house with this place in the campaign.
+    pub fn wish(&self, number: usize) -> Wish {
+        let (sky, place) = match self.mode {
+            Mode::Street => (None, None),
+            Mode::Free => (self.free.sky.as_ref(), self.free.place.as_ref()),
         };
-        let place = |id: &String| self.campaign.houses.iter().position(|h| h.id == *id);
-        chosen.and_then(place).unwrap_or(number)
+        let house = |id: &String| self.campaign.houses.iter().position(|h| h.id == *id);
+        Wish {
+            house: number,
+            sky: sky.and_then(house).unwrap_or(number),
+            place: place.and_then(|id| Kind::ALL.into_iter().find(|kind| kind.id() == id)),
+        }
     }
 
     /// Covers the picture while this house is built. `None` shows the picture again.
@@ -230,6 +236,12 @@ impl Menus {
             }
             UiAction::ChooseSky(sky) => {
                 self.free.sky = sky;
+                self.ui.save(&self.free);
+                self.free_changed();
+                None
+            }
+            UiAction::ChoosePlace(place) => {
+                self.free.place = place;
                 self.ui.save(&self.free);
                 self.free_changed();
                 None
@@ -353,8 +365,8 @@ impl Menus {
     fn free_changed(&self) {
         let player = self.free.player(&self.free_shop);
         let cards = career::free_cards(&self.campaign);
-        self.ui
-            .show_free_play(&player, cards, self.free.sky.clone());
+        let (sky, place) = (self.free.sky.clone(), self.free.place.clone());
+        self.ui.show_free_play(&player, cards, sky, place);
     }
 
     fn progress_changed(&self) {

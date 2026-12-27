@@ -204,6 +204,7 @@ impl Ui {
                 progress: progress.clone(),
                 houses,
                 sky: None,
+                place: None,
             };
             let first = !std::mem::replace(&mut state.filled, true);
             state.draw(first)?;
@@ -237,14 +238,21 @@ impl Ui {
         })
     }
 
-    /// Shows the tools, houses and sky of free play. Call it at the start and whenever the player
-    /// packs other tools or chooses another sky there.
-    pub fn show_free_play(&self, progress: &Progress, houses: Vec<HouseCard>, sky: Option<String>) {
+    /// Shows the tools, houses, sky and place of free play. Call it at the start and whenever the
+    /// player packs other tools or chooses another sky or place there.
+    pub fn show_free_play(
+        &self,
+        progress: &Progress,
+        houses: Vec<HouseCard>,
+        sky: Option<String>,
+        place: Option<String>,
+    ) {
         self.with(|state| {
             state.content.free = Player {
                 progress: progress.clone(),
                 houses,
                 sky,
+                place,
             };
             state.draw(false)
         });

@@ -17,6 +17,8 @@ pub struct FreePlay {
     pub along: Option<BTreeSet<String>>,
     /// The house whose sky is over every fight. `None` leaves each house its own.
     pub sky: Option<String>,
+    /// What lies beyond the fences in every fight. `None` leaves it to chance.
+    pub place: Option<String>,
 }
 
 impl FreePlay {

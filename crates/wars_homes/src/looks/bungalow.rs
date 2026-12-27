@@ -15,8 +15,7 @@ pub fn bungalow(house: &House) -> Home {
         land: Land {
             near: hex(0x8DB554),
             far: hex(0x5E9A58),
-            hills: 0.6,
-            neighbours: 0.85,
+            houses: 1.0,
         },
         clutter: false,
         ..Grounds::default()

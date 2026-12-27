@@ -5,12 +5,13 @@ use glam::{EulerRot, IVec3, Mat3, Mat4, Quat, Vec2, Vec3};
 use wars_art::ao::Baker;
 use wars_art::characters::{self, Action, Character, Kind, Limp};
 use wars_art::daylight::OPEN;
-use wars_art::effects::{Burst, Effects};
+use wars_art::effects::{Burst, Effects, MAX_SPRITES};
 use wars_art::foliage;
 use wars_art::garden::{self, Lot, Turf};
 use wars_art::home::Home;
 use wars_art::mesh::Mesh;
 use wars_art::palette::{self, Rgb};
+use wars_art::scenery::{self, Around};
 use wars_art::shader::{self, MAX_JOINTS, Mood, PATCHED, Placing};
 use wars_art::sky::Sky;
 use wars_art::weather::{FALL_FRAGMENT, fall_vertex};
@@ -18,17 +19,18 @@ use wars_art::yard;
 
 use crate::build::Build;
 use crate::cast::Cast;
-use crate::daylight::{Days, MOVED, Solid, Stands};
+use crate::daylight::{Days, LightHelper, MOVED, Solid, Stands};
 use crate::dress::{self, Dressed, Piece, Skin, SoilVertex};
 use crate::finish::{Air, Finish};
 use crate::gl::{
-    CRACKS, Fixed, Model, Pending, Poses, Program, TURF, Volume, YARD, ball_seen, floats,
+    CRACKS, Fixed, Model, Pending, Poses, Program, SHADE, TURF, Volume, YARD, ball_seen, floats,
 };
 use crate::ground::Ground;
 use crate::lamps::{self, Lamp};
 use crate::limp::{self, Bodies};
 use crate::props::Props;
 use crate::rooms::{self, Furnished};
+use crate::scenery::Scenery;
 use crate::shadows::{PARTS, Shadows};
 use crate::sky::{AFTER, Painter};
 use crate::small::Small;
@@ -56,7 +58,7 @@ const SMOKE: [f32; 2] = [0.17, 0.85];
 /// The shader begins with the haze so many metres later.
 const LATE: f32 = 6.0;
 const NEAR: f32 = 0.06;
-const FAR: f32 = 130.0;
+const FAR: f32 = 170.0;
 /// Pieces that settle by less than this keep their shadow (metres, or parts of a turn), because a
 /// new shadow of the house costs as much as the house.
 const STEADY: f32 = 0.004;
@@ -229,6 +231,7 @@ struct Later {
     piece_shadow: Program,
     sprite: Program,
     fall: Program,
+    scenery: Program,
     finish: Finish,
 }
 
@@ -342,6 +345,9 @@ pub struct Renderer {
     garden: Option<Garden>,
     /// The shapes of the garden until then.
     garden_due: Option<(Mesh, Baker)>,
+    /// What lies beyond the fence.
+    scenery: Option<Scenery>,
+    scenery_due: Option<scenery::Scenery>,
     /// The shade that the garden and the houses lay on the lawn is still to come.
     yard_due: bool,
     /// Whether the things in the garden lie where the soil of a new level leaves them.
@@ -369,6 +375,7 @@ pub struct Renderer {
     shadow_view: Mat4,
     /// How much of the sky each place sees, once a level is there.
     days: Option<Days>,
+    light_helper: Option<Box<dyn LightHelper>>,
     volume: Volume,
     /// Half the size of the plot.
     half: Vec2,
@@ -408,6 +415,8 @@ impl Renderer {
             turf: None,
             garden: None,
             garden_due: None,
+            scenery: None,
+            scenery_due: None,
             yard_due: false,
             garden_settled: true,
             detailed: false,
@@ -423,12 +432,18 @@ impl Renderer {
             shadows: Shadows::default(),
             shadow_view: Mat4::IDENTITY,
             days: None,
+            light_helper: None,
             volume,
             half: Vec2::ONE,
             time: 0.0,
             stats: Stats::default(),
             studio: Studio::default(),
         })
+    }
+
+    /// Lets somebody else follow the rays of light in a fight. Call it before a level loads.
+    pub fn set_light_helper(&mut self, helper: Box<dyn LightHelper>) {
+        self.light_helper = Some(helper);
     }
 
     /// Starts a level: removes the old soil, house and garden. Call it before the setters below.
@@ -475,6 +490,15 @@ impl Renderer {
         self.garden_settled = false;
         self.effects = Effects::default();
         self.shadows.changed = true;
+    }
+
+    /// Chooses what lies beyond the fence. It has to suit the plot, so call it after
+    /// [`Self::set_level`]. [`Self::build`] does the work.
+    pub fn set_scenery(&mut self, scenery: scenery::Scenery) {
+        if let Some(old) = self.scenery.take() {
+            old.free(&self.gl);
+        }
+        self.scenery_due = Some(scenery);
     }
 
     /// Starts the same level again. The house and the garden stay, because building them takes
@@ -551,9 +575,24 @@ impl Renderer {
             }
             return Ok(true);
         }
+        if let Some(scenery) = self.scenery_due.take() {
+            let grounds = &self.sites[1].home.grounds;
+            let built = scenery.build(&Around {
+                half: self.half,
+                land: grounds.land,
+                trees: grounds.trees,
+                sun: self.mood.sun_dir,
+                dark: self.sky.daylight.dark,
+            });
+            self.scenery = Some(Scenery::new(gl, built)?);
+            return Ok(true);
+        }
         let Some((mut mesh, mut baker)) = self.garden_due.take() else {
             return match &mut self.days {
-                Some(days) => days.load(gl, &mut self.volume, &self.houses),
+                Some(days) => {
+                    let helper = &mut self.light_helper;
+                    days.load(gl, &mut self.volume, &self.houses, helper)
+                }
                 None => Ok(false),
             };
         };
@@ -665,7 +704,9 @@ impl Renderer {
                     days.broke(number);
                 }
             }
-            days.follow(&self.gl, &self.volume, &self.houses, frame.dt, frame.rich);
+            let helper = &mut self.light_helper;
+            let (dt, rich) = (frame.dt, frame.rich);
+            days.follow(&self.gl, &self.volume, &self.houses, helper, dt, rich);
         }
         if let Some(garden) = &mut self.garden
             && self.props.fall(frame.dt)
@@ -817,6 +858,7 @@ impl Renderer {
                     shadow(Placing::Pieces)?,
                     Program::start(gl, shader::SPRITE_VERTEX, shader::SPRITE_FRAGMENT)?,
                     Program::start(gl, &fall_vertex(), FALL_FRAGMENT)?,
+                    Program::start(gl, &scenery::look::vertex(), &scenery::look::fragment())?,
                 ];
                 pending.extend(Finish::start(gl)?);
                 pending.extend(Painter::start(gl)?);
@@ -833,6 +875,7 @@ impl Renderer {
                     piece_shadow,
                     sprite,
                     fall,
+                    scenery,
                     air,
                     corners,
                     smooth,
@@ -847,6 +890,7 @@ impl Renderer {
                     piece_shadow,
                     sprite,
                     fall,
+                    scenery,
                     finish: Finish::new([air, corners, smooth, blur, join]),
                 });
                 self.painter.compiled([paint, draw]);
@@ -1025,6 +1069,7 @@ impl Renderer {
                 ("u_cracks", CRACKS as i32),
                 ("u_clouds", AFTER as i32),
                 ("u_turf", TURF as i32),
+                ("u_shade", SHADE as i32),
                 ("u_daylight", Volume::SLOT as i32),
             ];
             p.bind(gl, &samplers);
@@ -1193,6 +1238,15 @@ impl Renderer {
         if alone.is_some() {
             return camera;
         }
+        // Last of what is solid, because the gardens hide much of it.
+        if let (Some(later), Some(scenery)) = (&self.later, &self.scenery) {
+            light(&later.scenery);
+            // From here nobody sees them come and go.
+            let now = (self.time, self.grown > 0.0);
+            self.stats
+                .add(scenery.draw(gl, &later.scenery, &camera, now));
+        }
+
         let veil = [grey[0], grey[1], grey[2], SMOKE[1] * smoke];
         if self.painter.begin(gl, &camera, veil) {
             self.fixed.draw_sky(gl);
@@ -1222,7 +1276,11 @@ impl Renderer {
         }
 
         self.effects.float(eye, dark, self.time, under == 0.0);
-        let sprites = self.effects.sprites(eye);
+        let chimneys = self.scenery.as_ref().map_or(&[][..], |s| &s.chimneys);
+        let mut sprites = scenery::smoke(chimneys, self.time, eye, dark);
+        let near = self.effects.sprites(eye);
+        sprites.truncate(MAX_SPRITES - near.len());
+        sprites.extend_from_slice(near);
         if let Some(later) = &self.later {
             let [day, night] = [garden, tunnel].map(|m| {
                 Vec3::from(m.sun) * 0.7
@@ -1254,7 +1312,7 @@ impl Renderer {
                 .set(gl, "u_right", &(turn * Vec3::X).to_array());
             later.sprite.set(gl, "u_up", &(turn * Vec3::Y).to_array());
             later.sprite.set(gl, "u_light", &lit.to_array());
-            self.fixed.draw_sprites(gl, sprites);
+            self.fixed.draw_sprites(gl, &sprites);
             self.stats.draws += 1;
         }
         camera

@@ -3,6 +3,7 @@
 use crate::fight::Fight;
 use crate::scenes::{self, Scene};
 use glam::Vec3;
+use wars_art::scenery::{Kind, Scenery};
 use wars_core::Owner;
 use wasm_bindgen::prelude::*;
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext, WebGlContextAttributes};
@@ -60,6 +61,12 @@ impl Viewer {
         let gl = glow::Context::from_webgl2_context(self.context.clone());
         self.fight = Fight::new(gl, self.houses).map_err(fail)?;
         Ok(())
+    }
+
+    /// Changes what lies beyond the fence, by its number in [`Kind::ALL`].
+    pub fn scenery(&mut self, kind: usize, seed: u32) {
+        let kind = Kind::ALL[kind % Kind::ALL.len()];
+        self.fight.renderer.set_scenery(Scenery { kind, seed });
     }
 
     /// Moves the camera to a scene by its name.

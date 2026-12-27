@@ -2,10 +2,13 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use wars_art::scenery::{Kind, Scenery};
 use wars_audio::{Ear, Scene};
 use wars_core::{AutoResolution, FixedStep, Owner};
+use wars_gear::save::SaveStore;
 use wars_sim::Sim;
 use wars_tools::{Kit, Tool};
+use wars_ui::dom::LocalStore;
 use wars_ui::screens::Pick;
 use wasm_bindgen::{convert::FromWasmAbi, prelude::*};
 use web_sys::{
@@ -13,6 +16,7 @@ use web_sys::{
     WebGlContextAttributes, WebGlPowerPreference, Window,
 };
 
+use crate::light::LightWorker;
 use crate::menus::{Menus, Request};
 use crate::speaker::Speaker;
 use crate::view::Moment;
@@ -37,7 +41,20 @@ const LOAD_AHEAD_MS: f64 = 4.0;
 /// shows a large fall in slow motion. Catching up instead would make each frame slower still.
 const STEPS_MS: f64 = 26.0;
 
+/// Where the browser keeps how rich a picture this PC can draw.
+const PICTURE_KEY: &str = "neighbor-wars.picture";
+
 type FrameCallback = Closure<dyn FnMut(f64)>;
+
+/// What the player chose for a fight.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Wish {
+    /// The place of the house in the campaign, and that of the house whose sky is over it.
+    pub house: usize,
+    pub sky: usize,
+    /// What lies beyond the fences. `None` leaves it to chance.
+    pub place: Option<Kind>,
+}
 
 /// Everything on the page. The files next to this one read it through [`with_page`].
 pub(crate) struct Page {
@@ -54,12 +71,14 @@ pub(crate) struct Page {
     /// Set until the fight can be seen.
     pub loading: Option<Loading>,
     /// The fight that the player looks at in a menu, or will most likely pick, gets ready before they
-    /// start it. With its place in the campaign, and that of the house whose sky it has.
-    pub ahead: Option<([usize; 2], Loading)>,
+    /// start it.
+    pub ahead: Option<(Wish, Loading)>,
     /// The last fight that the player left, for the same reason.
     pub left: Option<(usize, Sim)>,
     pub speaker: Speaker,
     pub last_time_ms: Option<f64>,
+    /// When the screen last wanted a picture, even if it got none.
+    asked_ms: f64,
     /// Size of the last picture, if the world stood still in it.
     pub still_picture: Option<(u32, u32)>,
     /// Width and height of the canvas on the page, and the frames until that is measured again.
@@ -116,7 +135,7 @@ fn start() -> Result<(), JsValue> {
         canvas: canvas.clone(),
         view: View::new(gl)?,
         clock: FixedStep::new(STEPS_PER_SECOND, MAX_STEPS_PER_FRAME),
-        resolution: AutoResolution::default(),
+        resolution: remembered_picture(),
         controls: Controls::default(),
         playing: None,
         house: 0,
@@ -126,6 +145,7 @@ fn start() -> Result<(), JsValue> {
         menus: Menus::new(&overlay)?,
         speaker: Speaker::default(),
         last_time_ms: None,
+        asked_ms: 0.0,
         still_picture: None,
         shown: [0.0; 2],
         measure_in: 0,
@@ -138,6 +158,13 @@ fn start() -> Result<(), JsValue> {
         with_page(|page| page.measure_in = 0);
     })?;
     start_frames(window)
+}
+
+/// What this PC could draw the last time. Without a memory it starts with the richest picture.
+fn remembered_picture() -> AutoResolution {
+    let memory = LocalStore.read(PICTURE_KEY).ok().flatten();
+    let memory = memory.and_then(|text| text.parse().ok());
+    memory.map_or_else(AutoResolution::default, AutoResolution::known)
 }
 
 fn start_frames(window: Window) -> Result<(), JsValue> {
@@ -188,6 +215,16 @@ fn request_frame(window: &Window, callback: &FrameCallback) -> Result<i32, JsVal
 
 impl Page {
     fn frame(&mut self, time_ms: f64) {
+        self.resolution.tick((time_ms - self.asked_ms) / 1000.0);
+        self.asked_ms = time_ms;
+        // Menus and loading stay as fluid as they can be.
+        let fights = self.playing.is_some() && self.loading.is_none() && !self.menus.is_paused();
+        if let Some(last) = self.last_time_ms
+            && fights
+            && self.resolution.skips((time_ms - last) / 1000.0)
+        {
+            return;
+        }
         let first_frame = self.last_time_ms.is_none();
         let elapsed_ms = time_ms - self.last_time_ms.unwrap_or(time_ms);
         self.last_time_ms = Some(time_ms);
@@ -200,6 +237,10 @@ impl Page {
         {
             self.resolution
                 .frame(elapsed_ms / 1000.0, self.steps_ms / 1000.0);
+            if let Some(memory) = self.resolution.news() {
+                // Without it the game finds out again the next time.
+                let _ = LocalStore.write(PICTURE_KEY, &memory.to_string());
+            }
         }
         self.follow_menus();
         let kit = self.playing.as_ref().map_or(Kit::new([]), |playing| {
@@ -241,6 +282,10 @@ impl Page {
                 let _ = performance.mark("wars:first-frame");
             }
             self.speaker.start(&self.menus.settings());
+            match LightWorker::start() {
+                Ok(worker) => self.view.set_light_helper(Box::new(worker)),
+                Err(error) => web_sys::console::warn_2(&"No worker for the light:".into(), &error),
+            }
         } else {
             self.play_sound((elapsed_ms / 1000.0) as f32);
         }
@@ -333,14 +378,19 @@ impl Page {
     /// Goes on with the fight that got ready ahead, or begins a new one.
     fn begin(&mut self, number: usize) -> Loading {
         self.resolution.new_fight();
-        let sky = self.menus.sky(number);
-        if let Some((_, ahead)) = self.ahead.take_if(|(of, _)| *of == [number, sky]) {
+        let wish = self.menus.wish(number);
+        if let Some((_, ahead)) = self.ahead.take_if(|(of, _)| *of == wish) {
             return ahead;
         }
         self.ahead = None;
         let old = self.left.take().filter(|(of, _)| *of == number);
-        let sky = &self.menus.house(sky).id;
-        Loading::new(sky, old.map(|(_, sim)| sim))
+        // Only a view, so it may be another one each time without a change to the fight.
+        let seed = (js_sys::Math::random() * f64::from(u32::MAX)) as u32;
+        let places = wars_homes::places(&self.menus.house(number).id);
+        let kind = wish.place.unwrap_or(places[seed as usize % places.len()]);
+        let sky = &self.menus.house(wish.sky).id;
+        let scenery = Scenery { kind, seed };
+        Loading::new(sky, scenery, old.map(|(_, sim)| sim))
     }
 
     /// Builds as much of the fight as fits into this frame.
@@ -362,7 +412,7 @@ impl Page {
             return None;
         }
         match &self.ahead {
-            Some(([number, _], _)) => Some(*number),
+            Some((wish, _)) => Some(wish.house),
             // The first picture and the shaders come first.
             None => self.menus.next_house().filter(|_| self.view.ready()),
         }
@@ -372,7 +422,7 @@ impl Page {
     fn load_ahead(&mut self, number: usize) {
         let mut ahead = self.begin(number);
         self.load_for(&mut ahead, number, LOAD_AHEAD_MS);
-        self.ahead = Some(([number, self.menus.sky(number)], ahead));
+        self.ahead = Some((self.menus.wish(number), ahead));
     }
 
     fn load_for(

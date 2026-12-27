@@ -24,6 +24,8 @@ pub(super) struct Player {
     pub houses: Vec<HouseCard>,
     /// The house whose sky they have chosen for every fight.
     pub sky: Option<String>,
+    /// The id of the place they have chosen for every fight.
+    pub place: Option<String>,
 }
 
 /// Everything a menu may show.
