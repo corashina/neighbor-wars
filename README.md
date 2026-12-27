@@ -40,6 +40,7 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 | First frame at 25 Mbit/s | 3 s |
 | Loading the largest house | 3 s |
 | Starting the next house of the street, after a moment in the menu | 0.3 s |
+| The game's work per frame, average on an ordinary machine | 1.9 ms |
 | The game's work per frame, 95% of frames | 8 ms |
 | The game's work per frame, slowest | 33 ms |
 | Draw calls in a frame | 100 |
@@ -47,7 +48,7 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 `npm run test:others` plays the game in Firefox and WebKit, the engine of Safari. Install them first with
 `npx playwright install firefox webkit`. On Linux without a screen, put `xvfb-run` in front.
 
-The speed tests run without a graphics card, so they do not measure drawing speed. The work per frame is processor time, without the time that other programs take. Check the real speed on a real PC.
+The speed tests run without a graphics card, so they do not measure drawing speed. The work per frame is processor time, without the time that other programs take. The average is the strict limit: a fight needs about 1.35 ms. GitHub's machines differ a lot in speed, so the test times a small calculation of its own beside the fight and corrects the average by it. In 56 runs on GitHub the corrected average was at most 1.78 ms. If it goes over the limit, make the change cheaper, or save the time elsewhere. Check the real speed on a real PC.
 
 ## Layout
 

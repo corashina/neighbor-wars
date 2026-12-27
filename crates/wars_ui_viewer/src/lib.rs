@@ -214,11 +214,11 @@ impl Preview {
                 self.ui.paint(1.0);
             }
             // Again and again, to have time to look at it.
-            if let Some(coins) = sample.praise
+            if let Some(praise) = sample.praise
                 && now_ms - self.praised_ms > 1500.0
             {
                 self.praised_ms = now_ms;
-                self.ui.praise(coins);
+                self.ui.praise(praise);
             }
             self.ui.show_guide(&GuideView {
                 tip: sample.tip,

@@ -179,6 +179,9 @@ pub(crate) fn shop_problems(campaign: &Campaign) -> Vec<String> {
             if next.price == 0 || !next.beats(before) || !(0.0..=1.0).contains(&next.wait) {
                 say("has an improvement that is none");
             }
+            if one.kind == GoodsKind::Call && next.wait < 1.0 {
+                say("has a shorter wait, but only coins limit calls");
+            }
             before = next;
         }
     }

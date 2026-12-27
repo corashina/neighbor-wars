@@ -136,6 +136,12 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
                 Say("again when the ring has closed to pull it away."),
             ],
         ),
+        Lesson::Combo => (
+            "That was a combo",
+            &[Say(
+                "You hit one place with two different tools within 10 seconds. A third and a fourth pay even more. A rock is a good last one.",
+            )],
+        ),
         Lesson::Cook => (
             "Your barbecue",
             &[
@@ -161,7 +167,7 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
             &[
                 Say("Stand in front of it and hold"),
                 Key(USE),
-                Say("for 2 seconds to nail planks over it."),
+                Say("for 2 seconds. The planks win back half of the damage there."),
             ],
         ),
         Lesson::Pile => (
@@ -208,6 +214,7 @@ pub fn is_news(lesson: Lesson) -> bool {
             | Lesson::Block
             | Lesson::Catch
             | Lesson::Pull
+            | Lesson::Combo
             | Lesson::Cook
             | Lesson::Party
     )

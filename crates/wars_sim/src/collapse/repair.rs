@@ -21,6 +21,10 @@ const SPRING: f32 = 0.03;
 /// Weight of planks, as a share of what was there before.
 pub const WEIGHT: f32 = 0.2;
 
+/// Share of the damage of a hole that planks win back. Only the first ones at each place do, so that
+/// nobody can hold a house up for ever.
+pub const WON_BACK: f32 = 0.5;
+
 /// A gap in a house that planks can close.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hole {
@@ -119,7 +123,8 @@ impl Collapse {
     }
 
     /// Closes the hole with this id. The planks take the places of the lost pieces, which vanish
-    /// from the rubble. Damage does not go down. Returns false when there is no such hole.
+    /// from the rubble, and win back [`WON_BACK`] of the damage as long as they hold. Returns false
+    /// when there is no such hole.
     pub fn patch(&mut self, id: usize) -> bool {
         let Some(hole) = self.holes().into_iter().find(|h| h.id == id) else {
             return false;
@@ -181,6 +186,7 @@ impl Collapse {
         piece.settle = 0.0;
         piece.sag = sag;
         piece.rest_sag = sag - sunk;
+        piece.patched_again = piece.patched;
         piece.patched = true;
         self.hang(i);
         let place = self.place_of(i);

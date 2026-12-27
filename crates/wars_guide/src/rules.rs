@@ -48,6 +48,8 @@ pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
         // One tool has a card of its own.
         Lesson::Tools => lessons.knows(Lesson::Damage) && facts.tools > 1,
         Lesson::Block => can_throw && facts.has_trampoline,
+        // Nobody can picture one before they have seen it.
+        Lesson::Combo => facts.just(Deed::Combo),
         // These wait until somebody wants to know.
         Lesson::Catch => facts.chosen == Some(Item::ButterflyNet),
         Lesson::Pull => facts.chosen == Some(Item::Rug),
@@ -79,6 +81,7 @@ pub fn is_done(lesson: Lesson, facts: &Facts) -> bool {
         | Lesson::Block
         | Lesson::Catch
         | Lesson::Pull
+        | Lesson::Combo
         | Lesson::Cook
         | Lesson::Party => false,
     }
@@ -151,6 +154,7 @@ pub fn goal(lesson: Lesson, facts: &Facts) -> Option<Vector> {
         | Lesson::Block
         | Lesson::Catch
         | Lesson::Pull
+        | Lesson::Combo
         | Lesson::Cook
         | Lesson::Party
         | Lesson::Tools => None,
