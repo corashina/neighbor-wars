@@ -130,20 +130,23 @@ fn random_place(
     })
 }
 
-/// The two ends of the house of `foe` as far as it still stands, at one height and as seen from the
-/// fence.
+/// The two ends of the house of `foe` with everything built beside it, as far as it still stands, at
+/// one height and as seen from the fence.
 pub(crate) fn ends(world: &(impl World + ?Sized), foe: Owner, height: f32) -> Option<[Vec3; 2]> {
-    /// Tries, and metres between two of them.
-    const TRIES: i32 = 12;
+    /// Metres between two tries.
     const STRIDE: f32 = 0.4;
+    let (low, high) = (world.grounds(foe).into_iter())
+        .reduce(|(low, high), (one, other)| (low.min(one), high.max(other)))?;
+    let far = low.z.abs().max(high.z.abs());
+    let tries = ((high.x - low.x) / STRIDE) as i32;
     let look = |n: i32| {
-        let from = Vec3::new(n as f32 * STRIDE, height, 0.0);
-        let at = world.ray(from, from.with_z(DEPTH[1] * foe.sign()))?;
+        let from = Vec3::new(low.x + n as f32 * STRIDE, height, 0.0);
+        let at = world.ray(from, from.with_z(far * foe.sign()))?;
         stands(at, foe).then_some(at)
     };
     Some([
-        (-TRIES..=TRIES).find_map(look)?,
-        (-TRIES..=TRIES).rev().find_map(look)?,
+        (0..=tries).find_map(look)?,
+        (0..=tries).rev().find_map(look)?,
     ])
 }
 
