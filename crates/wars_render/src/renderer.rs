@@ -52,7 +52,7 @@ const CROWD_DISTANT: f32 = 7.0;
 /// How much of a window one sees from inside, against what is behind it.
 const GLASS: f32 = 0.22;
 /// Metres from which on the haze begins, and how much the sun colours it.
-const HAZE: [f32; 2] = [9.0, 0.16];
+const HAZE: [f32; 2] = [9.0, 0.08];
 /// The eye in smoke: the density per metre of the haze around it, and how much of the sky is gone.
 const SMOKE: [f32; 2] = [0.17, 0.85];
 /// The shader begins with the haze so many metres later.
@@ -805,7 +805,7 @@ impl Renderer {
                     camera: &camera,
                     shadow_view: &self.shadow_view,
                     eye,
-                    mood: &self.mood,
+                    beam: self.sky.beam(),
                     sun_at: self.sky.sun_at(),
                     inside: sites().any(|site| site.home.holds(site.inside(eye))),
                     under: under(eye),

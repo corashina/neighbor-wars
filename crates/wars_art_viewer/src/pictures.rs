@@ -4,6 +4,7 @@
 use std::f32::consts::PI;
 
 use glam::{EulerRot, Quat, Vec3};
+use wars_art::garden::Between;
 use wars_core::StormKind;
 use wars_render::{
     Action, Animal, AnimalAction, AnimalKind, Catapult, Kind, Person, Plane, Storm, Thing,
@@ -80,6 +81,8 @@ pub struct Picture {
     pub house: usize,
     /// The house has come down.
     pub ruin: bool,
+    /// What stands between the gardens in place of the neighbour's own fence.
+    pub fence: Option<Between>,
     pub shows: Shows,
     pub stage: Stage,
     pub view: View,
@@ -98,6 +101,7 @@ pub fn all(houses: &[&str], tools: &[&str]) -> Vec<Picture> {
             size: WIDE,
             house,
             ruin: true,
+            fence: None,
             shows: Shows::All,
             stage: Stage {
                 people: vec![waits(house, Action::Panic, 0.4 + 0.13 * house as f32)],
@@ -204,6 +208,7 @@ fn line_up() -> Picture {
         size: WIDE,
         house: LINE_UP,
         ruin: false,
+        fence: None,
         shows: Shows::All,
         stage: Stage {
             people: people.to_vec(),
@@ -223,7 +228,7 @@ fn line_up() -> Picture {
     }
 }
 
-/// Your own lawn up to the fence. It lies over the picture of any house.
+/// Your own lawn up to the fence. It lies over the picture of any house, so the fence is a plain one.
 fn lawn() -> Picture {
     let eye = Vec3::new(0.0, 2.0, 7.8);
     Picture {
@@ -231,6 +236,7 @@ fn lawn() -> Picture {
         size: WIDE,
         house: LINE_UP,
         ruin: false,
+        fence: Some(Between::Pickets),
         shows: Shows::Near(eye.z + 0.3),
         stage: Stage::default(),
         view: View {
@@ -248,6 +254,7 @@ fn sale() -> Picture {
         size: WIDE,
         house: 0,
         ruin: false,
+        fence: None,
         shows: Shows::All,
         stage: Stage {
             people: vec![Person {
@@ -271,6 +278,7 @@ fn board(name: &str, kind: ThingKind, wide: f32) -> Picture {
         size: (1600, 500),
         house: 0,
         ruin: false,
+        fence: None,
         shows: Shows::Stage,
         stage: Stage {
             things: vec![Thing {
@@ -310,6 +318,7 @@ fn person(name: &str, kind: Kind, action: Action, seconds: f32, yaw: f32) -> Pic
         size: (1600, 2000),
         house: 0,
         ruin: false,
+        fence: None,
         shows: Shows::Stage,
         stage: Stage {
             people: vec![somebody(kind, action, seconds, yaw)],
@@ -352,6 +361,7 @@ fn alone_in_a_square(name: &str, shown: Shown) -> Picture {
         size: (768, 768),
         house: 0,
         ruin: false,
+        fence: None,
         shows: Shows::Stage,
         stage: shown.stage,
         view: View {

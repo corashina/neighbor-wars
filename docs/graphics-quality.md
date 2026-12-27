@@ -115,6 +115,14 @@ The northern lights of the glass villa cost most: 9% more in a view of mostly sk
 - **One grid of stars** with large and small ones, instead of two grids. It saved half of their 12 ms.
 - **The northern lights are made of sine waves.** Reading 3D noise for them cost three times as much.
 
+### Light under the skies
+
+Changed on 2026-12-27, so that the colour of the sky no longer covers house, lawn and people. Only numbers changed, and there is no new texture read or pass. With the grand mansion at 1280 x 720 in software, the middle of 5 rounds went from 225 to 226 ms at the plain level and from 311 to 312 at the rich one. Both are within the noise.
+
+- **Light on things is close to white** (`Daylight` in `sky/skies.rs`). The full colour of the sky is in `beam` and only tints the rays.
+- **Rays and shafts are weak in front of near things** and as strong as before in front of the sky (`finish.rs`). The veil also made the shaded fronts brighter, so the light from sky and ground is stronger instead. That helps the plain level too.
+- **Only what is almost white glows** below the sky: lamps and lit windows, from 0.94 instead of 0.84.
+
 ## Walls first, and the simple level
 
 Added on 2026-12-27. The walls, floors and roofs of a house are drawn twice: first only their distance, then everything in colour. What they hide then costs no colour. Before, a picture of a room worked out the colour of each pixel 2.7 times, now 1.7 times. **The picture is the same in every pixel**, at the plain and at the rich level.

@@ -22,6 +22,8 @@ pub const PLAYER: Rig = Rig {
     clear: 0.0,
     belly: 0.32,
     back: 0.21,
+    shut: 1.15,
+    jaw: 1.0,
 };
 
 pub fn player() -> Mesh {
@@ -93,19 +95,26 @@ pub fn player() -> Mesh {
         Face {
             middle: vec3(0.0, 1.495, 0.03),
             r: vec3(0.180, 0.200, 0.172),
-            jowl: 0.14,
-            skew: 0.02,
+            skull: Skull {
+                jowl: 0.14,
+                skew: 0.02,
+                ..Skull::BALL
+            },
             skin,
             blush: 0.6,
             nose: &[
                 (vec3(0.0, 1.505, 0.185), 0.026),
                 (vec3(0.0, 1.462, 0.235), 0.040),
             ],
+            flat: 1.0,
+            ears: 1.0,
+            beard: None,
             mouth: Mouth {
                 half: 0.075,
                 tall: 0.032,
                 smile: 0.018,
-                lip: skin.mix(pal::BLUSH, 0.5),
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
                 teeth: &[(-0.2, 0.032, 0.024, true), (0.2, 0.032, 0.024, true)],
             },
         },
@@ -119,8 +128,8 @@ pub fn player() -> Mesh {
             look: vec2(0.0, 0.0),
             cross: 0.08,
             lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.70,
-            bags: false,
+            open: [0.70; 2],
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::WOOD_DARK);
@@ -179,6 +188,7 @@ pub fn player() -> Mesh {
             },
             stripe: dark,
             hand: 1.0,
+            curl: 0.65,
             leg: (0.112, 0.074),
             trousers: cloth(jeans),
             bands: [jeans; 4],

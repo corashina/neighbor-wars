@@ -60,6 +60,8 @@ pub struct Daylight {
     pub sun: Light,
     pub sky: Light,
     pub ground: Light,
+    /// Light in the air: the full colour of the sky, while the light on things is closer to white.
+    pub beam: Light,
     /// Thickness of the haze per metre.
     pub haze: f32,
     /// 1 at night. Then there are fireflies and not pollen.
@@ -191,6 +193,13 @@ impl Sky {
         let d = &self.daylight;
         let haze = (self.air.away.mix(self.air.middle, 0.12), d.haze);
         Mood::of(direction(d.from), d.sun, d.sky, d.ground, haze)
+    }
+
+    /// The colour of rays and shafts, never brighter than 1.
+    #[must_use]
+    pub fn beam(&self) -> Vec3 {
+        let beam = Vec3::from(strong(self.daylight.beam)) / 1.6;
+        beam / beam.max_element().max(1.0)
     }
 
     /// Where the sky is brightest: at the sun or the moon, or where the sun has set.

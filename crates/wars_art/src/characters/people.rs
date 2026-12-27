@@ -37,8 +37,13 @@ use crate::palette::{self as pal, Rgb};
 use glam::{Quat, Vec2, Vec3, vec2, vec3};
 use std::f32::consts::{PI, TAU};
 
+/// Coarse and woven: canvas, tweed, denim and straw. Smooth clothes are [`paint`].
 const fn cloth(c: Rgb) -> Surface {
     Surface::new(c, Material::Cloth)
+}
+/// Thick and fuzzy: wool, felt and towels.
+const fn felt(c: Rgb) -> Surface {
+    Surface::new(c, Material::Soft)
 }
 const fn fur(c: Rgb) -> Surface {
     Surface::new(c, Material::Fur)
@@ -64,17 +69,54 @@ fn open_front(gap: f32) -> (f32, f32) {
     (0.25 * TAU + gap, 1.25 * TAU - gap)
 }
 
-/// A ball bent into a head: fuller at the jowls and a little lopsided.
+/// How a head differs from a ball. This and the eyes tell people apart without hat and hair.
+#[derive(Clone, Copy)]
+struct Skull {
+    /// How much fuller the jowls are.
+    jowl: f32,
+    /// How far the crown leans to the left.
+    skew: f32,
+    /// 0 is round and 1 a box with round corners.
+    square: f32,
+    /// How much wider the head gets towards the crown and towards the jaw. Below 0 it gets narrow.
+    crown: f32,
+    jaw: f32,
+    /// How far the chin sticks out in front.
+    chin: f32,
+}
+
+impl Skull {
+    const BALL: Self = Self {
+        jowl: 0.0,
+        skew: 0.0,
+        square: 0.0,
+        crown: 0.0,
+        jaw: 0.0,
+        chin: 0.0,
+    };
+}
+
+/// A ball bent into a head.
 #[inline(never)]
-fn skull(c: Vec3, r: Vec3, jowl: f32, skew: f32, detail: u32, s: Surface) -> Mesh {
+fn skull(c: Vec3, r: Vec3, v: Skull, detail: u32, s: Surface) -> Mesh {
     let mut m = Mesh::new();
     m.ball(c, r, Quat::IDENTITY, detail, s);
+    let smooth = |k: f32| k * k * (3.0 - 2.0 * k);
     m.bend_from(0, |p| {
-        let q = (p - c) / r;
-        let low = (0.35 - q.y).clamp(0.0, 1.35) / 1.35;
-        let low = low * low * (3.0 - 2.0 * low);
-        let k = 1.0 + jowl * low;
-        c + vec3(q.x * k + skew * q.y, q.y, q.z * (1.0 + 0.45 * jowl * low)) * r
+        let round = (p - c) / r;
+        let far = round.length_squared();
+        let four = (round * round).length_squared().max(1e-6);
+        let q = round * (1.0 + v.square * ((far * far / four).powf(0.25) - 1.0));
+        let low = smooth((0.35 - q.y).clamp(0.0, 1.35) / 1.35);
+        let end = smooth(q.y.abs().min(1.0));
+        let (wide, chin) = if q.y > 0.0 {
+            (1.0 + v.crown * end, 0.0)
+        } else {
+            (1.0 + v.jaw * end, v.chin * end)
+        };
+        let k = (1.0 + v.jowl * low) * wide;
+        let deep = (1.0 + 0.45 * v.jowl * low) * (1.0 + 0.5 * (wide - 1.0));
+        c + vec3(q.x * k + v.skew * q.y, q.y, q.z * deep + chin) * r
     });
     m
 }
@@ -91,40 +133,69 @@ fn flush(m: &mut Mesh, at: Vec3, r: Vec3, c: Rgb, k: f32) {
 struct Eyes {
     /// Left and right radius; unequal eyes are funnier.
     r: [f32; 2],
+    /// Width compared with the height.
+    wide: f32,
+    /// The colour of the ball. A dark one is a bead without a pupil.
+    ball: Rgb,
     /// Pupil size compared with the eye.
     pupil: f32,
     /// Where the pupils look, and how far they turn towards the nose.
     look: Vec2,
     cross: f32,
     lid: Rgb,
-    /// How far the lids stand open, in radians above the middle.
-    open: f32,
-    bags: bool,
+    /// How far each lid stands open, in radians above the middle. Below 0 it is shut.
+    open: [f32; 2],
+    /// How far the outer ends of the lids hang down, in radians. It looks sad.
+    droop: f32,
+    /// A lower lid, and how far below the middle of the eye it ends. A small one makes a slit.
+    under: Option<f32>,
+}
+
+impl Eyes {
+    /// Round white eyes that look ahead.
+    const ROUND: Self = Self {
+        r: [0.07; 2],
+        wide: 1.0,
+        ball: pal::EYE_WHITE,
+        pupil: 0.44,
+        look: Vec2::ZERO,
+        cross: 0.10,
+        lid: pal::SKIN_TAN,
+        open: [0.6; 2],
+        droop: 0.0,
+        under: None,
+    };
+    /// The lower lid of tired eyes.
+    const BAGS: Option<f32> = Some(0.55);
 }
 
 #[inline(never)]
 fn eyes(m: &mut Mesh, rig: &Rig, e: Eyes) {
+    let bead = e.ball == pal::EYE_DARK;
     for i in 0..2 {
         let (c, r) = (sided(rig.eyes, i), e.r[i]);
         let ball = Vec3::splat(r);
+        let start = m.vertices.len();
         m.dome(
             c,
             ball,
             toward(vec3(0.12 * side(i), 0.0, 1.0)),
             1.75,
-            (3, 11),
-            shiny(pal::EYE_WHITE).joint(HEAD),
+            if bead { (2, 9) } else { (3, 11) },
+            shiny(e.ball).joint(HEAD),
         );
         let d = vec3(e.look.x - e.cross * side(i), e.look.y, 1.0).normalize();
-        let p = r * e.pupil;
-        m.dome(
-            c + d * r * 0.92,
-            vec3(p, r * 0.10, p),
-            toward(d),
-            HALF,
-            (2, 10),
-            shiny(pal::EYE_DARK).joint(HEAD),
-        );
+        let p = r * if bead { 0.9 } else { e.pupil };
+        if !bead {
+            m.dome(
+                c + d * r * 0.92,
+                vec3(p / e.wide, r * 0.10, p),
+                toward(d),
+                HALF,
+                (2, 10),
+                shiny(pal::EYE_DARK).joint(HEAD),
+            );
+        }
         let glint = (d + vec3(-0.17, 0.2, 0.0)).normalize();
         m.dome(
             c + glint * r * 0.985,
@@ -134,27 +205,32 @@ fn eyes(m: &mut Mesh, rig: &Rig, e: Eyes) {
             (1, 6),
             glow(pal::EYE_WHITE).joint(HEAD),
         );
-        let up = Quat::from_rotation_x(-e.open);
+        let up = Quat::from_rotation_z(-e.droop * side(i)) * Quat::from_rotation_x(-e.open[i]);
         let from = m.vertices.len();
         m.dome(c, ball * 1.15, up, 1.62, (3, 11), paint(e.lid).joint(LIDS));
         // A darker lash line at the rim.
         let edge = 0.14 * r;
+        let lash = if e.open[i] < 0.0 { 0.3 } else { 0.62 };
         m.tint_from(from, |p, c0| {
             if (up.inverse() * (p - c)).y < edge {
-                c0.shade(0.62)
+                c0.shade(lash)
             } else {
                 c0
             }
         });
-        if e.bags {
+        if let Some(low) = e.under {
             m.dome(
                 c,
-                ball * 1.07,
-                Quat::from_rotation_x(PI + 0.55),
+                // It lies between the ball and the upper lid.
+                ball * if low < 0.5 { 1.11 } else { 1.07 },
+                Quat::from_rotation_x(PI + low),
                 1.5,
                 (2, 11),
                 paint(e.lid.shade(0.95)).joint(HEAD),
             );
+        }
+        if e.wide != 1.0 {
+            m.bend_from(start, |p| p.with_x(c.x + (p.x - c.x) * e.wide));
         }
     }
 }
@@ -307,18 +383,41 @@ struct Mouth {
     half: f32,
     tall: f32,
     smile: f32,
-    lip: Rgb,
+    /// How much higher the left corner is, for each metre to the left.
+    slant: f32,
+    /// A mouth without a lip is a line. A hidden round mouth in its middle opens to shout. Give the
+    /// rig [`SHUT_JAW`] for it.
+    lip: Option<Rgb>,
     /// Teeth as `(x, width, height, from the top)`.
     teeth: &'static [(f32, f32, f32, bool)],
+}
+
+/// [`Rig::jaw`] for a mouth that is a line.
+const SHUT_JAW: f32 = 6.0;
+
+impl Mouth {
+    /// Shut.
+    const LINE: Self = Self {
+        half: 0.06,
+        tall: 0.007,
+        smile: 0.0,
+        slant: 0.0,
+        lip: None,
+        teeth: &[],
+    };
 }
 
 #[inline(never)]
 fn mouth(m: &mut Mesh, face: &Mesh, rig: &Rig, v: Mouth) {
     let at = rig.mouth;
+    let still = v.lip.is_none();
+    let joint = if still { HEAD } else { MOUTH };
     let bow = |p: Vec2| {
         vec2(
             p.x * v.half,
-            p.y * v.tall * (1.0 - 0.45 * p.x * p.x) + v.smile * (p.x * p.x - 0.4),
+            p.y * v.tall * (1.0 - 0.45 * p.x * p.x)
+                + v.smile * (p.x * p.x - 0.4)
+                + v.slant * p.x * v.half,
         )
     };
     let dir = Vec3::NEG_Z;
@@ -326,11 +425,16 @@ fn mouth(m: &mut Mesh, face: &Mesh, rig: &Rig, v: Mouth) {
         face,
         at,
         dir,
-        (2, 14),
+        (2, if still { 10 } else { 14 }),
         (0.006, 0.004),
-        paint(pal::EYE_DARK).joint(MOUTH),
+        paint(pal::EYE_DARK).joint(joint),
         &bow,
     );
+    if still {
+        let round = |p: Vec2| vec2(p.x * v.half.min(0.06) * 0.62, p.y * 0.0036);
+        let dark = paint(pal::EYE_DARK).joint(MOUTH);
+        m.patch(face, at, dir, (2, 10), (0.005, 0.003), dark, &round);
+    }
     let probe = |x: f32, y: f32| {
         // Reuse the patch to find where the face is.
         let mut t = Mesh::new();
@@ -340,22 +444,24 @@ fn mouth(m: &mut Mesh, face: &Mesh, rig: &Rig, v: Mouth) {
             dir,
             (1, 3),
             (0.0, 0.0),
-            paint(v.lip),
+            paint(pal::EYE_DARK),
             &|p| p * 1e-3,
         );
         t.vertices[0].position()
     };
-    let lip: Vec<_> = [-1.0f32, -0.5, 0.0, 0.5, 1.0]
-        .into_iter()
-        .map(|x| {
-            let p = bow(vec2(x, -(1.0 - x * x).max(0.0).sqrt()));
-            (
-                probe(p.x, p.y - v.tall * 0.1) + Vec3::Z * 0.004,
-                v.half * if x.abs() > 0.9 { 0.07 } else { 0.13 },
-            )
-        })
-        .collect();
-    m.limb(&lip, 5, paint(v.lip).joint(MOUTH));
+    if let Some(colour) = v.lip {
+        let lip: Vec<_> = [-1.0f32, -0.5, 0.0, 0.5, 1.0]
+            .into_iter()
+            .map(|x| {
+                let p = bow(vec2(x, -(1.0 - x * x).max(0.0).sqrt()));
+                (
+                    probe(p.x, p.y - v.tall * 0.1) + Vec3::Z * 0.004,
+                    v.half * if x.abs() > 0.9 { 0.07 } else { 0.13 },
+                )
+            })
+            .collect();
+        m.limb(&lip, 5, paint(colour).joint(MOUTH));
+    }
     for &(x, w, h, top) in v.teeth {
         let edge = bow(vec2(x, if top { 0.92 } else { -0.92 }));
         let y = edge.y + if top { -h * 0.45 } else { h * 0.45 };
@@ -363,7 +469,7 @@ fn mouth(m: &mut Mesh, face: &Mesh, rig: &Rig, v: Mouth) {
         m.chip(
             c + Vec3::Z * 0.004,
             vec3(w, h, 0.02),
-            paint(pal::BONE).joint(MOUTH),
+            paint(pal::BONE).joint(joint),
         );
     }
 }
@@ -393,13 +499,17 @@ const fn disc(y: f32, r: f32, x: f32, z: f32) -> Ring {
 struct Face<'a> {
     middle: Vec3,
     r: Vec3,
-    /// See [`skull`].
-    jowl: f32,
-    skew: f32,
+    skull: Skull,
     skin: Rgb,
     /// How red cheeks, nose and ears are.
     blush: f32,
     nose: &'a [(Vec3, f32)],
+    /// Width of the nose compared with its height.
+    flat: f32,
+    /// Size of the ears. 1 is usual.
+    ears: f32,
+    /// Middle, radii and surface of a beard or of thick lips. The mouth lies on it.
+    beard: Option<(Vec3, Vec3, Surface)>,
     mouth: Mouth,
 }
 
@@ -407,7 +517,7 @@ struct Face<'a> {
 fn face(m: &mut Mesh, rig: &Rig, v: Face) {
     let skin = paint(v.skin).joint(HEAD);
     let red = |k: f32| paint(v.skin.mix(pal::BLUSH, k * v.blush)).joint(HEAD);
-    let mut head = skull(v.middle, v.r, v.jowl, v.skew, 8, skin);
+    let mut head = skull(v.middle, v.r, v.skull, 8, skin);
     for i in 0..2 {
         flush(
             &mut head,
@@ -418,14 +528,22 @@ fn face(m: &mut Mesh, rig: &Rig, v: Face) {
         );
         m.ball(
             sided(rig.ear - Vec3::X * 0.025, i),
-            vec3(0.030, 0.058, 0.042),
+            vec3(0.030, 0.058, 0.042) * v.ears,
             Quat::from_rotation_y(-0.5 * side(i)),
             3,
             red(0.4),
         );
     }
+    if let Some((at, r, s)) = v.beard {
+        let detail = if r.x > 0.1 { 6 } else { 4 };
+        head.ball(at, r, Quat::IDENTITY, detail, s);
+    }
     m.append(&head);
+    let from = m.vertices.len();
     m.limb(v.nose, 7, red(0.8));
+    if v.flat != 1.0 {
+        m.bend_from(from, |p| p.with_x(p.x * v.flat));
+    }
     mouth(m, &head, rig, v.mouth);
 }
 
@@ -479,6 +597,8 @@ struct Limbs<'a> {
     /// The other colour of the sleeves.
     stripe: Rgb,
     hand: f32,
+    /// How far the left hand is closed, as in [`hand`]. The right one holds things.
+    curl: f32,
     /// Radius at the hip and at the ankle.
     leg: (f32, f32),
     trousers: Surface,
@@ -498,7 +618,7 @@ fn limbs(m: &mut Mesh, rig: &Rig, v: &Limbs) {
                 v.stripe
             }
         });
-        let curl = if i == 0 { 0.65 } else { 1.0 };
+        let curl = if i == 0 { v.curl } else { 1.0 };
         let skin = v.sleeve.skin.joint(FORE[i]);
         hand(m, rig.grip(i), i, v.hand, curl, skin);
         leg(m, rig, i, v.leg, v.trousers, &|r| v.bands[r.min(3)]);

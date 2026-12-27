@@ -18,6 +18,8 @@ pub fn holiday_cabin(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Logs,
+        way: Way::Slices,
         ..Grounds::default()
     };
     let mut s = Site::new(

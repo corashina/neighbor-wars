@@ -141,7 +141,7 @@ void main() {
         vec3 light = v_sun * lit + v_rest;
         if (kind == LEAVES || kind == GRASS || kind == SOFT) {
             float through = max(dot(-v, u_sun_dir), 0.0);
-            light += u_sun * vec3(0.34, 0.36, 0.10) * through * through * through * mix(0.25, 1.0, lit);
+            light += u_sun * vec3(0.22, 0.26, 0.10) * through * through * through * mix(0.25, 1.0, lit);
         }
         base *= light;
         if (kind == SHINY) {
