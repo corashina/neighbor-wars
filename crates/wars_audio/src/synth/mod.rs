@@ -5,6 +5,7 @@ pub mod blasts;
 pub mod defence;
 pub mod fight;
 pub mod garden;
+pub mod gift;
 pub mod house;
 mod loops;
 pub mod machines;
