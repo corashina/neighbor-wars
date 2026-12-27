@@ -2,65 +2,56 @@
 import { test } from "@playwright/test";
 import { startFight } from "./fixtures.js";
 
-for (const name of ["plain 1", "no pictures 1", "plain 2", "no pictures 2", "plain 3", "no pictures 3", "plain 4", "no pictures 4"]) {
+for (const name of ["plain 1", "spare 1", "plain 2", "spare 2", "plain 3", "spare 3", "plain 4", "spare 4", "spare 5", "spare 6"]) {
   test(`mipmaps: ${name}`, async ({ page }) => {
     test.setTimeout(60_000);
     page.on("console", (message) => console.log(`[${name}] ${message.text().slice(0, 230)}`));
-    await page.addInitScript(() => {
+    await page.addInitScript((spare) => {
       const gl = WebGL2RenderingContext.prototype;
       const make = gl.generateMipmap;
       const put = gl.texSubImage3D;
-      let parts = 0;
+      const spares = {};
+      // Makes the driver bind the texture for real, whatever happened to its state.
+      const bind = (on, target) => {
+        if (!spare || target === on.TEXTURE_2D) return;
+        const flat = target === on.TEXTURE_2D_ARRAY;
+        const now = on.getParameter(flat ? on.TEXTURE_BINDING_2D_ARRAY : on.TEXTURE_BINDING_3D);
+        const fresh = !spares[target];
+        spares[target] ??= on.createTexture();
+        on.bindTexture(target, spares[target]);
+        if (fresh) on.texStorage3D(target, 1, on.RGBA8, 1, 1, 1);
+        put.call(on, target, 0, 0, 0, 0, 1, 1, 1, on.RGBA, on.UNSIGNED_BYTE, new Uint8Array(4));
+        on.bindTexture(target, now);
+      };
       gl.texSubImage3D = function (...values) {
+        bind(this, values[0]);
         put.apply(this, values);
-        if (values[0] === this.TEXTURE_3D) {
-          parts += 1;
-          const error = this.getError();
-          if (error) console.log(`mipmap part ${parts} error ${error}`);
-        }
       };
       gl.generateMipmap = function (target) {
-        const start = Math.round(performance.now());
+        const at = Math.round(performance.now());
+        bind(this, target);
         make.call(this, target);
         const error = this.getError();
-        const unit = this.getParameter(this.ACTIVE_TEXTURE) - 33984;
-        console.log(`mipmap ${target} unit ${unit} at ${start} parts ${parts} error ${error}`);
-        if (!error) return;
-        const texture = this.getParameter(this.TEXTURE_BINDING_3D);
-        const sum = () => {
+        const said = `mipmap ${target} at ${at} error ${error}`;
+        if (target === this.TEXTURE_2D) return;
+        const flat = target === this.TEXTURE_2D_ARRAY;
+        const texture = this.getParameter(flat ? this.TEXTURE_BINDING_2D_ARRAY : this.TEXTURE_BINDING_3D);
+        const sum = (level, layer, size) => {
           const before = this.getParameter(this.FRAMEBUFFER_BINDING);
           const frame = this.createFramebuffer();
           this.bindFramebuffer(this.FRAMEBUFFER, frame);
-          this.framebufferTextureLayer(this.FRAMEBUFFER, this.COLOR_ATTACHMENT0, texture, 0, 5);
-          const status = this.checkFramebufferStatus(this.FRAMEBUFFER);
-          const texels = new Uint8Array(4 * 32 * 32);
-          this.readPixels(0, 0, 32, 32, this.RGBA, this.UNSIGNED_BYTE, texels);
+          this.framebufferTextureLayer(this.FRAMEBUFFER, this.COLOR_ATTACHMENT0, texture, level, layer);
+          const texels = new Uint8Array(4 * size * size);
+          this.readPixels(0, 0, size, size, this.RGBA, this.UNSIGNED_BYTE, texels);
           this.bindFramebuffer(this.FRAMEBUFFER, before);
-          return `status ${status} sum ${texels.reduce((a, b) => a + b, 0)} error ${this.getError()}`;
+          return texels.reduce((a, b) => a + b, 0);
         };
-        console.log(`mipmap again: ${sum()}`);
-        make.call(this, target);
-        console.log(`mipmap again: second try error ${this.getError()}`);
-        this.activeTexture(this.TEXTURE0 + 15);
-        this.bindTexture(target, texture);
-        make.call(this, target);
-        console.log(`mipmap again: other unit error ${this.getError()}`);
-        this.bindTexture(target, null);
-        this.activeTexture(this.TEXTURE0 + unit);
-        const other = this.createTexture();
-        this.bindTexture(target, other);
-        this.texStorage3D(target, 2, this.RG8, 2, 2, 2);
-        make.call(this, target);
-        console.log(`mipmap again: new texture error ${this.getError()}`);
-        this.bindTexture(target, texture);
-        make.call(this, target);
-        console.log(`mipmap again: bound again error ${this.getError()}`);
-        console.log(`mipmap again: ${this.getParameter(this.VERSION)} ${this.getExtension("WEBGL_debug_renderer_info") && this.getParameter(37446)}`);
+        const layers = flat ? [0, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18] : [0, 20, 40, 60, 63];
+        const size = flat ? 256 : 32;
+        console.log(`${said} whole ${layers.map((l) => sum(0, l, size)).join(" ")}`);
+        console.log(`${said} half ${layers.map((l) => sum(1, flat ? l : l >> 1, size / 2)).join(" ")}`);
       };
-    });
-    if (name.startsWith("no")) {
-      await page.route(/\.avif/, (route) => route.abort());
-    }
+    }, name.startsWith("spare"));
     await startFight(page);
     await page.waitForFunction(() => window.gameState().drawn);
   });
