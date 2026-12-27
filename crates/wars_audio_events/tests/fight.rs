@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use wars_audio::{Command, Director, GUST_RISES, LoopId, Sound, Voice};
 use wars_audio_events::{SoundLink, ear};
-use wars_core::{Owner, Parcel};
+use wars_core::{Owner, Parcel, RoomKind};
 use wars_rival::Event as Did;
 use wars_sim::{Board, Burst, Furniture, Missile, MissileKind, STEP, Sim, Strike, Vector};
 use wars_tools::{
@@ -90,6 +90,8 @@ struct Fight {
     collapsing: bool,
     /// Somebody has won, so the tools rest.
     over: bool,
+    /// The rooms that fall in this step.
+    lost: Vec<(Owner, RoomKind, Vector)>,
 }
 
 impl Fight {
@@ -133,6 +135,7 @@ impl Fight {
             rumble: 0.0,
             collapsing: false,
             over: false,
+            lost: Vec::new(),
         }
     }
 
@@ -221,6 +224,9 @@ impl Fight {
             if let wars_sim::Event::Burst { kind, owner, at } = event {
                 self.tools.went_off(*kind, *owner, *at);
             }
+        }
+        for (owner, kind, at) in self.lost.drain(..) {
+            self.tools.lose_room(owner, kind, at);
         }
         let feet = self.people[1].eye.with_y(0.0);
         self.link.step(
@@ -758,9 +764,9 @@ fn clapping_on_the_beat_plays_a_tune() {
 }
 
 /// You must know without a look whose parcel comes, and hear when the neighbour opens one. The same
-/// for how close their special move is, and what became of it.
+/// for how close their special move is, what became of it, and which room somebody has lost.
 #[test]
-fn a_parcel_and_a_special_move_are_heard_from_afar() {
+fn a_parcel_a_special_move_and_a_lost_room_are_heard_from_afar() {
     let mut fight = Fight::new(0);
     fight.run(1.0);
     fight.tools.tell_damage([0.0, 0.3]);
@@ -808,6 +814,36 @@ fn a_parcel_and_a_special_move_are_heard_from_afar() {
     ];
     let told = told.map(|one| fight.count(&[one], 0.0, 99.0));
     assert_eq!(told, [2, 1, 1, 1]);
+
+    // Rooms that fall together are heard one after the other, once the crash is over. Your own is
+    // louder, and you alone hear when it is forgotten.
+    let fell = fight.now();
+    for (owner, kind) in [
+        (Owner::You, RoomKind::Kitchen),
+        (Owner::You, RoomKind::Bedroom),
+        (Owner::Neighbour, RoomKind::Living),
+        (Owner::Neighbour, RoomKind::Bathroom),
+    ] {
+        let at = middle(&fight.sim, owner, 1.5);
+        fight.lost.push((owner, kind, at));
+    }
+    fight.run(61.0);
+    let heard = |sound: Sound| {
+        let mut all = fight.plays.iter().filter(move |play| play.1 == sound);
+        let (at, _, voice) = all.next().expect("it is heard");
+        assert!(all.next().is_none(), "{sound:?} twice");
+        (at - fell, voice.gain)
+    };
+    let all = [
+        Sound::KitchenLost,
+        Sound::BedroomLost,
+        Sound::LivingLost,
+        Sound::BathroomLost,
+    ]
+    .map(heard);
+    assert!(all[0].0 >= 0.9 && all.is_sorted_by(|a, b| b.0 - a.0 > 0.7));
+    assert!(all[1].1 > all[2].1 && all[3].1 >= 0.5, "{all:?}");
+    assert_eq!(fight.count(&[Sound::RoomForgotten], fell + 59.0, 99.0), 1);
 }
 
 /// The last seconds of a win: your tools are heard, and then nothing lasts.

@@ -425,6 +425,7 @@ fn send(
             at,
             size: amount,
         })),
+        "misses" => sound(kind).map(|sound| Event::Fight(Fight::Misses { side, sound, at })),
         "knocked_over" => Some(Event::Fight(Fight::KnockedOver { side, at, voice })),
         "says" => line(kind).map(|line| Event::Fight(Fight::Says { line, at, voice })),
         "won" => Some(Event::Fight(Fight::Won {

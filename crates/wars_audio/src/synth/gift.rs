@@ -21,16 +21,21 @@ fn parachute(b: &mut [f32], rng: &mut Rng, at: f32, length: f32, gain: f32) {
     mix(b, &air, at, gain);
 }
 
+/// The shell of a small bell, as on a bicycle or in an old telephone.
+pub(super) fn shell(hz: f32) -> [Mode; 3] {
+    [
+        mode(hz, 0.5, 1.0),
+        // A second one beside it makes the bell shimmer.
+        mode(hz * 1.006, 0.45, 0.5),
+        mode(hz * 2.76, 0.16, 0.3),
+    ]
+}
+
 /// Your parcel comes: the bell of a bicycle, "dring-DRING!", and the parachute.
 pub fn comes_for_you(rng: &mut Rng) -> Vec<f32> {
     let mut b = silence(2.1);
     for (from, hz, gain) in [(0.0, F6, 0.8), (0.36, C7, 1.0)] {
-        let shell = [
-            mode(hz, 0.5, 1.0),
-            // A second one beside it makes the bell shimmer.
-            mode(hz * 1.006, 0.45, 0.5),
-            mode(hz * 2.76, 0.16, 0.3),
-        ];
+        let shell = shell(hz);
         // A little wheel inside hits it again and again.
         for i in 0..6 {
             let hard = if i % 2 == 0 { 1.0 } else { 0.7 };

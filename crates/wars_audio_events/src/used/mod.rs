@@ -9,6 +9,7 @@ mod defence;
 mod garden;
 mod gift;
 mod house;
+mod rooms;
 mod special;
 mod storm;
 mod support;
@@ -21,6 +22,7 @@ use wars_tools::{Event, Item, Moment, Part, Tools};
 use crate::Neighbour;
 pub use arms::moved;
 pub use gift::moment as gift;
+pub use rooms::moment as room;
 pub use special::moment as special;
 
 /// Things that can sound without an end. Each side has its own of each.

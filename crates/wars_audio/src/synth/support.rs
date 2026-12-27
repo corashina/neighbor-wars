@@ -8,7 +8,7 @@ use crate::dsp::*;
 use std::f32::consts::TAU;
 
 /// Thin sheet metal, such as the bowl of a grill: many notes that do not belong together.
-fn sheet(b: &mut [f32], rng: &mut Rng, at: f32, hz: f32, ring: f32, gain: f32) {
+pub(super) fn sheet(b: &mut [f32], rng: &mut Rng, at: f32, hz: f32, ring: f32, gain: f32) {
     let tin = [
         mode(hz, ring, 1.0),
         mode(hz * 1.51, ring * 0.8, 0.7),
@@ -137,6 +137,19 @@ pub fn sausage_burns(rng: &mut Rng) -> Vec<f32> {
     b
 }
 
+/// A lid turns on its edge until it lies flat. Each touch comes sooner than the one before, and is
+/// softer.
+pub(super) fn lid(b: &mut [f32], rng: &mut Rng, mut at: f32, hz: (f32, f32), mut gain: f32) {
+    let mut wait = 0.115;
+    while gain > 0.06 {
+        let hz = rng.range(hz.0, hz.1);
+        sheet(b, rng, at, hz, 0.12, gain);
+        at += wait;
+        wait = (wait * 0.86_f32).max(0.03);
+        gain *= 0.84;
+    }
+}
+
 /// The grill falls over: it clatters, and the lid turns on its edge until it lies flat.
 pub fn grill_falls(rng: &mut Rng) -> Vec<f32> {
     let mut b = silence(1.0);
@@ -144,15 +157,7 @@ pub fn grill_falls(rng: &mut Rng) -> Vec<f32> {
         sheet(&mut b, rng, at, hz, 0.22, gain);
         thump(&mut b, at, 220.0, 95.0, 0.1, 0.7 * gain);
     }
-    // Each touch comes sooner than the one before, and is softer.
-    let (mut at, mut wait, mut gain) = (0.32, 0.115, 0.55);
-    while gain > 0.06 {
-        let hz = rng.range(840.0, 880.0);
-        sheet(&mut b, rng, at, hz, 0.12, gain);
-        at += wait;
-        wait = (wait * 0.86).max(0.03);
-        gain *= 0.84;
-    }
+    lid(&mut b, rng, 0.32, (840.0, 880.0), 0.55);
     fade_out(&mut b, 0.08);
     b
 }

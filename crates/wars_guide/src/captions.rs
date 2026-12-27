@@ -3,7 +3,9 @@
 //! What means "run" is not here: the display shows that to everybody in the middle of the screen.
 
 use wars_sim::{BurstKind, Event as Seen, MissileKind, Owner, STEP, Sim, Vector, Who};
-use wars_tools::{Event, GiftMoment, Help, Item, Moment, SpecialMoment, StormKind};
+use wars_tools::{
+    Event, GiftMoment, Help, Item, Moment, RoomKind, RoomMoment, SpecialMoment, StormKind,
+};
 use wars_ui::guide::{Caption, MAX_CAPTIONS, Side};
 
 /// How long a line stays, in seconds.
@@ -182,6 +184,22 @@ impl Captions {
                     _ => return,
                 };
                 self.say(text, at, 2);
+            }
+            Event::Room {
+                owner,
+                kind,
+                moment: RoomMoment::Lost,
+                at,
+            } => {
+                let (yours, theirs) = match kind {
+                    RoomKind::Kitchen => {
+                        ("Pans crash in your kitchen", "Pans crash in their kitchen")
+                    }
+                    RoomKind::Living => ("Your telephone dies", "Their telephone dies"),
+                    RoomKind::Bathroom => ("Your water pipe bursts", "Their water pipe bursts"),
+                    RoomKind::Bedroom => ("Your bed springs snap", "Their bed springs snap"),
+                };
+                self.say(of(owner, yours, theirs), at, weight(owner));
             }
             Event::Special { moment, at, .. } => {
                 let text = match moment {
