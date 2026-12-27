@@ -49,10 +49,11 @@ const int RAYS = 12;
 
 vec3 glow(vec2 at, vec3 d) {
     vec4 c = texture(u_scene, at);
-    // The sky is bright everywhere. Only the sun in it glows.
+    // The sky is bright everywhere. Only the sun in it glows. Below it only lamps and windows do,
+    // not a pale wall or sand in the sun.
     float own = c.a < 0.98 ? 1.0 : smoothstep(0.985, 0.998, dot(d, u_sun_dir));
     float top = max(c.r, max(c.g, c.b));
-    return c.rgb * smoothstep(0.84, 1.0, top) * own;
+    return c.rgb * smoothstep(c.a < 0.98 ? 0.94 : 0.84, 1.0, top) * own;
 }
 
 void main() {
@@ -65,7 +66,7 @@ void main() {
     float away = texture(u_scene, v_uv).a;
     float reach = min(away > 0.99 ? 8.0 : away * away * REACH_METRES, u_eye.w);
     float s = max(dot(d, u_sun_dir), 0.0);
-    float strength = u_air.y + u_air.x * s * s * s;
+    float strength = u_air.y + u_air.x * (away > 0.99 ? 1.0 : 0.4) * s * s * s;
     float start = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
 
     // Rays past roofs and trees: how much sky there is on the way to the sun.
@@ -82,7 +83,8 @@ void main() {
             rays += max(e.x, e.y) > 0.5 ? 0.4 : step(0.99, textureLod(u_scene, at, 0.0).a);
         }
         rays = rays / float(RAYS);
-        rays *= rays * close * u_sun_at.z * (away > 0.99 ? 0.25 : 1.0);
+        // What is near keeps its own colours: `away` is the root of the distance.
+        rays *= rays * close * u_sun_at.z * (away > 0.99 ? 0.25 : 0.12 + 0.38 * away * away);
     }
 
     float light = 0.0;
@@ -208,8 +210,8 @@ uniform vec4 u_beam;
 out vec4 frag;
 void main() {
     vec3 c = texture(u_scene, v_uv).rgb;
-    // Violet, because the shade in the garden is not grey either.
-    c *= mix(vec3(0.20, 0.15, 0.24), vec3(1.0), texture(u_corners, v_uv).r);
+    // A little violet, because the shade in the garden is not grey either.
+    c *= mix(vec3(0.17, 0.15, 0.19), vec3(1.0), texture(u_corners, v_uv).r);
     vec4 soft = texture(u_small, v_uv);
     vec3 more = soft.rgb * u_beam.w + u_beam.rgb * soft.a;
     c = 1.0 - (1.0 - c) * (1.0 - min(more, 1.0));

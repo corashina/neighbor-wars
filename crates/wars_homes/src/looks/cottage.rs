@@ -8,6 +8,8 @@ use super::*;
 pub fn brick_cottage(house: &House) -> Home {
     let grounds = Grounds {
         plants: 1.5,
+        between: Between::Bricks,
+        way: Way::Bricks,
         ..Grounds::default()
     };
     let mut s = Site::new(

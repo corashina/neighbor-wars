@@ -19,6 +19,8 @@ pub fn farmhouse(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Farm,
+        way: Way::Ruts,
         ..Grounds::default()
     };
     let mut s = Site::new(

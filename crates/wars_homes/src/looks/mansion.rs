@@ -10,7 +10,7 @@ pub fn grand_mansion(house: &House) -> Home {
         lawn: (hex(0x3F7A5C), hex(0x5E9A6C)),
         stripe: 3.0,
         path: p::PATH_STONE.mix(p::CLOUD, 0.25),
-        plants: 0.35,
+        plants: 0.28,
         fence: Fence::Iron,
         trees: Trees::Clipped,
         land: Land {
@@ -19,6 +19,8 @@ pub fn grand_mansion(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Balusters,
+        way: Way::Drive,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.0, 0.012), 0.0, 0.012, 0.25), grounds);

@@ -9,6 +9,8 @@ use super::*;
 pub fn garden_shed(house: &House) -> Home {
     let grounds = Grounds {
         lawn: (p::GRASS.shade(0.95), p::GRASS.mix(p::GRASS_TIP, 0.45)),
+        between: Between::Patched,
+        way: Way::Unfinished,
         ..Grounds::default()
     };
     let mut s = Site::new(

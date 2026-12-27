@@ -27,49 +27,55 @@ The pictures come from `wars_art_viewer`: run `cargo xtask web wars_art_viewer`,
 
 Each house must be recognisable from its outline and from its main colour alone. `wars_homes::home` describes the look of a level and `wars_render` draws it.
 
-| House | Outline | Colours | Garden | Sky |
-|---|---|---|---|---|
-| Garden shed | crooked box, weather cock | teal, rust red | vegetables, scarecrow | fresh morning, white heaps in deep blue |
-| Holiday cabin | gable to the front, log ends, antlers | honey, moss green | pines, picnic table, campfire | golden evening, sunbeams through gaps |
-| Brick cottage | big chimney, dormers | brick, plum | well, rose arch, beehives | rainbow in front of a shower that leaves |
-| Bungalow | flat roof line, carport, garage with a star | mint, coral | flamingo, paddling pool, parasol | hot noon, one gigantic thunderhead |
-| Beach house | balcony on posts, two dormers | sky blue, sea green | sand, palms, boat, sea all around | pink sunset, clouds lit from below |
-| Garden villa | three dormers, climbing roses, glass room | lilac, slate | clipped hedges, fountain, hedge snail | peach sunrise, hundreds of tiny clouds |
-| Town house | stepped gable, bay windows | navy, plum, cream | iron fence, lamps, tall neighbours | blue dusk, thin moon, first stars |
-| Farmhouse | thatched house that ends in a red barn | cream stone, barn red | hay, tractor, wind pump, pumpkins | long rolls of cloud in red and gold |
-| Glass villa | flat slabs, wooden slats, two glass rooms | white, dark metal | long pool, sculpture, light globes | violet twilight with northern lights |
-| Grand mansion | two towers, balcony, crest | plum brick, grey stone, slate | fountain, statue, lamps | giant moon, silver clouds, Milky Way |
+| House | Outline | Colours | Garden | Fence to you; way to the door | Sky |
+|---|---|---|---|---|---|
+| Garden shed | crooked box, weather cock | teal, rust red | vegetables, scarecrow | white pickets, mended with a cupboard door; stones, then trodden earth | fresh morning, white heaps in deep blue |
+| Holiday cabin | gable to the front, log ends, antlers | honey, moss green | pines, picnic table, campfire | split logs, a towel and socks; slices of a trunk | golden evening, sunbeams through gaps |
+| Brick cottage | big chimney, dormers | brick, plum | well, rose arch, beehives | brick posts, cream bars, a sign against parking; brick, dead straight | rainbow in front of a shower that leaves |
+| Bungalow | flat roof line, carport, garage with a star | mint, coral | flamingo, paddling pool, parasol | wire mesh, a hole that the dog dug, your shoe; concrete slabs | hot noon, one gigantic thunderhead |
+| Beach house | balcony on posts, two dormers | sky blue, sea green | sand, palms, boat, sea all around | driftwood, ropes, a buoy; old boards on the sand | pink sunset, clouds lit from below |
+| Garden villa | three dormers, climbing roses, glass room | lilac, slate | clipped hedges, fountain, hedge snail | trellis, plants clipped alike, a measuring staff; gravel in an even curve | peach sunrise, hundreds of tiny clouds |
+| Town house | stepped gable, bay windows | navy, plum, cream | iron fence, lamps, tall neighbours | black railings, an aerial and its cable; black and white tiles | blue dusk, thin moon, first stars |
+| Farmhouse | thatched house that ends in a red barn | cream stone, barn red | hay, tractor, wind pump, pumpkins | farm wire, your football stuck on a post; ruts of the tractor | long rolls of cloud in red and gold |
+| Glass villa | flat slabs, wooden slats, two glass rooms | white, dark metal | long pool, sculpture, light globes | steel cables, lamps, a windsock for the helicopter; wide white plates | violet twilight with northern lights |
+| Grand mansion | two towers, balcony, crest | plum brick, grey stone, slate | fountain, statue, lamps | stone balusters, a giant mousetrap; a broad drive between kerbs | giant moon, silver clouds, Milky Way |
 
 - The simulation knows only straight walls. `Crook` bends the drawn house, and the bend fades out while a piece moves away, so rubble lies where the simulation has it.
 - Roof edges, dormers, towers and furniture are fixed to the nearest piece of the house and fall with it. A new part of a house must do the same.
 - Furniture, lamps and pictures have bodies of their own and stay whole. What is fixed to a piece shrinks with it when the piece crumbles into rubble.
 - Furniture is decoration and pays nothing. It is drawn only when the house is broken or the player is inside. Rooms farther than 4.5 m from the eye show copies without small things (`wars_render/src/rooms.rs`), and rooms outside of the picture are left out. Skirting boards, door frames and curtains come from `wars_homes/src/trimmings.rs` in short lengths, each held by the wall behind it. [All furniture](../../docs/art/furniture.jpg), [rooms](../../docs/art/rooms.jpg).
+- The fence between the gardens belongs to the neighbour (`Between` in `garden/between.rs`) and fills a third of the first picture. It tells one thing about them, once, near the place where the player looks at the start. The outer sides are a `Fence`.
+- One must see through it, at least as well as through pickets, and it has no wall at its foot, because toy cars and animals pass below it. Extra things stay closer than 0.6 m to it and belong to one length, so that they sink with it.
+- The way to the front door is a `Way` (`garden/ways.rs`). It starts at the door that the level has. Your own stones end where you stand at the start.
 - Garden things stay clear of the paths and of the places for the tools. `cargo test -p wars_homes` checks this.
 - A house without a look of its own gets a plain one.
 - Garages, sheds, patios and other parts around a house share its colours but keep an outline of their own. All of them together stay below 8,000 triangles, furniture not counted.
 
 ## Characters
 
-Pear bodies, tiny legs, huge hands and feet, big noses, wide-apart eyes, heads about a third of the height. Each neighbour must be recognisable from their outline alone.
+Pear bodies, tiny legs, huge hands and feet, big noses, wide-apart eyes, heads about a third of the height. Each neighbour must be recognisable from their outline alone, and from the bare head without hat and hair.
 
 ![The ten neighbours](../../docs/art/neighbours.jpg)
 
 `Kind::NEIGHBOURS` lists them in the order of the houses. Only one is in the picture at a time.
 
-| House | `Kind` | Look |
-|---|---|---|
-| Garden shed | `Homeowner` | wide and top-heavy, dressing gown, one bunny slipper, curlers |
-| Holiday cabin | `Camper` | rucksack taller than the neck with a rolled mat on top, wide hat, long socks in sandals |
-| Brick cottage | `Pensioner` | bent, cardigan, glasses as big as saucers, flat cap, slippers |
-| Bungalow | `DogOwner` | pink tracksuit, hair like a fountain, lead around the neck, ball thrower at the hip |
-| Beach house | `Surfer` | beanpole with a haystack of hair, open shirt, shorts, sun cream on the nose |
-| Garden villa | `Gardener` | long legs, very wide straw hat, hose for a sash |
-| Town house | `TvFan` | patchwork quilt for a cape, headphones with two aerials, square glasses |
-| Farmhouse | `Farmer` | barrel in dungarees and rubber boots, moustache like bull's horns, a hen on the straw hat |
-| Glass villa | `Millionaire` | huge shoulders on thin legs, whipped-up hair, fluffy collar, sunglasses, gold chain |
-| Grand mansion | `PestController` | round orange suit, snout, tank and a dish on a pole |
+| House | `Kind` | Look | Bare head | At rest |
+|---|---|---|---|---|
+| Garden shed | `Homeowner` | wide and top-heavy, dressing gown, one bunny slipper, curlers | wide jowls, sleepy lids, one tooth | one hand scratches the belly, the other the neck |
+| Holiday cabin | `Camper` | rucksack taller than the neck with a rolled mat on top, wide hat, long socks in sandals | round head, black beads for eyes, full beard | bent under the load, a fist around each strap |
+| Brick cottage | `Pensioner` | bent, cardigan, glasses as big as saucers, flat cap, slippers | small chin, long thin nose, big ears | hands on the back, the nose follows a stone that flies over |
+| Bungalow | `DogOwner` | pink tracksuit, hair like a fountain, lead around the neck, ball thrower at the hip | eyes wide open, a row of teeth | deep in the knees like a goalkeeper, looks for the ball |
+| Beach house | `Surfer` | beanpole with a haystack of hair, open shirt, shorts, sun cream on the nose | long box, one eye shut, two big teeth | arms hang down, the head sinks until he wakes up |
+| Garden villa | `Gardener` | long legs, very wide straw hat, hose for a sash | a drop upside down, nose like a carrot, mouth like a line | holds the chin and looks up for a thought |
+| Town house | `TvFan` | patchwork quilt for a cape, headphones with two aerials, square glasses | square head, tiny pupils, round mouth | holds the quilt shut, does not blink |
+| Farmhouse | `Farmer` | barrel in dungarees and rubber boots, moustache like bull's horns, a hen on the straw hat | heavy square jaw, white brows, round red nose | one thumb behind the strap, one hand at the hat for the hen |
+| Glass villa | `Millionaire` | huge shoulders on thin legs, whipped-up hair, fluffy collar, sunglasses, gold chain | pointed chin, small nose, painted lips | nose up, a hand on the hip, the other held out |
+| Grand mansion | `PestController` | round orange suit, snout, tank and a dish on a pole | one long brow, one eye half shut | like somebody in a duel, hands ready beside the hips |
 
 The dog cannot fight. It has fewer moves.
+
+- Start a new person with the bare head: `Skull` for its shape, then eyes, nose, brows and mouth. No two neighbours share one of them. The rest pose is a `Manner` in `characters/motion.rs`, and no two share that either.
+- Only coarse clothes are `cloth`: canvas, tweed, denim, straw. Wool and towels are `felt`, smooth clothes `paint`. One weave on everybody looks like plastic.
 
 ### Your family
 
@@ -220,7 +226,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 | Dark corners where things meet, up to 22 m away | `finish.rs` | no |
 | Shadows with softer edges the farther a thing is from its shadow | `shader.rs`, solid | no |
 | Fine grain on surfaces closer than 5 m, sharper floors at a slant | `shader.rs`, `gl.rs` | no |
-| God rays past roofs and trees, shafts from windows, a glow around lamps, a darker rim | `finish.rs` | no |
+| God rays past roofs and trees, shafts from windows, a glow around lamps and lit windows, a darker rim. Things close to the eye get few rays, and pale walls or sand no glow | `finish.rs` | no |
 
 - What a slow PC leaves out goes in two steps, first `AutoResolution::shapes` and then `AutoResolution::extras`, before the picture gets less sharp. So nothing that the player needs may depend on it.
 - [What each part costs, and how to measure it](../../docs/graphics-quality.md).
@@ -234,6 +240,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - A sky is one constant in `sky/skies.rs`: colours, sun or moon, clouds, extras and the light that it gives to the garden. `wars_homes::sky` says which house has it.
 - Compose a sky for the place where the player starts. From there the neighbour's house reaches from 32 degrees left to 12 degrees right, so the best part belongs to the right of it.
 - In the evening, at dawn and at night the sun or moon stands ahead and to the right. That puts the front of the house into the shade, so raise the light from sky and ground until the front keeps 60% of its brightness. The light comes from 25 to 40 degrees up, even if the drawn sun is lower. Otherwise shadows cover the whole plot.
+- The sky keeps its strong colours, but what is under it keeps its own: grass is green, a cream wall is cream, skin is skin. So `sun`, `sky` and `ground` of a `Daylight` are close to white, with only a hint of the sky: evening sun warm and its shade slightly cool, night cool. The strongest channel of `sun` is at most three times the weakest (linear). `beam` holds the full colour, for the rays in the air only.
 - Clouds are walked through in 3D and painted into a picture of the whole sky, a small part in each frame. Two finished pictures fade into each other while the next one is painted. Sun, moon, stars, northern lights and rainbow must stay sharp, so they are drawn in each frame.
 - Look at a new sky in `wars_art_viewer`, where `viewer.clouds(40)` paints it at once. Then look at a storm in front of it: one must still see it.
 
@@ -264,7 +271,7 @@ The kept copy holds soil, garden and a standing house. A frame copies it and add
 Measured in the viewer with the brick cottage and the garden shed on 2026-12-23, from 19 places in 16 directions each, in thousands of triangles. The second pair of columns has seven more machines in the garden.
 
 | | Most | Draw calls | Most with machines | Draw calls |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
 | Both houses whole | 106 | 54 | 112 | 76 |
 | After two planes and two stones | 122 | 54 | 129 | 76 |
 | Both houses fallen, all soil below them gone | 143 | 71 | 149 | 91 |

@@ -5,7 +5,6 @@
 use glam::{Mat4, Vec3};
 use glow::HasContext;
 use wars_art::finish::{self, SMALL};
-use wars_art::shader::Mood;
 
 use crate::gl::{Pending, Program};
 
@@ -21,7 +20,8 @@ pub struct Air<'a> {
     pub camera: &'a Mat4,
     pub shadow_view: &'a Mat4,
     pub eye: Vec3,
-    pub mood: &'a Mood,
+    /// The colour of that light.
+    pub beam: Vec3,
     /// Where one sees the sun.
     pub sun_at: Vec3,
     /// Whether the eye is in a house. Shafts from a window show from each side.
@@ -96,10 +96,8 @@ impl Finish {
         let Some(canvas) = &self.canvas else { return 0 };
         let (w, h) = canvas.size;
         let (small, half) = (part(canvas.size, SMALL), part(canvas.size, 2));
-        let sun = Vec3::from(air.mood.sun);
         let day = 1.0 - air.under;
-        // The light in the air has the colour of the sun and never more than its strength.
-        let beam = sun / sun.max_element().max(1e-3) * sun.max_element().min(1.6) / 1.6;
+        let beam = air.beam;
         let read = |slot: u32, texture| {
             // SAFETY: the texture came from this context.
             unsafe {

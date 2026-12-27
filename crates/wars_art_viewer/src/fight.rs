@@ -7,6 +7,7 @@ use crate::rows;
 use crate::scenes::{self, ARMS, FAMILY, Scene};
 use crate::sky::Sky;
 use glam::{Quat, Vec3};
+use wars_art::garden::Between;
 use wars_art::palette;
 use wars_art::scenery::Scenery;
 use wars_core::{GRAVITY, Owner};
@@ -67,11 +68,16 @@ pub struct Fight {
 }
 
 impl Fight {
-    /// `numbers` choose your house and the neighbour's.
+    /// `numbers` choose your house and the neighbour's. `fence` stands between them in place of the
+    /// neighbour's own.
     ///
     /// # Errors
     /// If the graphics driver refuses something.
-    pub fn new(gl: glow::Context, numbers: [usize; 2]) -> Result<Self, String> {
+    pub fn new(
+        gl: glow::Context,
+        numbers: [usize; 2],
+        fence: Option<Between>,
+    ) -> Result<Self, String> {
         let campaign = wars_levels::campaign().map_err(|e| e.to_string())?;
         let houses = numbers.map(|n| &campaign.houses[n.min(campaign.houses.len() - 1)]);
         let plot = Plot::new(houses, &campaign.rules);
@@ -84,10 +90,13 @@ impl Fight {
             }
         };
         let mut renderer = Renderer::new(gl)?;
-        let sites = [
+        let mut sites = [
             site(Owner::You, houses[0]),
             site(Owner::Neighbour, houses[1]),
         ];
+        if let Some(fence) = fence {
+            sites[1].home.grounds.between = fence;
+        }
         let mut sim = Sim::new(houses, &campaign.rules);
         let furniture: Vec<Furniture> = Owner::BOTH
             .iter()
