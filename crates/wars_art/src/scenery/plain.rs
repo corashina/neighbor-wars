@@ -60,7 +60,7 @@ pub fn build(set: &mut Set) {
     farm(set, &ground, places[1], seed);
     train(set);
     trees(set, &ground, &fields, seed);
-    birds(set, places[2]);
+    birds(set, places[2], nature::CROW);
 }
 
 /// A field, by its middle and half its size.
@@ -296,7 +296,7 @@ fn trees(set: &mut Set, ground: &Ground, fields: &[Field], seed: u32) {
 }
 
 /// A small flock that circles far away.
-pub fn birds(set: &mut Set, a: f32) {
+pub fn birds(set: &mut Set, a: f32, c: Rgb) {
     let middle = Vec2::new(a.cos(), a.sin()) * 58.0;
     for i in 0..5 {
         let motion = Motion::Fly {
@@ -305,6 +305,6 @@ pub fn birds(set: &mut Set, a: f32) {
             seconds: 34.0,
             late: i as f32 * 0.8 + 3.0,
         };
-        set.put_moving(&nature::bird(0.85), motion);
+        set.put_moving(&nature::bird(0.85, c), motion);
     }
 }

@@ -120,10 +120,20 @@ Milliseconds for one picture at 640 x 360 in software, compared with the old lan
 | Garden, small shapes | 3% less to 1% less | 3% less to the same | 1 to 3% more |
 | From 9 m up, above the roof | 2 to 4% more | 2% more | 8 to 17% more |
 
+The other three came later that day, measured in the same way:
+
+| View | Seaside | Town | Lake and park |
+|---|---|---|---|
+| Garden, plain level | 4 to 11% less | 1 to 8% less | 5 to 13% less |
+| Garden, small shapes | 2 to 7% less | the same to 7% more | 2 to 8% less |
+| From 9 m up, above the roof | 3 to 4% more | 8 to 9% more | 1 to 3% more |
+
 | Most triangles, 5 places in 12 directions | Before | Now | Limit |
 |---|---|---|---|
 | Plain level, both houses fallen | 131,318 | 140,582 | 150,000 |
 | Small shapes, both houses fallen | 206,833 | 218,919 | 250,000 |
+
+The plain needs the most on the plain level. The other three stay below it, with at most 135,930 and 216,374.
 
 There are as many draw calls as before, or up to 3 fewer.
 
@@ -131,7 +141,8 @@ There are as many draw calls as before, or up to 3 fewer.
 - **Shadows on the ground are baked at load** into a texture of 512 x 512 (`shade.rs`), because the shadow map only holds the plot.
 - **The land is sorted into slices around the middle.** A picture draws those in view, near things first.
 - **It is drawn after the gardens**, which hide much of it, and before the sky.
-- **Small parts are left out on slow PCs**, 800 to 5,900 triangles.
+- **Small parts are left out on slow PCs**, 600 to 6,500 triangles.
+- **Water costs little.** Two reads of the pattern make its ripples, and nothing is mirrored but the colours of the sky.
 
 ## Storms
 

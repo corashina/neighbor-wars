@@ -1,8 +1,8 @@
-//! Slow movement far away: a windmill, a car now and then, a train, birds and smoke.
+//! Slow movement far away: a windmill, a car now and then, a train, boats, birds and smoke.
 
 use crate::effects::{Shape, Sprite};
 use crate::palette as p;
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 
 /// How a part of the scenery moves. All of it repeats, and depends on nothing but the time.
@@ -22,6 +22,14 @@ pub enum Motion {
     Fly {
         middle: Vec3,
         radius: f32,
+        seconds: f32,
+        late: f32,
+    },
+    /// Goes around on the water and rocks a little.
+    Float {
+        middle: Vec3,
+        /// Half the way across, along x and z.
+        size: Vec2,
         seconds: f32,
         late: f32,
     },
@@ -67,6 +75,20 @@ impl Motion {
                     Vec3::new(1.0, flap, 1.0),
                     Quat::from_rotation_y(-a) * Quat::from_rotation_y(PI),
                     middle + out * radius + Vec3::Y * bob,
+                )
+            }
+            Self::Float {
+                middle,
+                size,
+                seconds,
+                late,
+            } => {
+                let (s, c) = ((time + late) / seconds * TAU).sin_cos();
+                let rock = 0.05 * (time * 0.9 + late).sin();
+                let turn = Quat::from_rotation_y((-s * size.x).atan2(c * size.y));
+                Mat4::from_rotation_translation(
+                    turn * Quat::from_rotation_z(rock),
+                    middle + Vec3::new(c * size.x, 0.03 * (time * 1.3 + late).sin(), s * size.y),
                 )
             }
         }

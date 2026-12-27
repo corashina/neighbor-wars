@@ -151,7 +151,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 
 ## Beyond the fence
 
-`scenery` holds the places around the plot: a village street, an open plain, a forest below mountains, and flat sea. Every fight gets one at random with another seed, so houses, trees and cars stand elsewhere each time. `wars_homes::places` says which places suit a house. Free play can choose any of them.
+`scenery` holds the places around the plot: a village street, an open plain, a forest below mountains, a small place at the sea, the middle of a town, and a park at a lake. Every fight gets one at random with another seed, so houses, trees and cars stand elsewhere each time. `wars_homes::places` says which places suit a house. Free play can choose any of them.
 
 - It is only a view. Nobody gets there and nothing there breaks.
 - Everything is one mesh for a look from the gardens. Things have no backs, and what is far away has few corners.
@@ -160,6 +160,8 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - `kit::fine` marks what only fast PCs draw: window bars, eaves, pickets. A place must look complete without it.
 - Movement is slow, small and far away (`Motion`, `smoke`). Nothing may look like something that was thrown.
 - The highest mountains and the train are behind the neighbour, where the player looks most.
+- Water is a shiny surface lower than -0.1 m, and the shader draws ripples on it. `water::Water` lets the land sink below it and lays a beach along it. Put things there with `Water::beach`, not with `Ground::height`.
+- The seaside and the lake have their water on one side of the plot, chosen at random, so that the other side shows something else.
 - To add a place: a file with `build`, a line in `Kind`, a line in `wars_homes::places`, and in `wars_ui` a line in `PLACES` and one in `arsenal.css`.
 
 ## Tools

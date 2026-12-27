@@ -193,15 +193,18 @@ pub fn sky(house: &str) -> Sky {
 /// What can lie beyond the fences at the house with this id. It has to suit the house and its sky.
 #[must_use]
 pub fn places(house: &str) -> &'static [Kind] {
-    use Kind::{Forest, Plain, Sea, Street};
+    use Kind::{Forest, Lake, Plain, Sea, Street, Town};
     match house {
         "garden_shed" => &[Street, Plain, Forest],
-        "holiday_cabin" | "glass_villa" => &[Forest, Plain],
-        "beach_house" => &[Sea],
-        "town_house" => &[Street],
+        "holiday_cabin" => &[Forest, Plain, Lake],
+        "bungalow" => &[Sea, Street, Plain],
+        "beach_house" => &[Sea, Lake],
+        "garden_villa" => &[Street, Town, Lake],
+        "town_house" => &[Town, Street],
         "farmhouse" => &[Plain, Forest],
-        "grand_mansion" => &[Forest, Street],
-        _ => &[Street, Plain],
+        "glass_villa" => &[Forest, Sea, Lake],
+        "grand_mansion" => &[Forest, Lake, Street],
+        _ => &[Street, Plain, Lake],
     }
 }
 

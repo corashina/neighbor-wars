@@ -1,6 +1,7 @@
 //! The land itself, with roads, tracks and fields on it.
 
 use super::Around;
+use super::water::Water;
 use crate::house::kit::noise;
 use crate::mesh::{Material, Mesh, Surface};
 use crate::palette::Rgb;
@@ -40,6 +41,8 @@ pub struct Ground {
     pub rise: f32,
     /// Height of small waves.
     pub bumps: f32,
+    /// The land sinks below it.
+    pub water: Option<Water>,
 }
 
 impl Ground {
@@ -51,6 +54,7 @@ impl Ground {
             slope: [60.0, 95.0],
             rise: 0.0,
             bumps: 0.0,
+            water: None,
         }
     }
 
@@ -72,7 +76,7 @@ impl Ground {
             .unwrap_or(RINGS.len() - 1);
         let ([a, b], [d, c]) = (row(r - 1), row(r));
         // The same two triangles as in [`Self::lay`].
-        let other = if (c - a).perp_dot(at - a) > 0.0 { d } else { b };
+        let other = if (c - a).perp_dot(at - a) > 0.0 { b } else { d };
         let area = (other - a).perp_dot(c - a);
         let to_c = (other - a).perp_dot(at - a) / area;
         let to_other = (at - a).perp_dot(c - a) / area;
@@ -122,7 +126,10 @@ impl Ground {
         let hills = self.rise * (0.45 + 0.75 * uneven) * ease(self.slope[0], self.slope[1], r);
         let bumps = self.bumps * (waves(at, 17.0) - 0.4) * ease(9.0, 22.0, self.outside(at));
         // The edge of the world hides behind the last hills.
-        hills * (1.0 - 1.5 * ease(EDGE * 0.92, EDGE, r)) + bumps
+        let land = hills * (1.0 - 1.5 * ease(EDGE * 0.92, EDGE, r)) + bumps;
+        self.water
+            .as_ref()
+            .map_or(land, |water| water.sink(at, land))
     }
 
     pub fn normal(&self, at: Vec2) -> Vec3 {
@@ -152,14 +159,14 @@ impl Ground {
 
     /// Everything from the fence to the edge. `paint` may change the colour of a place.
     pub fn lay(&self, m: &mut Mesh, paint: &dyn Fn(Vec2, Rgb) -> Rgb) {
-        let base = m.vertices.len() as u32;
+        let (base, first) = (m.vertices.len() as u32, m.indices.len());
         for t in RINGS {
             for i in 0..=2 * (SLICES[0] + SLICES[1]) {
                 let p = self.corner(i, t);
                 let color = paint(p, self.color(p));
                 m.vertex(
                     Vec3::new(p.x, self.wave(p), p.y),
-                    self.normal(p),
+                    Vec3::Y,
                     self.surface(color),
                 );
             }
@@ -171,10 +178,30 @@ impl Ground {
                 m.quad(a, a + 1, a + w + 1, a + w);
             }
         }
+        // The light suits the triangles, which are large where the land is steep.
+        let count = m.vertices.len() - base as usize;
+        let mut sums = vec![Vec3::ZERO; count];
+        for t in m.indices[first..].chunks_exact(3) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| m.vertices[i as usize].position());
+            let face = (b - a).cross(c - a).normalize_or(Vec3::Y);
+            for i in t {
+                sums[(i - base) as usize] += face;
+            }
+        }
+        let w = w as usize;
+        for (i, v) in m.vertices[base as usize..].iter_mut().enumerate() {
+            // Each row ends where it began.
+            let other = match i % w {
+                0 => sums[i + w - 1],
+                k if k == w - 1 => sums[i + 1 - w],
+                _ => Vec3::ZERO,
+            };
+            v.set_normal(sums[i] + other);
+        }
     }
 
     /// A place a little above the land. Far away it is more, because corners lie far apart there.
-    fn above(&self, at: Vec2, lift: f32) -> Vec3 {
+    pub fn above(&self, at: Vec2, lift: f32) -> Vec3 {
         let r = at.length();
         let more = 0.18 * ease(24.0, 45.0, r) + 0.30 * ease(55.0, 90.0, r);
         Vec3::new(at.x, self.height(at) + lift + more, at.y)

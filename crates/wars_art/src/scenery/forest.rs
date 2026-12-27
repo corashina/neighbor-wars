@@ -57,7 +57,7 @@ pub fn build(set: &mut Set) {
     clearing(set, &ground, seed);
     trees(set, &ground, hut, seed);
     let a = set.rng.range(3.4, 6.0);
-    birds(set, a);
+    birds(set, a, nature::CROW);
 }
 
 fn mountains(set: &mut Set, ground: &Ground, seed: u32) {

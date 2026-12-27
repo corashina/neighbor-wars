@@ -170,6 +170,120 @@ pub fn fir(h: f32, seed: u32, tones: Greens, skirts: u32, sides: u32) -> Mesh {
     m
 }
 
+/// A palm that leans a little.
+pub fn palm(h: f32, seed: u32, tones: Greens) -> Mesh {
+    const LEAVES: i32 = 8;
+    let mut m = Mesh::new();
+    let n = |i: i32| noise(seed, i, 86) - 0.5;
+    let lean = v(n(0), 0.0, n(1)) * h * 0.3;
+    let bark = Surface::wood(p::WOOD_LIGHT.mix(p::WOOD_DARK, 0.35), Grain::Y);
+    let ring = |t: f32| {
+        let r = h * (0.034 - 0.014 * t);
+        let at = lean * t * t + Vec3::Y * (h * t - 0.3 * (1.0 - t));
+        [(r, r), (-r, r), (-r, -r), (r, -r)].map(|(x, z)| at + v(x, 0.0, z))
+    };
+    for k in 0..3 {
+        let (low, high) = (ring(k as f32 / 3.0), ring((k + 1) as f32 / 3.0));
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            m.panel([low[j], low[i], high[i], high[j]], bark);
+        }
+    }
+    let top = lean + Vec3::Y * h;
+    for i in 0..LEAVES {
+        let a = (i as f32 + n(i + 4) * 0.7) / LEAVES as f32 * TAU;
+        let (way, side) = (v(a.cos(), 0.0, a.sin()), v(-a.sin(), 0.0, a.cos()));
+        let long = h * (0.36 + 0.1 * n(i + 20));
+        let (rise, wide) = (h * (0.08 + 0.08 * n(i + 40)), h * 0.055);
+        let middle = top + way * long * 0.5 + Vec3::Y * rise;
+        let tip = top + way * long - Vec3::Y * h * 0.14;
+        // A leaf is folded along its middle, and one sees it from below too.
+        for s in [1.0f32, -1.0] {
+            let edge = middle + side * (s * wide) - Vec3::Y * wide * 0.6;
+            for q in [[top, middle, edge], [middle, tip, edge]] {
+                let up = (q[1] - q[0]).cross(q[2] - q[0]);
+                let up = up * up.y.signum();
+                for (k, c) in [(1.0f32, tones[1]), (-1.0, tones[0])] {
+                    let ids = q.map(|q| m.vertex(q + Vec3::Y * 0.01 * k, up * k, leaves(c)));
+                    let turned = (q[1] - q[0]).cross(q[2] - q[0]).dot(up * k) < 0.0;
+                    let [a, b, c] = ids;
+                    if turned {
+                        m.tri(a, c, b)
+                    } else {
+                        m.tri(a, b, c)
+                    }
+                }
+            }
+        }
+    }
+    m
+}
+
+/// Reeds at the edge of a lake, about `wide` metres across.
+pub fn reeds(wide: f32, seed: u32) -> Mesh {
+    let mut m = Mesh::new();
+    let look = leaves(p::HEDGE.mix(p::HAY, 0.4));
+    for i in 0..9 {
+        let n = |k: i32| noise(seed, i * 4 + k, 87);
+        let at = v(n(0) - 0.5, -0.3 / wide, n(1) - 0.5) * wide;
+        let tip = at + v(n(2) - 0.5, 1.5 + 0.9 * n(3), n(1) - 0.5);
+        let a = n(2) * TAU;
+        let side = v(a.cos(), 0.0, a.sin()) * 0.11;
+        for s in [1.0f32, -1.0] {
+            let q = [at - side * s, at + side * s, tip];
+            let out = (q[1] - q[0]).cross(q[2] - q[0]);
+            let ids = q.map(|q| m.vertex(q, out, look));
+            m.tri(ids[0], ids[1], ids[2]);
+        }
+        if i % 3 == 0 {
+            fine(&mut m, |m| {
+                let brown = Surface::paint(p::WOOD_DARK);
+                m.ball(tip, v(0.07, 0.24, 0.07), Quat::IDENTITY, 3, brown);
+            });
+        }
+    }
+    m
+}
+
+/// A round bed of flowers, `r` metres.
+pub fn flowers(r: f32, seed: u32, tones: Greens) -> Mesh {
+    let mut m = Mesh::new();
+    m.lathe(
+        Vec3::ZERO,
+        &[(r, 0.0), (r, 0.22), (r * 0.9, 0.3), (0.0, 0.42)],
+        12,
+        leaves(tones[0]),
+    );
+    let colors = [
+        p::BLOSSOM,
+        p::MONEY,
+        p::DOOR_RED,
+        p::EYE_WHITE,
+        p::WALL_LILAC,
+    ];
+    let first = (noise(seed, 1, 88) * 5.0) as usize;
+    for i in 0..26 {
+        // Each ring has a colour of its own.
+        let (ring, a) = match i {
+            0..14 => (0, i as f32 / 14.0),
+            14..23 => (1, (i - 14) as f32 / 9.0),
+            _ => (2, (i - 23) as f32 / 3.0),
+        };
+        let at = r * [0.8, 0.5, 0.2][ring];
+        let (s, c) = (a * TAU).sin_cos();
+        let q = v(c * at, 0.4, s * at);
+        let look = Surface::new(colors[(first + ring) % 5], Material::Soft);
+        let size = v(1.0, 0.7, 1.0) * r * 0.13;
+        let add = |m: &mut Mesh| m.ball(q, size, Quat::IDENTITY, 3, look);
+        if i % 2 == 0 {
+            add(&mut m)
+        } else {
+            fine(&mut m, add)
+        }
+    }
+    m
+}
+
 /// A bush or a clipped hedge, `size` as half-widths.
 pub fn bush(size: Vec3, seed: u32, tones: Greens) -> Mesh {
     let mut m = Mesh::new();
@@ -368,10 +482,13 @@ pub fn grazer(sheep: bool, seed: u32) -> Mesh {
     m
 }
 
+/// The colour of a crow, `CABLE_BLACK` in a haze.
+pub const CROW: Rgb = Rgb::hex(0x3E3E4E);
+
 /// A bird seen from below: a body and two wings that point up. [`super::Motion::Fly`] flaps them.
-pub fn bird(size: f32) -> Mesh {
+pub fn bird(size: f32, c: Rgb) -> Mesh {
     let mut m = Mesh::new();
-    let look = Surface::paint(p::CABLE_BLACK.mix(p::METAL_DARK, 0.3));
+    let look = Surface::paint(c);
     let (nose, tail) = (v(0.0, 0.0, 0.5) * size, v(0.0, 0.0, -0.45) * size);
     for s in [1.0f32, -1.0] {
         let elbow = v(s * 0.6, 0.28, 0.1) * size;

@@ -77,6 +77,7 @@ impl Scenery {
             *joint = motion.at(time);
         }
         program.set(gl, "u_joints", floats(&joints));
+        program.set(gl, "u_time", &[time, 0.0, 0.0]);
         let mut stats = (0, 0);
         let mut draw = |range: Range<u32>| {
             stats.0 += 1;

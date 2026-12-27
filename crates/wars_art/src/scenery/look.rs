@@ -103,6 +103,8 @@ uniform vec4 u_sunside;
 uniform vec3 u_zenith;
 uniform vec3 u_horizon;
 uniform mat4 u_marks;
+// Seconds, in x.
+uniform vec3 u_time;
 out vec4 frag;
 //AIR
 //MARKS
@@ -144,11 +146,20 @@ void main() {
         base *= light;
         if (kind == SHINY) {
             vec3 n = normalize(v_normal);
+            // Water. Its ripples get smaller far away, where the pattern is only grey.
+            bool wet = v_floor > 0.99 && v_world.y < -0.1;
+            if (wet) {
+                float t = u_time.x;
+                vec2 near = texture(u_pattern, v_world.xz * 0.11 + t * vec2(0.012, 0.007)).rg;
+                vec2 wide = texture(u_pattern, v_world.zx * 0.037 - t * vec2(0.004, 0.006)).gr;
+                n = normalize(vec3((near + wide - 1.0) * 0.34, 1.0).xzy);
+            }
             vec3 r = reflect(-v, n);
             vec3 seen = mix(u_horizon, u_zenith, smoothstep(0.0, 0.6, r.y));
             seen = mix(u_ground * 0.45, seen, smoothstep(-0.06, 0.03, r.y));
             float bent = 1.0 - clamp(dot(n, v), 0.0, 1.0);
             base = mix(base, seen, 0.26 + 0.60 * bent * bent * bent);
+            if (wet) base += u_sun * lit * pow(max(dot(r, u_sun_dir), 0.0), 90.0) * 0.9;
         }
         base = marked(base, v_world, v_normal.y);
     }

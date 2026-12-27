@@ -70,6 +70,9 @@ pub const PLACES: &[(&str, &str)] = &[
     ("street", "Village street"),
     ("plain", "Open plain"),
     ("forest", "Forest and mountains"),
+    ("sea", "Seaside"),
+    ("town", "Town"),
+    ("lake", "Lake and park"),
 ];
 
 /// What the player gets with this choice of a place.

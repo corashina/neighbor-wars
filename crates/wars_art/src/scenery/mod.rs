@@ -1,4 +1,5 @@
-//! What lies beyond the fence: a village street, an open plain, or a forest below mountains.
+//! What lies beyond the fence: a village street, an open plain, a forest below
+//! mountains, a small place at the sea, the middle of a town, or a park at a lake.
 //!
 //! Nobody gets there and nothing there breaks, so it is made for a look from the gardens. Things
 //! have no backs, and what is far away has few corners. Everything is one mesh. What moves has a
@@ -7,22 +8,27 @@
 //! The strips beside the plot stay free, because trucks and cranes drive there. So each kind of
 //! scenery has a road or a track on both sides.
 
+mod city;
 mod forest;
 mod ground;
 mod kit;
+mod lake;
 pub mod look;
 mod motion;
 mod nature;
 mod plain;
+mod sea;
 mod shade;
+mod shore;
 mod street;
+mod town;
+mod water;
 
 pub use motion::{Motion, smoke};
 pub use shade::{REACH, SIZE as SHADE};
 
 use crate::garden::{Land, Trees};
 use crate::mesh::{Mesh, Rng};
-use crate::palette as p;
 use crate::shader::MAX_JOINTS;
 use glam::{Affine3A, Quat, Vec2, Vec3};
 use rustc_hash::FxHashMap;
@@ -37,12 +43,23 @@ pub enum Kind {
     Plain,
     /// Dense trees that climb up to snowy mountains.
     Forest,
-    /// Flat water all around.
+    /// A beach with a pier and a lighthouse, and houses on a hill.
     Sea,
+    /// Tall houses with shops, and a square with the town hall.
+    Town,
+    /// A lake on one side and a park on the other one.
+    Lake,
 }
 
 impl Kind {
-    pub const ALL: [Self; 4] = [Self::Street, Self::Plain, Self::Forest, Self::Sea];
+    pub const ALL: [Self; 6] = [
+        Self::Street,
+        Self::Plain,
+        Self::Forest,
+        Self::Sea,
+        Self::Town,
+        Self::Lake,
+    ];
 
     /// For saves and for the page.
     #[must_use]
@@ -52,6 +69,8 @@ impl Kind {
             Self::Plain => "plain",
             Self::Forest => "forest",
             Self::Sea => "sea",
+            Self::Town => "town",
+            Self::Lake => "lake",
         }
     }
 }
@@ -112,14 +131,9 @@ impl Scenery {
             Kind::Street => street::build(&mut set),
             Kind::Plain => plain::build(&mut set),
             Kind::Forest => forest::build(&mut set),
-            Kind::Sea => {
-                let water = ground::Ground {
-                    near: p::PIPE_WATER.mix(p::ROOF_SEA, 0.55),
-                    far: p::PIPE_WATER.mix(p::WALL_LILAC, 0.45),
-                    ..ground::Ground::flat(around)
-                };
-                water.lay(&mut set.still, &|_, c| c);
-            }
+            Kind::Sea => sea::build(&mut set),
+            Kind::Town => town::build(&mut set),
+            Kind::Lake => lake::build(&mut set),
         }
         set.finish()
     }

@@ -11,10 +11,12 @@ use glam::{Vec2, Vec3};
 
 /// The far kerb of the roads beside the plot, in metres from the middle. Trucks and cranes need all
 /// of it, and cars that only pass by keep to the lane at [`PASSING`].
-const KERB: f32 = 22.0;
-const PASSING: f32 = 20.3;
+pub const KERB: f32 = 22.0;
+pub const PASSING: f32 = 20.3;
 /// Width of the pavement.
-const PAVEMENT: f32 = 1.9;
+pub const PAVEMENT: f32 = 1.9;
+/// From the fence behind a garden to the far kerb of the road there.
+pub const BACK: f32 = 7.4;
 /// From the pavement to the front of a house.
 const GARDEN: [f32; 2] = [4.6, 7.0];
 
@@ -26,9 +28,9 @@ pub fn build(set: &mut Set) {
         ..Ground::flat(&set.around)
     };
     // The roads behind both gardens are narrower.
-    let back = half.y + 7.4;
+    let back = half.y + BACK;
     ground.lay(&mut set.still, &|_, c| c);
-    roads(set, &ground, back);
+    roads(set, &ground, [-EDGE, EDGE]);
 
     let row = KERB + PAVEMENT;
     let mut seed = (set.rng.unit() * 9000.0) as u32;
@@ -75,27 +77,31 @@ pub fn build(set: &mut Set) {
         }
     }
     behind(set, &ground, back, next());
-    lamps(set, back);
-    traffic(set, &ground, back);
+    lamps(set, &[-1.0, 1.0]);
+    parked(set);
+    for s in [-1.0, 1.0] {
+        passing(set, s, None);
+    }
 }
 
 /// A piece of land at the pavement.
-struct Lot {
+pub struct Lot {
     /// The middle of its edge at the pavement.
-    at: Vec2,
+    pub at: Vec2,
     /// Points away from the road.
-    away: Vec2,
-    near: bool,
+    pub away: Vec2,
+    /// Shown with everything that one only sees nearby.
+    pub near: bool,
 }
 
 impl Lot {
     /// `x` to the side, as seen from the road, and `z` away from it.
-    fn at(&self, x: f32, z: f32) -> Vec2 {
+    pub fn at(&self, x: f32, z: f32) -> Vec2 {
         self.at + self.away * z + self.away.perp() * x
     }
 
     /// Turns the front of a thing to the road.
-    fn yaw(&self) -> f32 {
+    pub fn yaw(&self) -> f32 {
         facing(self.away, Vec2::ZERO)
     }
 }
@@ -107,7 +113,7 @@ pub fn smoke(set: &mut Set, from: Vec3, foot: Vec2, yaw: f32) {
 }
 
 /// A house with its garden. Returns the house and where it stands.
-fn lot(set: &mut Set, place: &Lot, seed: u32) -> (House, Vec2) {
+pub fn lot(set: &mut Set, place: &Lot, seed: u32) -> (House, Vec2) {
     let tall = set.around.land.houses;
     let house = House::any(seed, tall, set.around.dark);
     let front = set.rng.range(GARDEN[0], GARDEN[1]) + house.deep * 0.5;
@@ -217,9 +223,11 @@ fn playground(set: &mut Set, place: &Lot, seed: u32) {
     }
 }
 
-/// Asphalt all around the plot, with a pavement on its far side.
-fn roads(set: &mut Set, ground: &Ground, back: f32) {
+/// Asphalt all around the plot, with a pavement on its far side. The roads beside the plot reach
+/// from one of `ends` to the other, along z.
+pub fn roads(set: &mut Set, ground: &Ground, ends: [f32; 2]) {
     let half = set.around.half;
+    let back = half.y + BACK;
     let asphalt = Surface::new(p::METAL_DARK.mix(p::CONCRETE, 0.30), Material::Grit);
     let slabs = Surface::new(p::CONCRETE.mix(p::PATH_STONE, 0.4), Material::Grit);
     let line = Surface::new(p::TRIM_CREAM.shade(0.95), Material::Soft);
@@ -230,14 +238,14 @@ fn roads(set: &mut Set, ground: &Ground, back: f32) {
         let (middle, wide) = ((from + KERB) * 0.5 * s, KERB - from);
         ground.straight(
             m,
-            v(middle, -EDGE),
-            v(middle, EDGE),
+            v(middle, ends[0]),
+            v(middle, ends[1]),
             12.0,
             (wide, 0.03, asphalt),
         );
         let x = s * (KERB + PAVEMENT * 0.5);
         // The pavement stops where a road crosses it.
-        for (a, b) in [(-EDGE, -back), (-back, back), (back, EDGE)] {
+        for (a, b) in [(ends[0], -back), (-back, back), (back, ends[1])] {
             ground.straight(m, v(x, a), v(x, b), 14.0, (PAVEMENT, 0.10, slabs));
         }
         let z = s * (half.y + back + 0.6) * 0.5;
@@ -253,6 +261,9 @@ fn roads(set: &mut Set, ground: &Ground, back: f32) {
         // Dashes in the middle.
         for i in -14..=14 {
             let z = i as f32 * 4.6;
+            if z < ends[0] || z > ends[1] {
+                continue;
+            }
             let q = v(s * 18.5, z);
             ground.straight(m, q - v(0.0, 1.0), q + v(0.0, 1.0), 2.0, (0.16, 0.05, line));
         }
@@ -328,40 +339,47 @@ fn behind(set: &mut Set, ground: &Ground, back: f32, seed: u32) {
     }
 }
 
-fn lamps(set: &mut Set, back: f32) {
+/// Lamps along the roads on these sides, -1 and 1, and behind both gardens.
+pub fn lamps(set: &mut Set, sides: &[f32]) {
+    let back = set.around.half.y + BACK;
     let lamp = kit::lamp(set.around.dark);
     let x = KERB + 0.5;
-    for s in [-1.0f32, 1.0] {
+    for &s in sides {
         for i in -2..=2 {
             let at = Vec2::new(s * x, i as f32 * 15.6 + 7.8);
             set.put(&lamp, on(at, 0.1), facing(at, Vec2::new(0.0, at.y)), 1.0);
         }
+    }
+    for s in [-1.0f32, 1.0] {
         let at = Vec2::new(s * 7.5, s * (back + 0.5));
         set.put(&lamp, on(at, 0.1), facing(at, Vec2::new(at.x, 0.0)), 1.0);
     }
 }
 
-/// Parked cars, and one that passes now and then.
-fn traffic(set: &mut Set, ground: &Ground, back: f32) {
-    let dark = set.around.dark;
-    let y = ground.height(Vec2::ZERO) + 0.04;
+/// Cars that stand at the kerb behind both gardens.
+pub fn parked(set: &mut Set) {
+    let back = set.around.half.y + BACK;
     for s in [-1.0f32, 1.0] {
         for i in 0..2 {
             let x = (i as f32 - 0.5) * 13.0 + set.rng.range(-3.0, 3.0);
-            let car = kit::car((set.rng.unit() * 97.0) as u32, dark);
+            let car = kit::car((set.rng.unit() * 97.0) as u32, set.around.dark);
             let yaw = std::f32::consts::FRAC_PI_2 * if set.chance(0.5) { 1.0 } else { -1.0 };
-            set.put(&car, Vec3::new(x, y, s * (back - 1.1)), yaw, 1.0);
+            set.put(&car, Vec3::new(x, 0.04, s * (back - 1.1)), yaw, 1.0);
         }
-        // They keep to the right.
-        let car = kit::car((set.rng.unit() * 97.0) as u32, dark);
-        let end = |k: f32| Vec3::new(s * PASSING, y, k * 95.0);
-        let motion = Motion::Drive {
-            from: end(s),
-            to: end(-s),
-            seconds: 21.0,
-            round: set.rng.range(38.0, 60.0),
-            late: set.rng.range(0.0, 60.0),
-        };
-        set.put_moving(&car, motion);
     }
+}
+
+/// Something that passes now and then on the side `s`, a car if nothing else.
+pub fn passing(set: &mut Set, s: f32, other: Option<Mesh>) {
+    let car = kit::car((set.rng.unit() * 97.0) as u32, set.around.dark);
+    // They keep to the right.
+    let end = |k: f32| Vec3::new(s * PASSING, 0.04, k * 95.0);
+    let motion = Motion::Drive {
+        from: end(s),
+        to: end(-s),
+        seconds: 21.0,
+        round: set.rng.range(38.0, 60.0),
+        late: set.rng.range(0.0, 60.0),
+    };
+    set.put_moving(&other.unwrap_or(car), motion);
 }

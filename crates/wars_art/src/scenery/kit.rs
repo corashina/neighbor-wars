@@ -7,11 +7,11 @@ use crate::palette::{self as p, Rgb};
 use glam::{Affine3A, Quat, Vec3};
 use std::f32::consts::FRAC_PI_2;
 
-const fn v(x: f32, y: f32, z: f32) -> Vec3 {
+pub const fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-fn cream() -> Surface {
+pub fn cream() -> Surface {
     Surface::paint(p::TRIM_CREAM)
 }
 
@@ -48,13 +48,13 @@ pub fn tapered(m: &mut Mesh, center: Vec3, size: Vec3, top: f32, s: Surface) {
 }
 
 /// A flat plate that one sees from the front. `at` is its middle.
-fn plate(m: &mut Mesh, at: Vec3, w: f32, h: f32, s: Surface) {
+pub fn plate(m: &mut Mesh, at: Vec3, w: f32, h: f32, s: Surface) {
     let q = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)];
     m.panel(q.map(|(x, y)| at + v(x * w, y * h, 0.0)), s);
 }
 
 /// Lights that people leave on.
-fn pane(lit: bool) -> Surface {
+pub fn pane(lit: bool) -> Surface {
     if lit {
         Surface::new(p::WINDOW_GLOW, Material::Glow)
     } else {
@@ -63,7 +63,7 @@ fn pane(lit: bool) -> Surface {
 }
 
 /// A window on a wall that looks along +Z.
-fn window(m: &mut Mesh, at: Vec3, size: (f32, f32), shutters: Option<Rgb>, lit: bool) {
+pub fn window(m: &mut Mesh, at: Vec3, size: (f32, f32), shutters: Option<Rgb>, lit: bool) {
     let (w, h) = size;
     plate(m, at + Vec3::Z * 0.05, w + 0.24, h + 0.24, cream());
     plate(m, at + Vec3::Z * 0.08, w, h, pane(lit));
@@ -520,6 +520,25 @@ impl House {
     }
 }
 
+/// A striped awning over a shop, from `from` to `to` along X. It comes out of the wall at `z`.
+pub fn awning(m: &mut Mesh, [from, to]: [f32; 2], y: f32, z: f32, c: Rgb) {
+    let count = ((to - from) / 0.925).round().max(1.0);
+    let at = |i: f32| from + (to - from) * i / count;
+    for i in 0..count as usize {
+        let (a, b) = (at(i as f32), at(i as f32 + 1.0));
+        let look = Surface::new([c, p::TRIM_CREAM][i % 2], Material::Cloth);
+        for (low, high, back) in [(0.0, 0.65, z), (-0.25, 0.0, z + 1.5)] {
+            let q = [
+                v(a, y + low, z + 1.5),
+                v(b, y + low, z + 1.5),
+                v(b, y + high, back),
+                v(a, y + high, back),
+            ];
+            m.panel(q, look);
+        }
+    }
+}
+
 /// A shop with an awning, a large window and a sign.
 pub fn shop(seed: u32, dark: f32) -> Mesh {
     let mut h = House::any(seed, 1.0, dark);
@@ -540,29 +559,7 @@ pub fn shop(seed: u32, dark: f32) -> Mesh {
         Surface::paint(h.door),
     );
     plate(&mut m, v(2.3, 1.75, z + 0.05), 0.8, 1.1, pane(true));
-    let colors = [h.door, p::TRIM_CREAM];
-    for i in 0..8 {
-        let (a, b) = (-3.7 + 0.925 * i as f32, -3.7 + 0.925 * (i + 1) as f32);
-        let look = Surface::new(colors[i % 2], Material::Cloth);
-        m.panel(
-            [
-                v(a, 2.55, z + 1.5),
-                v(b, 2.55, z + 1.5),
-                v(b, 3.2, z),
-                v(a, 3.2, z),
-            ],
-            look,
-        );
-        m.panel(
-            [
-                v(a, 2.3, z + 1.5),
-                v(b, 2.3, z + 1.5),
-                v(b, 2.55, z + 1.5),
-                v(a, 2.55, z + 1.5),
-            ],
-            look,
-        );
-    }
+    awning(&mut m, [-3.7, 3.7], 2.55, z, h.door);
     crate_(
         &mut m,
         v(0.0, 3.6, z),
@@ -608,31 +605,9 @@ pub fn church(dark: f32) -> Mesh {
     crate_(&mut m, v(0.0, 6.5, 0.0), v(4.2, 13.0, 4.2), wall);
     crate_(&mut m, v(0.0, 13.1, 0.0), v(4.8, 0.4, 4.8), cream());
     tapered(&mut m, v(0.0, 17.2, 0.0), v(4.4, 7.8, 4.4), 0.02, slate);
-    let clock = Surface::paint(p::TRIM_CREAM);
+    clocks(&mut m, 10.6, 2.13);
     for i in 0..4 {
         let mut face = Mesh::new();
-        face.lathe(Vec3::ZERO, &[(1.05, 0.0), (0.0, 0.03)], 10, clock);
-        face.transform_from(
-            0,
-            Affine3A::from_rotation_translation(
-                Quat::from_rotation_x(FRAC_PI_2),
-                v(0.0, 10.6, 2.13),
-            ),
-        );
-        plate(
-            &mut face,
-            v(0.0, 10.95, 2.2),
-            0.12,
-            0.8,
-            Surface::paint(p::INK),
-        );
-        plate(
-            &mut face,
-            v(0.25, 10.6, 2.2),
-            0.6,
-            0.12,
-            Surface::paint(p::INK),
-        );
         plate(&mut face, v(0.0, 7.8, 2.12), 0.8, 1.8, pane(dark > 0.4));
         m.append_at(&face, Affine3A::from_rotation_y(i as f32 * FRAC_PI_2));
     }
@@ -644,6 +619,23 @@ pub fn church(dark: f32) -> Mesh {
         Surface::new(p::WOOD_DARK, Material::Boards),
     );
     m
+}
+
+/// A clock on each side of a tower, at the height `y` and `out` metres from its middle.
+pub fn clocks(m: &mut Mesh, y: f32, out: f32) {
+    for i in 0..4 {
+        let mut face = Mesh::new();
+        let look = Surface::paint(p::TRIM_CREAM);
+        face.lathe(Vec3::ZERO, &[(1.05, 0.0), (0.0, 0.03)], 10, look);
+        let turn = Quat::from_rotation_x(FRAC_PI_2);
+        let place = Affine3A::from_rotation_translation(turn, v(0.0, y, out));
+        face.transform_from(0, place);
+        let hand = Surface::paint(p::INK);
+        let z = out + 0.07;
+        plate(&mut face, v(0.0, y + 0.35, z), 0.12, 0.8, hand);
+        plate(&mut face, v(0.25, y, z), 0.6, 0.12, hand);
+        m.append_at(&face, Affine3A::from_rotation_y(i as f32 * FRAC_PI_2));
+    }
 }
 
 /// A large barn with a rounded roof, and a silo beside it if `silo`.
