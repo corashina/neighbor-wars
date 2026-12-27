@@ -20,7 +20,7 @@ mod tools;
 
 use crate::controls::{Binding, GameAction, PlayInput};
 use crate::family::FamilyView;
-use crate::fight::{FightView, Refusal};
+use crate::fight::{FightView, Praise, Refusal};
 use crate::guide::{GuideView, Tip};
 use crate::navigation::{Area, Nav, arrive, next_focus};
 use crate::screens::{
@@ -248,9 +248,9 @@ impl Ui {
         });
     }
 
-    /// Praises the player for a block at the right moment, which has paid so many coins.
-    pub fn praise(&self, coins: u32) {
-        self.with(|state| state.fight.praise(coins));
+    /// Praises the player for a moment, and says what it paid.
+    pub fn praise(&self, praise: Praise) {
+        self.with(|state| state.fight.praise(praise));
     }
 
     /// The player has paint in the eyes for so many seconds.

@@ -10,7 +10,7 @@ use wars_levels::{House, Rules};
 use wars_sim::Sim;
 use wars_tools::{Event, Item, Kit, Moment};
 use wars_ui::GameAction;
-use wars_ui::fight::Refusal;
+use wars_ui::fight::{Praise, Refusal};
 use wars_ui::guide::{GuideView, Tip};
 
 use crate::{
@@ -28,7 +28,7 @@ pub struct Playing {
     pub lead: Lead,
     sound: SoundLink,
     refusal: Option<Refusal>,
-    praise: Option<u32>,
+    praise: Option<Praise>,
     paint: Option<f32>,
 }
 
@@ -132,8 +132,8 @@ impl Playing {
         self.refusal.take()
     }
 
-    /// Coins for a block at the right moment, once.
-    pub fn take_praise(&mut self) -> Option<u32> {
+    /// What the player did well, once.
+    pub fn take_praise(&mut self) -> Option<Praise> {
         self.praise.take()
     }
 

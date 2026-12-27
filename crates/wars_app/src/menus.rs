@@ -266,8 +266,8 @@ impl Menus {
         if let Some(why) = playing.take_refusal() {
             self.ui.refuse(why);
         }
-        if let Some(coins) = playing.take_praise() {
-            self.ui.praise(coins);
+        if let Some(praise) = playing.take_praise() {
+            self.ui.praise(praise);
         }
         if let Some(seconds) = playing.take_paint() {
             self.ui.paint(seconds);

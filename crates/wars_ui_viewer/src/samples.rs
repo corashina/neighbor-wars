@@ -7,7 +7,7 @@ use wars_tools::{Cue, Item};
 use wars_ui::controls::GameAction;
 use wars_ui::family::{FamilyView, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, Named, Prompt, Refusal, Threat, Tool, ToolState, ToolView,
+    Aim, FightView, HouseView, Named, Praise, Prompt, Refusal, Threat, Tool, ToolState, ToolView,
 };
 use wars_ui::guide::{Height, Tip, Way, Word};
 use wars_ui::screens::{Ending, Pick};
@@ -116,8 +116,8 @@ pub struct Sample {
     pub view: FightView<'static>,
     pub refusal: Option<Refusal>,
     pub tip: Option<Tip>,
-    /// Coins for a block, and whether the player has paint in the eyes.
-    pub praise: Option<u32>,
+    /// What the player did well, and whether the player has paint in the eyes.
+    pub praise: Option<Praise>,
     pub painted: bool,
 }
 
@@ -249,8 +249,14 @@ impl Sample {
             // The ring closes, the right moment is there, and what a block pays.
             "ring" => blocks(0.55, false),
             "now" => blocks(1.0, true),
-            "praise" => {
-                praise = Some(25);
+            "praise" | "combo" => {
+                praise = Some(match name {
+                    "combo" => Praise::Combo {
+                        tools: 3,
+                        coins: 15,
+                    },
+                    _ => Praise::Block { coins: 25 },
+                });
                 FightView {
                     tools: BLOCKER,
                     ..middle

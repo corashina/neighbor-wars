@@ -151,8 +151,10 @@ struct PieceState {
     touch: f32,
     /// How many pieces its body has, once it has fallen.
     group: usize,
-    /// Planks have taken its place. It still counts as lost.
+    /// Planks have taken its place. For the first time, they win back a part of the damage.
     patched: bool,
+    /// Planks have taken its place more than once, which wins nothing back.
+    patched_again: bool,
     /// Square metres of footing that a post below it stands for.
     post: f32,
     /// Share of its full size that its body has: 1 until it crumbles. `size` follows it slowly, for
@@ -346,7 +348,9 @@ pub struct Collapse {
     counted: [f32; 2],
     pub strain: Strain,
     strain_turn: usize,
+    /// Share of each house that is down now: what was ever down, without what planks have won back.
     pub damage_share: [f32; 2],
+    lost: [f32; 2],
     check_support: bool,
     objects: Vec<furniture::Object>,
     doors: Vec<doors::Door>,
@@ -444,6 +448,7 @@ impl Collapse {
                     touch: 0.0,
                     group: 0,
                     patched: false,
+                    patched_again: false,
                     post: 0.0,
                     lump: 1.0,
                     size: 1.0,
@@ -545,6 +550,7 @@ impl Collapse {
             strain: Strain::default(),
             strain_turn: 0,
             damage_share: [0.0; 2],
+            lost: [0.0; 2],
             check_support: true,
             objects: Vec::new(),
             furniture_material: None,
@@ -1275,12 +1281,16 @@ impl Collapse {
 
     fn measure_damage(&mut self) {
         let mut down = [0.0; 2];
+        let mut won_back = [0.0; 2];
         for (i, piece) in self.structure.pieces.iter().enumerate() {
             if piece.kind == PartKind::Footing {
                 continue;
             }
             if self.pieces[i].patched {
                 down[piece.owner.index()] += piece.mass;
+                if self.standing(i) && !self.pieces[i].patched_again {
+                    won_back[piece.owner.index()] += piece.mass * repair::WON_BACK;
+                }
                 continue;
             }
             if self.standing(i) {
@@ -1294,8 +1304,9 @@ impl Collapse {
                 down[piece.owner.index()] += piece.mass;
             }
         }
-        for (i, share) in self.damage_share.iter_mut().enumerate() {
-            *share = share.max(down[i] / self.counted[i]);
+        for (i, lost) in self.lost.iter_mut().enumerate() {
+            *lost = lost.max(down[i] / self.counted[i]);
+            self.damage_share[i] = *lost - won_back[i] / self.counted[i];
         }
     }
 
