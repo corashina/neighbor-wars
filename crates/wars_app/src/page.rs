@@ -2,6 +2,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use wars_art::scenery::{Kind, Scenery};
 use wars_audio::{Ear, Scene};
 use wars_core::{AutoResolution, FixedStep, Owner};
 use wars_sim::Sim;
@@ -39,6 +40,16 @@ const STEPS_MS: f64 = 26.0;
 
 type FrameCallback = Closure<dyn FnMut(f64)>;
 
+/// What the player chose for a fight.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Wish {
+    /// The place of the house in the campaign, and that of the house whose sky is over it.
+    pub house: usize,
+    pub sky: usize,
+    /// What lies beyond the fences. `None` leaves it to chance.
+    pub place: Option<Kind>,
+}
+
 /// Everything on the page. The files next to this one read it through [`with_page`].
 pub(crate) struct Page {
     pub window: Window,
@@ -54,8 +65,8 @@ pub(crate) struct Page {
     /// Set until the fight can be seen.
     pub loading: Option<Loading>,
     /// The fight that the player looks at in a menu, or will most likely pick, gets ready before they
-    /// start it. With its place in the campaign, and that of the house whose sky it has.
-    pub ahead: Option<([usize; 2], Loading)>,
+    /// start it.
+    pub ahead: Option<(Wish, Loading)>,
     /// The last fight that the player left, for the same reason.
     pub left: Option<(usize, Sim)>,
     pub speaker: Speaker,
@@ -333,14 +344,19 @@ impl Page {
     /// Goes on with the fight that got ready ahead, or begins a new one.
     fn begin(&mut self, number: usize) -> Loading {
         self.resolution.new_fight();
-        let sky = self.menus.sky(number);
-        if let Some((_, ahead)) = self.ahead.take_if(|(of, _)| *of == [number, sky]) {
+        let wish = self.menus.wish(number);
+        if let Some((_, ahead)) = self.ahead.take_if(|(of, _)| *of == wish) {
             return ahead;
         }
         self.ahead = None;
         let old = self.left.take().filter(|(of, _)| *of == number);
-        let sky = &self.menus.house(sky).id;
-        Loading::new(sky, old.map(|(_, sim)| sim))
+        // Only a view, so it may be another one each time without a change to the fight.
+        let seed = (js_sys::Math::random() * f64::from(u32::MAX)) as u32;
+        let places = wars_homes::places(&self.menus.house(number).id);
+        let kind = wish.place.unwrap_or(places[seed as usize % places.len()]);
+        let sky = &self.menus.house(wish.sky).id;
+        let scenery = Scenery { kind, seed };
+        Loading::new(sky, scenery, old.map(|(_, sim)| sim))
     }
 
     /// Builds as much of the fight as fits into this frame.
@@ -362,7 +378,7 @@ impl Page {
             return None;
         }
         match &self.ahead {
-            Some(([number, _], _)) => Some(*number),
+            Some((wish, _)) => Some(wish.house),
             // The first picture and the shaders come first.
             None => self.menus.next_house().filter(|_| self.view.ready()),
         }
@@ -372,7 +388,7 @@ impl Page {
     fn load_ahead(&mut self, number: usize) {
         let mut ahead = self.begin(number);
         self.load_for(&mut ahead, number, LOAD_AHEAD_MS);
-        self.ahead = Some(([number, self.menus.sky(number)], ahead));
+        self.ahead = Some((self.menus.wish(number), ahead));
     }
 
     fn load_for(

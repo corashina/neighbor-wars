@@ -15,8 +15,7 @@ pub fn holiday_cabin(house: &House) -> Home {
         land: Land {
             near: hex(0x62964A),
             far: hex(0x2F6B55),
-            hills: 1.75,
-            neighbours: 0.0,
+            houses: 1.0,
         },
         clutter: false,
         ..Grounds::default()

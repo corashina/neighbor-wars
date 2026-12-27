@@ -13,10 +13,9 @@ pub fn town_house(house: &House) -> Home {
         fence: Fence::Iron,
         trees: Trees::Clipped,
         land: Land {
-            near: hex(0x7F8399),
-            far: hex(0x4D5578),
-            hills: 0.35,
-            neighbours: 2.3,
+            near: hex(0x6F8A62),
+            far: hex(0x4A6070),
+            houses: 2.0,
         },
         clutter: false,
         ..Grounds::default()

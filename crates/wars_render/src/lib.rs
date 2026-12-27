@@ -30,6 +30,7 @@ mod props;
 mod renderer;
 mod rooms;
 mod runs;
+mod scenery;
 mod shadows;
 mod sky;
 mod small;
