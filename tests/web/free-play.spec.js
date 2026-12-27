@@ -47,6 +47,7 @@ test("free play opens the last house, with any tool and free calls", async ({ pa
   const place = button(page, "Open plain");
   await place.click();
   // The game acts on a click in its next frame, so a reload must not come before that.
+  await expect(place).toHaveAttribute("aria-current", "true");
   await expect(packed("laser")).toHaveAttribute("aria-pressed", "true");
 
   // All choices are still there after a reload.
