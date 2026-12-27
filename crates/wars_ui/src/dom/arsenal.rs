@@ -205,7 +205,8 @@ fn neighbour(parent: &Element, house: &HouseCard) -> Drawn {
     let says = add(parent, "div", "who theirs")?;
     add_text(&says, "h2", "", &house.who)?;
     add_text(&says, "p", "where", &house.name)?;
-    add_text(&says, "p", "hint", &text::hint(&house.hint))?;
+    add_text(&says, "p", "quarrel", &house.quarrel)?;
+    add_text(&says, "p", "quote", &text::says(&house.says))?;
     if let Some((_, name)) = &house.favourite {
         add_text(&says, "p", "loves", &text::favourite(name))?;
     }

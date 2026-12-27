@@ -165,21 +165,16 @@ fn title(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn 
         (
             "button main",
             button::PLAY,
-            text::PLAY_NOTE,
+            Some(text::PLAY_NOTE),
             Command::OpenHouses(Mode::Street),
         ),
         (
             "button",
             button::FREE_PLAY,
-            text::FREE_PLAY_NOTE,
+            Some(text::FREE_PLAY_NOTE),
             Command::OpenHouses(Mode::Free),
         ),
-        (
-            "button",
-            button::SETTINGS,
-            text::SETTINGS_NOTE,
-            Command::OpenSettings,
-        ),
+        ("button", button::SETTINGS, None, Command::OpenSettings),
     ] {
         let way = controls.button(&ways, class, "", command)?;
         add_text(&way, "b", "", label)?;
@@ -187,7 +182,9 @@ fn title(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn 
             add_text(&way, "span", "", &next)?;
         }
         way.set_attribute("aria-label", label)?;
-        way.set_attribute("aria-description", note)?;
+        if let Some(note) = note {
+            way.set_attribute("aria-description", note)?;
+        }
     }
     Ok(())
 }
@@ -271,7 +268,7 @@ fn houses(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
             if let Some((_, words)) = state.filter(|_| !is_down) {
                 add_text(&row, "span", "", &words)?;
             }
-            add_text(&info, "span", "hint", &text::hint(&house.hint))?;
+            add_text(&info, "span", "hint", &house.quarrel)?;
         } else {
             let line = state.filter(|_| !house.locked);
             let line = line.map_or_else(|| house.name.clone(), |(_, words)| words);
@@ -361,7 +358,7 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     } else {
         "note result lost"
     };
-    let page = panel(parent, class, headline)?;
+    let page = panel(parent, class, &headline)?;
     // The winner beside what is left of the other house.
     let scene = add(&page, "div", "scene")?;
     let (winner, ruin) = if won {
@@ -379,13 +376,13 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
             pictures::icon(&stars, "icon star", pictures::STAR)?;
         }
     }
-    add_text(&head, "h1", "", headline)?;
+    add_text(&head, "h1", "", &headline)?;
     add_text(&head, "p", "", &story)?;
 
     let pair = add(&page, "div", "pair")?;
     for (side, name, left) in [
         ("yours", heading::YOUR_HOUSE, report.yours_left),
-        ("theirs", report.house.as_str(), report.theirs_left),
+        ("theirs", report.who.as_str(), report.theirs_left),
     ] {
         let says = add(&pair, "p", &format!("home {side}"))?;
         pictures::icon(&says, "icon", pictures::HOME)?;

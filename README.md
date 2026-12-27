@@ -79,7 +79,7 @@ This needs Chrome or Chromium. What each picture shows is in `crates/wars_art_vi
 | `crates/*_viewer` | Pages to look at or listen to one part. Not in the game |
 | `xtask` | The `cargo xtask` commands |
 | `tests/web` | Browser and speed tests |
-| `.claude` | Ten Claude subagents, one per role, and the ready-made skills they load |
+| `.claude` | Claude subagents, one per role, and the ready-made skills they load |
 
 ## Add a crate
 

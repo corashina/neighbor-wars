@@ -497,10 +497,12 @@ pub struct HouseCard {
     pub id: String,
     /// Its name.
     pub name: String,
-    /// Who lives there, such as "Pensioner".
+    /// Who lives there, such as "Mr Nowak".
     pub who: String,
-    /// A hint at their weak point.
-    pub hint: String,
+    /// What they have against the player.
+    pub quarrel: String,
+    /// What they say before the fight. It gives their weak point away.
+    pub says: String,
     /// Id and name of the tool they like best.
     pub favourite: Option<(String, String)>,
     /// Coins for beating them now.
@@ -514,8 +516,10 @@ pub struct HouseCard {
 pub struct HouseReport {
     /// The id of the neighbour's house.
     pub id: String,
-    /// Its name.
-    pub house: String,
+    /// The name of the neighbour.
+    pub who: String,
+    /// What they say about how it ended.
+    pub says: String,
     /// How it ended.
     pub ending: Ending,
     /// How much the neighbour's house could still take, in percent. See [`left`](crate::fight::left).

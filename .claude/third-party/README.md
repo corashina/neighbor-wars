@@ -1,6 +1,6 @@
 # Where the skills come from
 
-The skills in `.claude/skills` were copied on 22 December 2026 from the commits below, `shader-dev` on 24 December 2026, and `procedural-texture-generation`, `environment-art` and `real-time-lighting` on 26 December 2026. They are copies, so nothing updates by itself. Read a new version before you replace one.
+The skills in `.claude/skills` were copied on 22 December 2026 from the commits below, `shader-dev` on 24 December 2026, `procedural-texture-generation`, `environment-art` and `real-time-lighting` on 26 December 2026, and `humanizer`, `kill-ai-slop` and `kill-game-slop` on 27 December 2026. They are copies, so nothing updates by itself. Read a new version before you replace one.
 
 | Skills | Source | Commit | Licence |
 |---|---|---|---|
@@ -12,6 +12,9 @@ The skills in `.claude/skills` were copied on 22 December 2026 from the commits 
 | `procedural-texture-generation` | cbevss/claude-procedural-texture-generation | `34c8b2e5b9bf352b98fa61e56d3995877753c9b4` | MIT |
 | `environment-art` | omer-metin/skills-for-antigravity | `e8dcf4e8737921a10088bd5c9eb65e81f74c051f` | Apache 2.0 |
 | `real-time-lighting` | jamescalam/skill-real-time-lighting | `dce0868080e43f47d7c01444054149957245b57b` | MIT |
+| `humanizer` | blader/humanizer | `772ddef05eaca885ea74a24eb3ff56c96a200a3b` | MIT |
+| `kill-ai-slop` | yetone/kill-ai-slop | `f6e2ae32b30443ec7bd0da4da971ee18d8f8ffcb` | Apache 2.0 |
+| `kill-game-slop` | Ddrubok/kill-game-slop | `b272278375e4f78de1e8cf7910f5a5fc08368a86` | MIT |
 
 ## What we changed
 
@@ -23,6 +26,8 @@ The skills in `.claude/skills` were copied on 22 December 2026 from the commits 
 - `procedural-texture-generation`: kept the method and five of its references. Left out the Python and Blender scripts, presets, examples and pictures, because everything here is Rust. Shortened the description and removed the parts about those scripts.
 - `environment-art`: removed the invented life story, the order to correct the user, and the checks for Unity and Unreal files. Shortened the description.
 - `real-time-lighting`: removed the example scene, the part about Three.js on the author's website, and the links to them. The code in it is for Three.js. Use the method.
+- `kill-ai-slop`: removed the scanner and the list of its search patterns, because they are for websites. The steps now say to look at pictures of the screens. Shortened the description. Most examples use Tailwind, which this project does not use.
+- `kill-game-slop`: removed `agents/openai.yaml` and shortened the description. It names two other skills, `bettermakegame` and `game-vfx`, which are not here and not needed.
 
 ## Considered and left out
 
@@ -33,3 +38,6 @@ The skills in `.claude/skills` were copied on 22 December 2026 from the commits 
 - `lighting` (arjun988/blender-skills) is popular, but it is one page about lamps in Blender.
 - `bevy-ecs` (the gamedev pack) is useful only if the game moves to the Bevy engine.
 - `shader-skills` (gokayfem) is popular and covers noise and wear in shaders. `shader-dev` has the same formulas, and noise worked out for each pixel is too slow here.
+- `taste-skill` (Leonxlnx), `impeccable` (pbakaus) and `hallmark` (Nutlope) are the most popular skills against the look of AI, but they build websites. `impeccable` also needs a program of its own.
+- `unslop-ui` (felipebasurto) is good for the words in dashboards. `humanizer` and `kill-ai-slop` cover the same.
+- `game-art-direction` (dethrandir) forbids models made in code, and all models here are made in code.

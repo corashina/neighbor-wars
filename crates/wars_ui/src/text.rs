@@ -14,6 +14,8 @@ pub mod fight;
 
 /// Name of the game.
 pub const GAME: &str = "Neighbor Wars";
+/// Under the title.
+pub const TAGLINE: &str = "It started with a hedge.";
 
 #[expect(missing_docs, reason = "each is the text of one button")]
 pub mod button {
@@ -39,7 +41,7 @@ pub mod heading {
     pub const HOUSES: &str = "Pick a house to flatten";
     pub const ANY_HOUSE: &str = "Free play: pick any house";
     pub const PAUSED: &str = "Tea break";
-    pub const PAUSED_NOTE: &str = "The neighbour has put the rocks down too. Very fair.";
+    pub const PAUSED_NOTE: &str = "The neighbour has put the rocks down too.";
     pub const SETTINGS: &str = "Settings";
     pub const SOUND: &str = "Sound";
     pub const COMFORT: &str = "Mouse and comfort";
@@ -231,11 +233,10 @@ pub fn toggle(toggle: Toggle) -> &'static str {
 }
 
 /// Under the button that opens the street.
-pub const PLAY_NOTE: &str = "Ten neighbours, one after the other. Earn coins and buy tools.";
+pub const PLAY_NOTE: &str =
+    "Ten neighbours, all cross with you. Damage pays coins, and coins buy tools.";
 /// Under the button of free play.
 pub const FREE_PLAY_NOTE: &str = "Any house and every tool, for free. No coins.";
-/// Under the button of the settings.
-pub const SETTINGS_NOTE: &str = "Sound, mouse, keys and text size.";
 
 /// On the button that leads to the houses: who is next.
 pub fn next(who: &str, house: &str) -> String {
@@ -274,12 +275,12 @@ pub const ROCKS: &str = "Rocks";
 
 /// What the neighbour likes to use.
 pub fn favourite(tool: &str) -> String {
-    format!("Loves this: {}", tool.to_lowercase())
+    format!("Loves: {}", tool.to_lowercase())
 }
 
-/// The hint at a weak point.
-pub fn hint(hint: &str) -> String {
-    format!("\u{201c}{hint}\u{201d}")
+/// Something that a neighbour says.
+pub fn says(words: &str) -> String {
+    format!("\u{201c}{words}\u{201d}")
 }
 
 /// How good the player's tool is.
@@ -310,21 +311,10 @@ pub fn offer(offer: &Offer<'_>) -> String {
     }
 }
 
-/// "Dog owner" with a small letter, but not "TV fan".
-fn in_a_sentence(who: &str) -> String {
-    let mut letters = who.chars();
-    match letters.next() {
-        Some(first) if !letters.as_str().starts_with(char::is_uppercase) => {
-            first.to_lowercase().chain(letters).collect()
-        }
-        _ => who.to_owned(),
-    }
-}
-
 /// What the player has to do to see something in the shop.
 pub fn lock(lock: Lock<'_>) -> String {
     match lock {
-        Lock::Beat(neighbour) => format!("Beat the {}", in_a_sentence(&neighbour.who)),
+        Lock::Beat(neighbour) => format!("Beat {}", neighbour.who),
         Lock::BeatMore(1) => "Beat 1 more neighbour".to_owned(),
         Lock::BeatMore(more) => format!("Beat {more} more neighbours"),
     }
@@ -466,37 +456,26 @@ pub fn notice(notice: Notice) -> (&'static str, &'static str) {
     }
 }
 
-/// Headline and story of a result.
-pub fn result(report: &HouseReport, mode: Mode) -> (&'static str, String) {
-    let house = &report.house;
+/// Headline and story of a result. The neighbour has the last word.
+pub fn result(report: &HouseReport, mode: Mode) -> (String, String) {
+    let who = &report.who;
+    let last_word = format!("{who}: {}", says(&report.says));
     match report.ending {
         Ending::Won if report.last => (
-            "The street is yours",
+            "The street is yours".to_owned(),
             format!(
-                "{house} was the last one standing. Every neighbour waves a white tea towel now. \
-                 Nobody was hurt."
+                "{last_word} Every other neighbour waves a white tea towel. Nobody was hurt, if \
+                 you don't count feelings."
             ),
         ),
-        Ending::Won if report.yours_left == 100 => (
-            "Not a scratch",
-            format!("{house} lies flat, and yours has all its tiles. Nobody was hurt."),
-        ),
-        Ending::Won => (
-            "The war is yours",
-            format!("{house} had enough of standing. Nobody was hurt, only surprised."),
-        ),
+        Ending::Won if report.yours_left == 100 => ("Not a scratch".to_owned(), last_word),
+        Ending::Won => (format!("{who} needs a new house"), last_word),
         Ending::Lost => (
-            "Your house gave up",
+            "Your house gave up".to_owned(),
             match mode {
-                Mode::Street => {
-                    "The neighbour is sweeping the garden and whistling. Nobody was hurt. Your \
-                     coins are still yours."
-                }
-                Mode::Free => {
-                    "The neighbour is sweeping the garden and whistling. Nobody was hurt."
-                }
-            }
-            .to_owned(),
+                Mode::Street => format!("{last_word} You keep your coins."),
+                Mode::Free => last_word,
+            },
         ),
     }
 }
