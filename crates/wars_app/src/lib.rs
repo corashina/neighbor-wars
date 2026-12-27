@@ -18,7 +18,7 @@
 //! | `neighbours` | The body and the voice of whoever lives in a house |
 //! | `controls`, `career` | What the player wants, and what they have won |
 //! | `page` | The browser: start-up and the frame loop |
-//! | `menus`, `speaker`, `state` | Parts of the page: menus, sound, and what tests can read |
+//! | `menus`, `speaker`, `light`, `state` | Parts of the page: menus, sound, the worker that follows rays of light, and what tests can read |
 //!
 //! A new part gets a file of its own. Then the files that many people change, `fight`, `playing`
 //! and `page`, need only a line or two for it.
@@ -35,6 +35,8 @@ mod family;
 mod fight;
 mod hands;
 mod lead;
+#[cfg(target_arch = "wasm32")]
+mod light;
 mod loading;
 #[cfg(target_arch = "wasm32")]
 mod menus;

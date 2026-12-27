@@ -12,6 +12,10 @@ What makes the picture richer, what each part costs, and how to measure a new on
 
 `AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes and its second the rich part. Both keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
 
+If even the least sharp picture misses 60 FPS, or if the processor is what is slow, the game draws a steady 30 pictures a second in a fight. A steady rate looks smoother than one that jumps between 30 and 60, and with twice the time for each picture it can be sharper again. The rules of the fight still run 60 times a second. Menus are not slowed down.
+
+The browser keeps what the PC could do (`neighbor-wars.picture`), once it was smooth for 5 seconds. The next visit starts there instead of stuttering first. After 40 smooth seconds the game tries something better, and then again every 10 as long as that works.
+
 ## Cost
 
 Milliseconds for one picture of 1280 x 720, drawn by the processor in Chromium (SwiftShader) on 2026-12-24. **These numbers only compare versions. They say nothing about the frame rate on a real graphics card**, which has not been measured yet.
@@ -52,7 +56,9 @@ That is 11% more at the plain level and 25% at the rich one. The corners add 2 d
 | A frame while a house falls, middle | 0.5 ms | 1.1 ms |
 | A frame while both fall, 95% of frames | 4.0 ms | 4.9 ms |
 
-New light starts to fade in about 2 seconds after a wall breaks, and about 3.5 seconds at the plain level, which gets half of the time for it. The work follows the time and not the number of frames, so a slow PC does not get its light later still.
+Since 2026-12-27 a worker follows the rays during a fight (`light-worker.js`, `wars_app/src/light.rs`), so they take none of the time of a frame. The first look, while a fight loads, still happens on the page. In the same scripted fight at the garden shed, the middle frame went from 1.6 to 0.9 ms of processor work, and the light from 0.6 to 0 ms.
+
+New light starts to fade in about half a second after a wall breaks. After that, the house is looked at again no sooner than about 1.8 seconds after the look before, or 3.3 seconds at the plain level. The page does the work itself, a little in each frame, if the browser refuses the worker or it stops. New light then comes after about 2 seconds, or 3.5 at the plain level.
 
 - **Rays go through a grid of 25 cm cells** and stop after 10 m. Only the way to the sun has no limit.
 - **Only the house that broke is traced again**, with 2.5 m around it.
