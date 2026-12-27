@@ -168,7 +168,7 @@
 }
 @container (max-height: 30em) {
   .wars-ui .close-up .ground { display: none; }
-  .wars-ui .neighbour .hint, .wars-ui .neighbour .win { display: none; }
+  .wars-ui .neighbour :is(.quarrel, .quote, .win) { display: none; }
   .wars-ui .neighbour { flex-basis: 6em; }
   .wars-ui .neighbour .picture { min-height: 5em; }
   .wars-ui .luggage { gap: .3em 1em; }

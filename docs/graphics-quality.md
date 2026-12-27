@@ -2,15 +2,16 @@
 
 What makes the picture richer, what each part costs, and how to measure a new one. How the parts look and where they are: [Light and air](../crates/wars_art/ART_DIRECTION.md#light-and-air).
 
-## Three levels
+## Four levels
 
 | Level | Who gets it | What it holds |
 |---|---|---|
-| Plain | Every PC | Everything in the one solid shader and the sky: colour, haze, traced daylight, contact shade, clouds, stars, wind, reflections |
+| Simple | PCs that are too slow for plain | Plain with hard shadow edges, and stains only on old outer walls and roofs |
+| Plain | Most PCs | Everything in the one solid shader and the sky: colour, haze, traced daylight, contact shade, clouds, stars, wind, reflections |
 | Rich | PCs that keep up | Plain, and god rays, window shafts, glow, a darker rim, dark corners, soft shadow edges, fine grain and sharper floors at a slant |
 | Shapes | PCs with time to spare | Rich, and small shapes near the player: standing grass, loose leaves, parts of windows, doors and roofs, torn edges |
 
-`AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes and its second the rich part. Both keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
+`AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes, its second the rich part, and its third goes down to simple. All three keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
 
 If even the least sharp picture misses 60 FPS, or if the processor is what is slow, the game draws a steady 30 pictures a second in a fight. A steady rate looks smoother than one that jumps between 30 and 60, and with twice the time for each picture it can be sharper again. The rules of the fight still run 60 times a second. Menus are not slowed down.
 
@@ -114,6 +115,24 @@ The northern lights of the glass villa cost most: 9% more in a view of mostly sk
 - **One grid of stars** with large and small ones, instead of two grids. It saved half of their 12 ms.
 - **The northern lights are made of sine waves.** Reading 3D noise for them cost three times as much.
 
+## Walls first, and the simple level
+
+Added on 2026-12-27. The walls, floors and roofs of a house are drawn twice: first only their distance, then everything in colour. What they hide then costs no colour. Before, a picture of a room worked out the colour of each pixel 2.7 times, now 1.7 times. **The picture is the same in every pixel**, at the plain and at the rich level.
+
+Milliseconds for one picture of 1280 x 720, measured as below, the lower half of 5 rounds:
+
+| View | Plain before | Plain | Simple | Rich before | Rich |
+|---|---|---|---|---|---|
+| Both houses from above | 211 | 194 | 179 | 306 | 279 |
+| Street, from the garden | 219 | 199 | 178 | 327 | 301 |
+| House, close | 236 | 215 | 195 | 351 | 318 |
+| Room | 305 | 228 | 203 | 435 | 324 |
+| Room upstairs | 266 | 226 | 195 | 386 | 326 |
+
+It costs one more draw call for each house in the picture, and up to 13,000 triangles without colour while both houses stand. A house of which less than half stands does without, because low rubble hides little and has the most triangles.
+
+What the other parts of a plain picture cost, found by leaving out one at a time: smooth edges (4 samples) 19%, daylight 10%, surfaces 9%, stains 8%, four shadow reads instead of one 6%. The colour of solid things together is 63%.
+
 ## Beyond the fence
 
 Added on 2026-12-27. The land beyond the fence was part of the garden and used the shader for solid things. Now it is a mesh of its own (`wars_art/src/scenery`, `wars_render/src/scenery.rs`) with a shader of its own (`scenery/look.rs`).
@@ -152,7 +171,7 @@ There are as many draw calls as before, or up to 3 fewer.
 
 ## Storms
 
-The sky and the light never change during a fight. `Frame::storms` adds what somebody ordered by phone, over one house. It shows at both levels.
+The sky and the light never change during a fight. `Frame::storms` adds what somebody ordered by phone, over one house. It shows at every level.
 
 | Storm | How to tell it | Model | What moves below it |
 |---|---|---|---|

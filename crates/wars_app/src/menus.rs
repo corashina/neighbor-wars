@@ -327,8 +327,12 @@ impl Menus {
         let house = &self.campaign.houses[number];
         let theirs = fight.damage(Owner::Neighbour);
         let won = winner == Owner::You;
+        let neighbour = self.campaign.neighbour(&house.id).cloned();
+        let (who, beaten, gloats) =
+            neighbour.map_or_else(Default::default, |n| (n.who, n.beaten, n.gloats));
         let mut report = HouseReport {
-            house: house.name.clone(),
+            who,
+            says: if won { beaten } else { gloats },
             ending: if won { Ending::Won } else { Ending::Lost },
             theirs_left: left(theirs, fight.win_share()),
             yours_left: left(fight.damage(Owner::You), fight.win_share()),

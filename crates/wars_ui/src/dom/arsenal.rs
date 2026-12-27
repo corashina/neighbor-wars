@@ -168,7 +168,8 @@ fn neighbour(parent: &Element, house: &HouseCard, content: &Content) -> Drawn {
     let says = add(&card, "div", "says")?;
     add_text(&says, "h2", "", &house.who)?;
     add_text(&says, "p", "quiet", &house.name)?;
-    add_text(&says, "p", "hint", &text::hint(&house.hint))?;
+    add_text(&says, "p", "quarrel", &house.quarrel)?;
+    add_text(&says, "p", "quote", &text::says(&house.says))?;
     if let Some((id, name)) = &house.favourite {
         let line = add(&says, "p", "loves")?;
         pictures::icon(&line, "icon", goods::icon(id))?;
