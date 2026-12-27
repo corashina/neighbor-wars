@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use wars_tools::{Cooking, Item, Supply, Way};
 
 use crate::fight::{
-    HouseValues, Line, Named, PhoneLine, Prompt, Readiness, Refusal, ThreatValues, Tool, ToolValues,
+    HouseValues, Line, Named, PhoneLine, Praise, Prompt, Readiness, Refusal, ThreatValues, Tool,
+    ToolValues,
 };
 
 /// On a machine that nobody has switched on.
@@ -23,8 +24,13 @@ pub fn supply(supply: Supply) -> &'static str {
     }
 }
 
-/// For a block at the right moment. The coins stand beside it.
-pub const PERFECT: &str = "Perfect!";
+/// What the player did well. The coins stand beside it.
+pub fn praise(praise: Praise) -> String {
+    match praise {
+        Praise::Block { .. } => "Perfect!".to_owned(),
+        Praise::Combo { tools, .. } => format!("Combo x{tools}"),
+    }
+}
 
 /// What is in a machine.
 pub fn ammo([loads, most]: [u8; 2]) -> String {

@@ -200,6 +200,13 @@ pub enum Event {
         coins: u32,
         perfect: bool,
     },
+    /// So many tools of this person have hit the same place of the other house, and it pays.
+    Combo {
+        owner: Owner,
+        at: Vec3,
+        tools: u32,
+        coins: u32,
+    },
     /// The car of this person brought something that they have no use for, so they sold it.
     Sold {
         owner: Owner,
