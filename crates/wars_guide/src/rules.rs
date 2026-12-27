@@ -29,6 +29,21 @@ pub fn is_for_later(lesson: Lesson, topic: Option<Topic>) -> bool {
     topic.is_some_and(|now| first_in(lesson).is_none_or(|first| first > now))
 }
 
+/// Whether this card is what the fight is about. It goes first, and does not wait for less important
+/// ones.
+pub fn is_the_point(lesson: Lesson, topic: Option<Topic>) -> bool {
+    topic.is_some() && first_in(lesson) == topic
+}
+
+/// The key that a card names, as its number among the keys for tools.
+pub fn key(lesson: Lesson, facts: &Facts) -> usize {
+    let key = match lesson {
+        Lesson::Block => facts.trampoline_key,
+        _ => facts.plane_key,
+    };
+    key.unwrap_or(0)
+}
+
 /// A card goes up now if the player doesn't know this yet.
 pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
     // The first throw comes before everything that can wait.
@@ -62,7 +77,7 @@ pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
         Lesson::Ask => can_throw && facts.family_key.is_some(),
         // One tool has a card of its own.
         Lesson::Tools => lessons.knows(Lesson::Damage) && facts.tools > 1,
-        Lesson::Block => can_throw && facts.has_trampoline,
+        Lesson::Block => can_throw && facts.trampoline_key.is_some(),
         // Nobody can picture one before they have seen it.
         Lesson::Combo => facts.just(Deed::Combo),
         // These wait until somebody wants to know.
@@ -203,6 +218,8 @@ mod tests {
         assert!(waits(Lesson::Block, Topic::Repairing));
         assert!(!waits(Lesson::Planks, Topic::Blocking), "nobody misses it");
         assert!(waits(Lesson::Tools, Topic::Blocking));
+        assert!(is_the_point(Lesson::Block, Some(Topic::Blocking)));
+        assert!(!is_the_point(Lesson::Sidestep, Some(Topic::Blocking)));
         let all = Lesson::ALL.into_iter();
         assert_eq!(all.filter(|one| is_for_later(*one, None)).count(), 0);
     }

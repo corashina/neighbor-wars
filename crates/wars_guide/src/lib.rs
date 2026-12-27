@@ -130,15 +130,18 @@ impl Guide {
                 self.learn(lesson);
             }
         }
+        // The first one of the most urgent ones. `max_by_key` takes the last.
         let next = Lesson::ALL
             .into_iter()
+            .rev()
             .filter(|&lesson| !self.lessons.knows(lesson) && self.pauses[lesson as usize] <= 0.0)
             .filter(|&lesson| !rules::is_for_later(lesson, self.topic))
-            .find(|&lesson| rules::is_wanted(lesson, &self.facts, &self.lessons));
+            .filter(|&lesson| rules::is_wanted(lesson, &self.facts, &self.lessons))
+            .max_by_key(|&lesson| self.urgency(lesson));
         let Some(next) = next else { return };
         let makes_room = self
             .shown
-            .is_none_or(|shown| rules::urgency(next) > rules::urgency(shown.lesson));
+            .is_none_or(|shown| self.urgency(next) > self.urgency(shown.lesson));
         if makes_room {
             self.put_aside();
             self.shown = Some(Shown {
@@ -147,6 +150,12 @@ impl Guide {
                 ticked: None,
             });
         }
+    }
+
+    /// What the fight is about goes before everything that is not dangerous.
+    fn urgency(&self, lesson: Lesson) -> u8 {
+        let point = rules::is_the_point(lesson, self.topic);
+        rules::urgency(lesson).max(u8::from(point))
     }
 
     /// A card that had to go early comes back later, unless most of it was read.
@@ -171,7 +180,7 @@ impl Guide {
         let tip = self.shown.map(|shown| {
             let (title, words) = words::of(
                 shown.lesson,
-                self.facts.plane_key.unwrap_or(0),
+                rules::key(shown.lesson, &self.facts),
                 self.facts.family_key.unwrap_or(GameAction::Grandpa),
             );
             let goal = rules::goal(shown.lesson, &self.facts);

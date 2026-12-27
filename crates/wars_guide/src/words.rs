@@ -31,6 +31,27 @@ const fn call(phone: GameAction) -> [Word; 4] {
     ]
 }
 
+/// The same for the trampoline.
+const BLOCKS: [[Word; 5]; GameAction::TOOLS.len()] = {
+    let mut blocks = [block(GameAction::Tool1); GameAction::TOOLS.len()];
+    let mut key = 0;
+    while key < blocks.len() {
+        blocks[key] = block(GameAction::TOOLS[key]);
+        key += 1;
+    }
+    blocks
+};
+
+const fn block(trampoline: GameAction) -> [Word; 5] {
+    [
+        Say("Take it with"),
+        Key(trampoline),
+        Say("When something falls, stand near its shadow. Press"),
+        Key(FIRE),
+        Say("when the ring has closed, just before it lands."),
+    ]
+}
+
 const fn ask(relative: GameAction) -> [Word; 4] {
     [
         Say("Press"),
@@ -42,9 +63,9 @@ const fn ask(relative: GameAction) -> [Word; 4] {
 const ASK_GRANDPA: [Word; 4] = ask(GameAction::Grandpa);
 const ASK_SON: [Word; 4] = ask(GameAction::Son);
 
-/// Title and text of a card. `plane` is the number of the key that takes the plane, and `relative`
+/// Title and text of a card. `key` is the number of the key that takes the tool, and `relative`
 /// is the key that asks one of the family.
-pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, &'static [Word]) {
+pub fn of(lesson: Lesson, key: usize, relative: GameAction) -> (&'static str, &'static [Word]) {
     match lesson {
         Lesson::Walk => (
             "Good morning, neighbour",
@@ -90,7 +111,7 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
                 Say("It fires by itself until it is empty."),
             ],
         ),
-        Lesson::Phone => ("Call a plane", CALLS.get(plane).unwrap_or(&CALLS[1])),
+        Lesson::Phone => ("Call a plane", CALLS.get(key).unwrap_or(&CALLS[1])),
         Lesson::Ask => (
             "Your family helps",
             match relative {
@@ -106,14 +127,7 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
                 Say("to read about each of your tools. The fight waits."),
             ],
         ),
-        Lesson::Block => (
-            "Your trampoline",
-            &[
-                Say("When something falls, stand near its shadow with the trampoline. Press"),
-                Key(FIRE),
-                Say("when the ring has closed, just before it lands."),
-            ],
-        ),
+        Lesson::Block => ("Your trampoline", BLOCKS.get(key).unwrap_or(&BLOCKS[0])),
         Lesson::Catch => (
             "Your butterfly net",
             &[
