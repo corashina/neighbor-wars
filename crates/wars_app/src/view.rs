@@ -4,18 +4,22 @@ use std::f32::consts::PI;
 
 use wars_art::garden::Lot;
 use wars_art::home::{Body, Home};
+use wars_art::palette;
 use wars_art::scenery::Scenery;
 use wars_core::{Owner, Who};
 use wars_feel::Sway;
 use wars_levels::{House, PartKind, Plot, Rules};
 use wars_render::{
     Action, Animal, Burst, Catapult, Frame, Hands, Hold, Kind, Level, LightHelper, Mark, Person,
-    Piece, PieceKind, PieceMaterial, PieceVertex, Place, Plane, Renderer, Site, Soil, SoilVertex,
-    Storm, Thing, ThingKind,
+    Piece, PieceKind, PieceMaterial, PieceVertex, Place, Plane, Renderer, Sign, Site, Soil,
+    SoilVertex, Storm, Thing, ThingKind, WARN_SECONDS,
 };
 use wars_rival::Doing;
 use wars_sim::{Furniture, MissileKind, Pose, STEP, Sim, SoilMesh, Solid, Vector};
-use wars_tools::{CloudKind, Item, Load, Model, Part, Plane as Called, Threat, Tools, Weapon};
+use wars_tools::{
+    CloudKind, Item, Load, Model, Part, Plane as Called, Special, SpecialState, Threat, Tools,
+    Weapon,
+};
 
 use crate::family::{Shown, body};
 use crate::things::{flies, laid, thing};
@@ -411,6 +415,7 @@ impl View {
             .chain(second.map(|machine| carried::catapult(&machine)))
             .collect();
         let storms: Vec<Storm> = fight.tools().storms().map(storm).collect();
+        let sign = sign(fight.tools(), them.seen.at, moment.calm);
         self.renderer.frame(&Frame {
             size: moment.size,
             eye: eye.to_array(),
@@ -436,6 +441,7 @@ impl View {
             clouds: moment.clouds,
             smoke: self.smoke,
             storms: &storms,
+            signs: sign.as_slice(),
             shelters,
         })
     }
@@ -567,8 +573,7 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         Doing::Repairing => Action::Repair,
         Doing::Hiding => Action::Hide,
         Doing::Gloating => Action::Gloat,
-        // Until somebody draws a pose for it.
-        Doing::Warning => Action::Gloat,
+        Doing::Warning => Action::Warn,
         Doing::GivingUp => Action::GiveUp,
         Doing::Resting => Action::Fall,
         Doing::Fetching => Action::Hide,
@@ -576,8 +581,12 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         Doing::Down => Action::Idle,
     };
     let throws = since_throw < THROW && matches!(action, Action::Aim | Action::Idle);
+    let warns = fight.tools().special(who.side()).map(|one| one.state);
     let (action, seconds) = if let Some(song) = fight.dances(who) {
         (Action::Dance, song)
+    } else if let (Action::Warn, Some(SpecialState::Warns { left, .. })) = (action, warns) {
+        // Whatever the warning takes, it ends together with the pose.
+        (action, WARN_SECONDS - left)
     } else if throws {
         (Action::Throw, since_throw)
     } else if seen.doing == Doing::Resting {
@@ -592,8 +601,38 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         position: seen.at.to_array(),
         // The models face the other way.
         yaw: PI - seen.yaw,
+        throws: match seen.doing {
+            Doing::Using(Weapon::Gnomes) => Some(ThingKind::Gnome),
+            Doing::Using(Weapon::BowlingBall) => Some(ThingKind::BowlingBall),
+            Doing::Using(Weapon::PaintBalloon) => Some(ThingKind::Balloon),
+            _ => None,
+        },
         limp: tumble::limp(fight.sim(), who, blend),
     }
+}
+
+/// The sign over a neighbour at `at` who warns of a special move. It trembles more and more, unless
+/// the player wants it `calm`.
+fn sign(tools: &Tools, at: Vector, calm: bool) -> Option<Sign> {
+    let one = tools.special(Owner::Neighbour)?;
+    let SpecialState::Warns { left, of } = one.state else {
+        return None;
+    };
+    let share = 1.0 - left / of;
+    Some(Sign {
+        at: at.to_array(),
+        share,
+        // Repairs harm nobody.
+        color: match one.shows() {
+            Special::Repairs => palette::GRASS_TIP,
+            _ => palette::HAZARD.mix(palette::ALERT, share),
+        },
+        tilt: if calm {
+            0.0
+        } else {
+            0.16 * share * (left * 14.0).sin()
+        },
+    })
 }
 
 /// Somebody who lies in the sun falls over like after a hit, but then stays there and wiggles their

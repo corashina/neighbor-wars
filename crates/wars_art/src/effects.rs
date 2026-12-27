@@ -61,6 +61,39 @@ pub enum Shape {
     Petal,
     /// Bright for a moment. See [`Burst::Flash`].
     Flash,
+    /// See [`Sign`].
+    Sign,
+}
+
+/// A spiky sign with an exclamation mark over somebody who is about to do something big. It fills up
+/// like a clock, and it and its spikes grow all the while. It is one more sprite and shines by itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sign {
+    /// The feet of whoever it belongs to.
+    pub at: [f32; 3],
+    /// How full it is, from 0 to 1.
+    pub share: f32,
+    pub color: Rgb,
+    /// Turned to the left, in radians.
+    pub tilt: f32,
+}
+
+impl Sign {
+    /// Its lower edge, above hats, in metres.
+    const UP: f32 = 2.15;
+
+    pub fn sprite(&self) -> Sprite {
+        let share = self.share.clamp(0.0, 1.0);
+        // It pops up at once, and then grows evenly.
+        let size = 0.50 * (share * 25.0).min(1.0) + 0.40 * share;
+        let [x, y, z] = self.at;
+        let Rgb(r, g, b) = self.color;
+        Sprite {
+            center: [x, y + Self::UP + size, z, size],
+            color: [r, g, b, 255],
+            look: [f32::from(Shape::Sign as u8), self.tilt, share],
+        }
+    }
 }
 
 /// Some sprites of one shape: a part of a blast or of haze.

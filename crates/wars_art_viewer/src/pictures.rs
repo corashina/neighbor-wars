@@ -339,6 +339,7 @@ fn somebody(kind: Kind, action: Action, seconds: f32, yaw: f32) -> Person {
         seconds,
         position: FLOOR.to_array(),
         yaw,
+        throws: None,
         limp: None,
     }
 }

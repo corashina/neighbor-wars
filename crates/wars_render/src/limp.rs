@@ -95,6 +95,7 @@ mod tests {
             seconds: 0.0,
             position: [0.0; 3],
             yaw: 0.0,
+            throws: None,
             limp,
         }
     }

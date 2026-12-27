@@ -15,6 +15,12 @@ pub const FALL_SECONDS: f32 = 3.0;
 pub const RELEASE_SECONDS: f32 = 0.07;
 /// Seconds between two beats of [`Action::Dance`]. That is 100 beats a minute.
 pub const BEAT_SECONDS: f32 = 0.6;
+/// Seconds of [`Action::Warn`] until what it warns of begins.
+pub const WARN_SECONDS: f32 = 6.0;
+/// For the last seconds of it the arm swings round.
+const SWINGS: f32 = 1.7;
+/// Seconds in which the hands rub up and down once.
+pub(super) const RUB_SECONDS: f32 = 0.42;
 /// Seconds in which the tea towel goes to one side and back.
 pub(super) const WAVE_SECONDS: f32 = 2.2;
 /// Seconds from the start of a phone call until the phone is at the ear.
@@ -163,6 +169,7 @@ pub fn stance(rig: &Rig, action: Action, t: f32) -> Option<(Stance, Turn)> {
             s.feet[0].pitch = 0.35 * (-a).max(0.0);
             s.feet[1].pitch = 0.35 * a.max(0.0);
         }
+        Action::Warn => warn(&mut s, rig, t),
         Action::GiveUp => give_up(&mut s, rig, t),
         Action::Dance => dance(&mut s, rig, t),
         Action::Carry { what, runs } => {
@@ -292,6 +299,59 @@ fn hold(s: &mut Stance, rig: &Rig, what: Carried, runs: bool, t: f32) {
             [free(0, at, Vec3::Y), hand(below, Vec3::X)]
         }
     };
+}
+
+/// Crouches lower and lower and rubs both hands. Then jumps up and swings an arm round like somebody
+/// who is about to throw a whole house, with the other fist on the hip. Ends with the arm up.
+fn warn(s: &mut Stance, rig: &Rig, t: f32) {
+    let (x, y, l) = (rig.shoulder.x, rig.shoulder.y, rig.arm.0 + rig.arm.1);
+    let swings = t - (WARN_SECONDS - SWINGS);
+    let up = ready(swings * 2.0);
+    let low = (1.0 - up) * (0.55 + 0.45 * (t / (WARN_SECONDS - SWINGS)).clamp(0.0, 1.0));
+
+    let rub = wave(t, RUB_SECONDS, 0.0);
+    let palm = |side: f32| {
+        vec3(
+            0.055,
+            y - 0.30 * l + 0.09 * l * rub * side,
+            (0.62 * l).max(rig.belly),
+        )
+    };
+    // Faster and faster, and the last of the rounds ends at the top.
+    let share = (swings / SWINGS).clamp(0.0, 1.0);
+    let round = PI * (1.0 + 4.0 * share.powf(1.4));
+    let (sin, cos) = round.sin_cos();
+    // Outside of hats, and a little to the side, so that one sees the circle from the front.
+    let out = (x + 0.10).max(rig.clear) + 0.16 * l * (1.0 + sin);
+    // The arm gets longer than it is, or nobody would see it beside a large head.
+    let arm = vec3(-out, y + (0.15 - 1.15 * cos) * l, 0.70 * l * sin);
+    let right = palm(1.0) * vec3(-1.0, 1.0, 1.0);
+    carry(s, right.lerp(arm, up), Vec3::ZERO, Vec3::Y);
+    let hip = vec3(1.15 * x + 0.05, rig.hip.y + 0.16, 0.10);
+    s.hands[0] = free(0, palm(-1.0).lerp(hip, up).to_array(), Vec3::Y);
+    // Wide elbows while they rub.
+    s.elbows = [vec3(1.0, 0.1, -0.1); 2];
+
+    let beat = up * cos;
+    s.shift = vec3(
+        0.012 * rub * low,
+        -0.36 * rig.hip.y * low - 0.03 * beat,
+        0.0,
+    );
+    s.lean = vec3(0.42 * low - 0.12 * up, 0.0, 0.10 * up + 0.05 * beat);
+    s.stretch = 1.0 - 0.07 * low + 0.07 * up - 0.03 * beat;
+    s.head = vec3(
+        -0.34 * low - 0.05 * up,
+        0.0,
+        0.12 * low * wave(t, 1.3, 0.0) - 0.08 * up,
+    );
+    s.lids = 0.30 * low - 0.25 * up;
+    s.mouth = vec3(1.15, 1.2 + 0.9 * up + 0.3 * low * wave(t, 0.21, 0.0), 1.0);
+    for (i, foot) in s.feet.iter_mut().enumerate() {
+        foot.at.x = if i == 0 { 0.10 } else { -0.10 };
+        foot.out = 0.45;
+    }
+    s.feet[0].pitch = 0.30 * (-beat).max(0.0);
 }
 
 /// Waves a tea towel over the head, with the free hand up and an awkward smile.
