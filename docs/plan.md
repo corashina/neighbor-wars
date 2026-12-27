@@ -28,7 +28,7 @@ You and your neighbour can't stand each other. Destroy their house before they d
 | Time limit | None. A fight takes about 4 minutes at the start and 8 at the end | [T] |
 | Where you walk | Your house and your garden. A small fence keeps you out of the neighbour's side | [T] |
 | A hit on a person | Knocks them over for a few seconds. Nobody gets hurt | [T] |
-| Houses | Ten looks. The first two are small with one floor. Later ones are 10 x 8 m with two floors, and from the fourth on they get one to three parts around them, such as a garage, a patio or a barn. Your own cottage grows too | [T], [C] your own |
+| Houses | Ten looks. The first two are small with one floor. Later ones are 10 x 8 m with two floors, and from the fourth on they get one to three parts around them, such as a garage, a patio or a barn. Your own cottage grows too | [T] |
 | Neighbours | Ten, from easy to hard, one for each house | [T] |
 | Style | Harmless cartoon, more detailed than today | [T] |
 | Graphics settings | None that cost much. One look for everybody | [T] |
