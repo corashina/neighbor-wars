@@ -92,6 +92,9 @@ pub const SHADOW_SIZE: u32 = 1024;
 /// which a clear sky has stripes.
 pub(crate) const GRADE: &str = "vec3 grade(vec3 c) {
     c = max(mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 1.14), 0.0);
+    // Bright places come close to white slowly, so a white fence in the sun keeps its boards.
+    vec3 t = max(c - 0.45, 0.0) / 0.55;
+    c = mix(c, min(c, 0.45) + 0.55 * t * (1.0 + t / 16.0) / (1.0 + t), 0.7);
     c = sqrt(min(c, 1.0));
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
     return c + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0;

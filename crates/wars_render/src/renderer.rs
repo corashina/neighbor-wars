@@ -810,6 +810,7 @@ impl Renderer {
                     inside: sites().any(|site| site.home.holds(site.inside(eye))),
                     under: under(eye),
                     lens: [2.0 * tall * wide, 2.0 * tall, NEAR, FAR],
+                    seconds: self.time,
                 },
             );
         }
