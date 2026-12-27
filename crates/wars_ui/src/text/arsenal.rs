@@ -82,7 +82,8 @@ pub fn place(chosen: Option<&str>) -> &'static str {
 }
 
 /// What rocks do.
-pub const ROCKS_ABOUT: &str = "Knock a hole where they hit. They also break machines and shoo animals away. You never run out.";
+pub const ROCKS_ABOUT: &str =
+    "Make holes, break machines and shoo animals away. You never run out.";
 /// How to throw them.
 pub const ROCKS_HOW: &str = "Hold {use} to throw farther, then let go.";
 /// What planks do.
