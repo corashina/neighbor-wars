@@ -561,10 +561,8 @@ pub fn towel() -> Mesh {
         5,
         wood(spoon.shade(1.05), Grain::Y),
     );
-    const LONG: usize = 8;
     let white = palette::EYE_WHITE;
-    let place = |i: usize, k: f32| {
-        let x = i as f32 / LONG as f32;
+    let place = |x: f32, k: f32| {
         // It hangs down more and more, and waves.
         let sag = 0.20 * x * x;
         let wave = 0.055 * x.sqrt() * (x * 9.0 - 0.8 * k).sin();
@@ -574,24 +572,28 @@ pub fn towel() -> Mesh {
             wave,
         )
     };
-    let columns = [0.0, 0.09, 0.15, 0.5, 0.85, 0.91, 1.0];
+    // Thin red lines cross each other all over it, so that it looks like a kitchen and not like the flag
+    // of a country.
+    let along = [0.0, 0.20, 0.24, 0.46, 0.50, 0.72, 0.76, 0.94, 1.0];
+    let down = [0.0, 0.18, 0.24, 0.47, 0.53, 0.76, 0.82, 1.0];
+    let red = palette::DOOR_RED;
     // The sides are a little apart: the copy for far away merges points in the same place, and then
     // both would take the light of one.
     for k in [1.0, -1.0] {
         let apart = Vec3::Z * 0.004 * k;
-        let rows: Vec<Vec<Vec3>> = (0..=LONG)
-            .map(|i| {
-                let mut row: Vec<Vec3> = columns.iter().map(|c| place(i, *c) + apart).collect();
+        let rows: Vec<Vec<Vec3>> = along
+            .iter()
+            .map(|x| {
+                let mut row: Vec<Vec3> = down.iter().map(|k| place(*x, *k) + apart).collect();
                 if k < 0.0 {
                     row.reverse();
                 }
                 row
             })
             .collect();
-        // Blue stripes along both edges and at the end, as on every tea towel.
         m.grid(&rows, false, cloth(white), &|r, q| {
-            if q == 1 || q == 4 || r == LONG - 2 {
-                palette::PIPE_WATER
+            if [1, 3, 5].contains(&r) || [1, 3, 5].contains(&q) {
+                red
             } else {
                 white
             }
