@@ -68,7 +68,10 @@ impl Zones {
         let place = |t: &[u32; 3]| {
             let middle = (at(t[0]) + at(t[1]) + at(t[2])) / 3.0;
             let cell = |v: f32| (v / SIZE).round().clamp(-LAST, LAST) as i32;
-            (cell(middle.x), cell(middle.z))
+            // Every second strip runs backwards. Zones at the same distance then touch at one end of
+            // two strips, and one call draws both.
+            let (x, z) = (cell(middle.x), cell(middle.z));
+            (x, if x % 2 == 0 { z } else { -z })
         };
         let mut all: Vec<[u32; 3]> = mesh.indices[triangles.clone()]
             .chunks_exact(3)
