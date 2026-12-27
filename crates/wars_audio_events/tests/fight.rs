@@ -47,6 +47,14 @@ impl World for Houses<'_> {
         Some(Wall { at, out })
     }
 
+    fn grounds(&self, side: Owner) -> Vec<(Vector, Vector)> {
+        self.0.grounds(side)
+    }
+
+    fn edge(&self) -> f32 {
+        self.0.edge()
+    }
+
     /// Only a piano, which is all that is ever sent back here.
     fn flying(&self) -> Vec<Flyer> {
         let all = self.0.flying().iter().map(|one| (one.id, one.missile));
@@ -587,8 +595,9 @@ fn each_storm_is_heard_when_it_happens_and_is_quiet_at_the_end() {
             last - call
         );
         assert!(fight.running.is_empty(), "{:?}", fight.running);
-        // Ice lands for as long as it hails, and is heard nowhere else.
-        let stones = fight.count(&[Hailstone], call + from, call + to);
+        // Ice lands for as long as it hails, and is heard nowhere else. The last pieces are still
+        // falling when it stops.
+        let stones = fight.count(&[Hailstone], call + from, call + to + 0.3);
         assert_eq!(fight.count(&[Hailstone], 0.0, 99.0), stones);
         assert_eq!(
             stones >= 30,

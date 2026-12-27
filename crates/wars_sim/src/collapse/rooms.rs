@@ -72,7 +72,7 @@ pub struct RoomState {
     pub max: Vector,
     pub status: RoomStatus,
     /// Its weight in the finished house, in kilograms.
-    pub(super) mass: f32,
+    pub(crate) mass: f32,
     /// Storeys below it.
     storey: usize,
     /// Seconds for which it has been creaking.
@@ -86,7 +86,7 @@ pub struct RoomState {
     /// Seconds that it hangs on for because other rooms fell first.
     waits: f32,
     /// The room on the ground floor that its middle lies above.
-    above: Option<usize>,
+    pub(crate) above: Option<usize>,
     /// Moles or a lot of water took its hold on the ground. Only a post still holds it up, however
     /// much of its footings is left and however well its neighbours could carry it.
     undermined: bool,

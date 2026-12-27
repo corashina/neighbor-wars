@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Neighbor Wars: pictures for the menus</title>
+<canvas></canvas>
+<script type="module">
+// `cargo xtask pictures` opens this page and keeps what it sends. "#1/3" does the second of three parts.
+import init, { Photographer } from "./wars_art_viewer.js";
+const send = (path, body) => fetch(path, { method: "POST", body });
+try {
+  await init();
+  const [part, parts] = (location.hash.slice(1) || "0/1").split("/").map(Number);
+  const camera = new Photographer(document.querySelector("canvas"));
+  const names = camera.names();
+  const wanted = new URLSearchParams(location.search).get("only")?.split(",");
+  for (let n = 0; n < names.length; n++) {
+    if (camera.part(n, parts) !== part || (wanted && !wanted.some((one) => names[n].includes(one)))) continue;
+    const pixels = camera.take(n);
+    const [width, height] = camera.size(n);
+    await send(`/${names[n]}.${width}x${height}`, pixels);
+  }
+  await send("/done");
+} catch (error) {
+  await send("/failed", String(error));
+}
+</script>
+</html>

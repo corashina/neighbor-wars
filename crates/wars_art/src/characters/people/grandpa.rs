@@ -21,6 +21,8 @@ pub const GRANDPA: Rig = Rig {
     clear: 0.0,
     belly: 0.38,
     back: 0.19,
+    shut: 1.15,
+    jaw: 1.0,
 };
 
 pub fn grandpa() -> Mesh {
@@ -79,8 +81,11 @@ pub fn grandpa() -> Mesh {
         Face {
             middle: vec3(0.0, 1.385, 0.24),
             r: vec3(0.160, 0.200, 0.170),
-            jowl: 0.0,
-            skew: -0.03,
+            skull: Skull {
+                jowl: 0.0,
+                skew: -0.03,
+                ..Skull::BALL
+            },
             skin,
             blush: 1.0,
             nose: &[
@@ -88,11 +93,15 @@ pub fn grandpa() -> Mesh {
                 (vec3(0.0, 1.345, 0.485), 0.046),
                 (vec3(0.0, 1.305, 0.500), 0.040),
             ],
+            flat: 1.0,
+            ears: 1.0,
+            beard: None,
             mouth: Mouth {
                 half: 0.056,
                 tall: 0.022,
                 smile: 0.014,
-                lip: skin.mix(pal::BLUSH, 0.5),
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
                 teeth: &[(-0.2, 0.026, 0.022, true)],
             },
         },
@@ -107,8 +116,8 @@ pub fn grandpa() -> Mesh {
             look: vec2(0.0, 0.0),
             cross: 0.08,
             lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.50,
-            bags: false,
+            open: [0.50; 2],
+            ..Eyes::ROUND
         },
     );
     let lens: Vec<Vec3> = (0..10)
@@ -168,6 +177,7 @@ pub fn grandpa() -> Mesh {
             },
             stripe: pal::WALL_TEAL,
             hand: 1.0,
+            curl: 0.65,
             leg: (0.088, 0.066),
             trousers: cloth(trousers),
             bands: [trousers; 4],

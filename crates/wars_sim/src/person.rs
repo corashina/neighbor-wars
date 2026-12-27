@@ -297,19 +297,25 @@ impl Person {
     fn find_ground(&mut self, jumps: bool, soil: &Soil, house: &Collapse, solids: &Solids) {
         // Looks from above the lawn, so that nobody gets stuck in a hole: they climb out of it.
         let mut ground = soil.floor_below(Vector::new(self.feet.x, 0.2, self.feet.z));
-        let near = RADIUS * 0.6;
-        for (x, z) in [
-            (0.0, 0.0),
-            (near, 0.0),
-            (-near, 0.0),
-            (0.0, near),
-            (0.0, -near),
-        ] {
-            let from = self.feet + Vector::new(x, STEP_UP, z);
-            let reach = STEP_UP * 2.0;
-            let floor = house.floor_for_person(from, reach);
-            let top = solids.floor_below(from, reach, soil, house);
-            ground = floor.into_iter().chain(top).fold(ground, f32::max);
+        // The boxes that stand in for the pieces of a floor leave gaps. A foot does not fit through
+        // them, so it looks a little farther before it steps into nothing.
+        for near in [RADIUS * 0.6, RADIUS] {
+            for (x, z) in [
+                (0.0, 0.0),
+                (near, 0.0),
+                (-near, 0.0),
+                (0.0, near),
+                (0.0, -near),
+            ] {
+                let from = self.feet + Vector::new(x, STEP_UP, z);
+                let reach = STEP_UP * 2.0;
+                let floor = house.floor_for_person(from, reach);
+                let top = solids.floor_below(from, reach, soil, house);
+                ground = floor.into_iter().chain(top).fold(ground, f32::max);
+            }
+            if ground > self.feet.y - STEP_UP {
+                break;
+            }
         }
         let above = self.feet.y - ground;
         // Going down stairs, the feet stay on the steps.

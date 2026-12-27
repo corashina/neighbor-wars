@@ -1,6 +1,6 @@
 use wars_levels::Side::{East, North, South, West};
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::*;
 
@@ -18,6 +18,8 @@ pub fn town_house(house: &House) -> Home {
             houses: 2.0,
         },
         clutter: false,
+        between: Between::Aerial,
+        way: Way::Chequer,
         ..Grounds::default()
     };
     let mut s = Site::new(
@@ -55,7 +57,7 @@ pub fn town_house(house: &House) -> Home {
         roof,
         trim: p::TRIM_CREAM,
     };
-    for door in w.doors() {
+    for door in w.doors().into_iter().take(2) {
         s.fit([w.porch(door, 1.9, &style), w.lantern(door, 0.78)]);
     }
     for (x, storey, lit) in [
@@ -82,10 +84,9 @@ pub fn town_house(house: &House) -> Home {
             }),
             ("house.s0.parlour", green, |d| {
                 d.wall(North, -0.6, fireplace())
-                    .wall(South, -0.6, sofa(1.8, p::HEDGE))
-                    .wall(North, 0.77, armchair(p::DOOR_RED))
+                    .wall(North, 0.79, tv_tower())
                     .wall(North, -2.1, lamp(p::WALL_BUTTER))
-                    .wall(South, 0.8, plant(0.9))
+                    .stand(0.05, 2.15, PI - 0.3, worn_chair())
                     .stand(-0.6, 1.95, 0.0, rug(2.4, 1.6, p::WALL_NAVY))
                     .ceiling(-0.6, 2.0, pendant(p::DOOR_RED))
             }),
@@ -192,7 +193,40 @@ pub fn town_house(house: &House) -> Home {
     s.put(bicycle(p::WALL_TEAL), 5.7, 2.2, 1.62);
     s.put(urn(), -2.15, 4.7, 0.0);
     s.put(urn(), 5.2, 4.9, 0.0);
-    s.put(bench(p::DOOR_RED), -9.8, 2.0, FRAC_PI_2);
+    s.put(bench(p::DOOR_RED), -11.0, 1.4, FRAC_PI_2);
+    let garage = Coat {
+        wall: (p::WALL_NAVY, BRICKS),
+        roof: (p::CONCRETE.shade(0.9), PLAIN),
+        door: p::DOOR_RED,
+        ..Coat::default()
+    };
+    s.annex("garage", 0.18, garage);
+    s.fit(gate(&s.wing("garage"), 1.6, p::DOOR_RED, p::TRIM_CREAM));
+    s.put(driveway(3.1, 1.7), -7.4, 5.05, 0.0);
+    let boards = Coat {
+        wall: (p::HEDGE, BOARDS),
+        roof: (p::ROOF_PLUM.shade(0.9), BOARDS),
+        door: p::TRIM_CREAM,
+        ..Coat::default()
+    };
+    s.annex("shed", 0.25, boards);
+    let bare = (p::CONCRETE.mix(p::CLOUD, 0.45), BRICKS);
+    s.dens(
+        0.2,
+        vec![("garage.s0.car", bare, |d| {
+            d.stand(-8.7, 1.4, 0.0, car(p::WALL_NAVY))
+                .wall(East, 0.6, workbench(1.7))
+                .wall(North, -6.2, crates())
+        })],
+    );
+    s.dens(
+        0.1,
+        vec![("shed.s0.tools", (p::WOOD_LIGHT.shade(1.05), BOARDS), |d| {
+            d.wall(North, 8.7, workbench(1.7))
+                .wall(West, -1.8, shelf(1.1, true))
+                .stand(9.6, -1.0, 1.2, mower())
+        })],
+    );
     s.home
 }
 

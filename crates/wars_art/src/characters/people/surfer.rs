@@ -15,12 +15,14 @@ pub const SURFER: Rig = Rig {
     tool: vec3(-0.205, 0.65, 0.0),
     sway: ("hair", HEAD, vec3(0.0, 1.76, -0.02)),
     extra: ("brows", HEAD, vec3(0.0, 1.75, 0.16)),
-    mouth: vec3(0.005, 1.520, 0.18),
+    mouth: vec3(0.005, 1.500, 0.18),
     ear: vec3(0.20, 1.62, 0.02),
     crown: vec3(0.15, 1.86, 0.08),
     clear: 0.0,
     belly: 0.28,
     back: 0.205,
+    shut: 1.15,
+    jaw: 0.65,
 };
 
 pub fn surfer() -> Mesh {
@@ -50,7 +52,7 @@ pub fn surfer() -> Mesh {
         &mut m,
         [0.885, 0.166, 0.146, 0.0, 0.012],
         0.045,
-        cloth(pal::TRIM_CREAM).joint(BODY),
+        paint(pal::TRIM_CREAM).joint(BODY),
     );
     m.patch(
         &chest,
@@ -74,7 +76,7 @@ pub fn surfer() -> Mesh {
         open_front(0.62),
         0.024,
         11,
-        cloth(shirt).joint(BODY),
+        paint(shirt).joint(BODY),
         &|_, _| shirt,
     );
     m.append(&coat);
@@ -91,7 +93,7 @@ pub fn surfer() -> Mesh {
             (-2.3, 0.86, 0.048),
             (3.5, 0.86, 0.040),
         ],
-        cloth(pal::WALL_BUTTER).joint(BODY),
+        paint(pal::WALL_BUTTER).joint(BODY),
     );
     // A string of shells.
     let shells: Vec<Vec3> = (0..8)
@@ -114,34 +116,41 @@ pub fn surfer() -> Mesh {
         &mut m,
         rig,
         Face {
-            middle: vec3(0.0, 1.625, 0.035),
-            r: vec3(0.150, 0.205, 0.152),
-            jowl: 0.14,
-            skew: 0.03,
+            middle: vec3(0.0, 1.620, 0.035),
+            r: vec3(0.140, 0.215, 0.152),
+            // A chin like a shovel.
+            skull: Skull {
+                skew: 0.05,
+                square: 0.45,
+                jaw: 0.26,
+                chin: 0.22,
+                ..Skull::BALL
+            },
             skin,
             blush: 0.7,
+            // It met a surfboard once.
             nose: &[
-                (vec3(0.0, 1.655, 0.165), 0.026),
-                (vec3(0.0, 1.590, 0.225), 0.042),
-                (vec3(0.0, 1.570, 0.238), 0.040),
+                (vec3(-0.004, 1.665, 0.165), 0.024),
+                (vec3(0.024, 1.628, 0.212), 0.034),
+                (vec3(-0.014, 1.582, 0.238), 0.037),
             ],
+            flat: 1.0,
+            ears: 1.0,
+            beard: None,
             mouth: Mouth {
-                half: 0.080,
-                tall: 0.032,
-                smile: 0.026,
-                lip: skin.mix(pal::BLUSH, 0.6),
-                teeth: &[
-                    (-0.36, 0.030, 0.024, true),
-                    (0.0, 0.032, 0.028, true),
-                    (0.36, 0.030, 0.024, true),
-                ],
+                half: 0.085,
+                tall: 0.030,
+                smile: 0.022,
+                slant: -0.12,
+                lip: Some(skin.mix(pal::BLUSH, 0.6)),
+                teeth: &[(-0.24, 0.036, 0.028, true), (0.24, 0.036, 0.028, true)],
             },
         },
     );
     // Sun cream on the nose.
     m.ball(
-        vec3(0.0, 1.592, 0.228),
-        vec3(0.052, 0.026, 0.050),
+        vec3(0.022, 1.625, 0.216),
+        vec3(0.048, 0.024, 0.040),
         Quat::from_rotation_x(-0.5),
         4,
         paint(pal::EYE_WHITE).joint(HEAD),
@@ -150,13 +159,15 @@ pub fn surfer() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.066, 0.070],
-            pupil: 0.46,
-            look: vec2(0.0, 0.02),
-            cross: 0.06,
+            r: [0.064, 0.068],
+            pupil: 0.50,
+            look: vec2(0.0, -0.10),
+            cross: 0.02,
             lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.28,
-            bags: false,
+            // One of them sleeps already.
+            open: [-0.45, 0.12],
+            under: Some(0.42),
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::HAY);
@@ -165,7 +176,7 @@ pub fn surfer() -> Mesh {
         vec3(0.085, 1.742, 0.185),
         0.056,
         0.017,
-        [-0.12, 0.3],
+        [-0.10, -0.35],
         fur(pal::HAY.shade(0.75)).joint(EXTRA),
     );
     // Shaggy hair to the shoulders, thicker than he is.
@@ -225,13 +236,14 @@ pub fn surfer() -> Mesh {
             sleeve: Sleeve {
                 r: (0.076, 0.078, 0.080),
                 long: 0.10,
-                cloth: cloth(shirt),
+                cloth: paint(shirt),
                 cuff: shirt.shade(0.85),
                 skin: paint(skin),
                 wrist: 0.038,
             },
             stripe: shirt,
             hand: 0.98,
+            curl: 0.15,
             leg: (0.068, 0.046),
             trousers: paint(skin),
             bands: [skin; 4],
@@ -251,7 +263,7 @@ pub fn surfer() -> Mesh {
         rig,
         LEG,
         &[(0.485, 0.07), (0.48, 0.128), (0.53, 0.130), (0.86, 0.075)],
-        cloth(shorts),
+        paint(shorts),
         pal::TRIM_CREAM,
     );
     for i in 0..2 {

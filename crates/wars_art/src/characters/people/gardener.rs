@@ -5,7 +5,7 @@ use super::*;
 pub const GARDENER: Rig = Rig {
     waist: vec3(0.0, 0.84, 0.0),
     neck: vec3(0.0, 1.37, 0.03),
-    eyes: vec3(0.090, 1.630, 0.170),
+    eyes: vec3(0.060, 1.640, 0.158),
     shoulder: vec3(0.205, 1.27, 0.0),
     arm: (0.31, 0.33),
     hip: vec3(0.095, 0.80, 0.0),
@@ -15,12 +15,14 @@ pub const GARDENER: Rig = Rig {
     tool: vec3(-0.205, 0.63, 0.0),
     sway: ("hat", HEAD, vec3(0.0, 1.76, 0.03)),
     extra: ("nozzle", BODY, vec3(0.255, 0.90, 0.06)),
-    mouth: vec3(0.01, 1.458, 0.2),
+    mouth: vec3(0.01, 1.462, 0.179),
     ear: vec3(0.186, 1.56, 0.03),
     crown: vec3(0.17, 1.80, 0.12),
     clear: 0.49,
     belly: 0.33,
     back: 0.305,
+    shut: 1.3,
+    jaw: SHUT_JAW,
 };
 
 pub fn gardener() -> Mesh {
@@ -100,7 +102,7 @@ pub fn gardener() -> Mesh {
                 (vec3(0.03 + x * 2.0, 1.17, 0.20), 0.006),
             ],
             4,
-            cloth(pal::GRASS).joint(BODY),
+            paint(pal::GRASS).joint(BODY),
         );
     }
     // Hose slung over the right shoulder, three uneven loops.
@@ -137,9 +139,13 @@ pub fn gardener() -> Mesh {
     let c = vec3(0.0, 1.575, 0.045);
     let mut face = skull(
         c,
-        vec3(0.155, 0.215, 0.155),
-        0.12,
-        -0.03,
+        vec3(0.145, 0.225, 0.150),
+        Skull {
+            skew: -0.03,
+            jaw: -0.42,
+            chin: 0.18,
+            ..Skull::BALL
+        },
         8,
         paint(skin).joint(HEAD),
     );
@@ -163,19 +169,12 @@ pub fn gardener() -> Mesh {
     );
     m.limb(
         &[
-            (vec3(0.0, 1.635, 0.17), 0.028),
-            (vec3(0.0, 1.575, 0.245), 0.040),
-            (vec3(0.006, 1.525, 0.290), 0.047),
+            (vec3(0.0, 1.630, 0.170), 0.022),
+            (vec3(0.0, 1.590, 0.255), 0.030),
+            (vec3(0.006, 1.535, 0.350), 0.022),
         ],
         8,
         paint(skin.mix(pal::BLUSH, 0.35)).joint(HEAD),
-    );
-    m.ball(
-        vec3(0.0, 1.415, 0.12),
-        vec3(0.060, 0.048, 0.055),
-        Quat::IDENTITY,
-        4,
-        paint(skin).joint(HEAD),
     );
     for i in 0..2 {
         m.ball(
@@ -190,31 +189,34 @@ pub fn gardener() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.062, 0.071],
-            pupil: 0.46,
-            look: vec2(0.0, -0.04),
-            cross: 0.12,
+            r: [0.044, 0.048],
+            pupil: 0.44,
+            // Up to where the thought was.
+            look: vec2(-0.20, 0.34),
+            cross: 0.04,
             lid: skin.mix(pal::BLUSH, 0.18),
-            open: 0.40,
-            bags: true,
+            open: [0.72; 2],
+            droop: 0.42,
+            under: Eyes::BAGS,
+            ..Eyes::ROUND
         },
     );
     let grey = fur(pal::HAIR_GREY);
     brow(
         &mut m,
-        vec3(0.092, 1.713, 0.205),
-        0.068,
-        0.021,
-        -0.10,
+        vec3(0.076, 1.722, 0.190),
+        0.058,
+        0.020,
+        -0.42,
         0.012,
         grey.joint(HEAD),
     );
     brow(
         &mut m,
-        vec3(-0.095, 1.728, 0.200),
-        0.072,
-        0.022,
-        0.38,
+        vec3(-0.078, 1.732, 0.188),
+        0.060,
+        0.021,
+        0.48,
         0.016,
         grey.joint(HEAD),
     );
@@ -223,21 +225,19 @@ pub fn gardener() -> Mesh {
         &face,
         rig,
         Mouth {
-            half: 0.062,
-            tall: 0.020,
-            smile: -0.012,
-            lip: skin.mix(pal::BLUSH, 0.6),
-            teeth: &[(-0.3, 0.026, 0.018, true)],
+            half: 0.042,
+            smile: -0.010,
+            ..Mouth::LINE
         },
     );
     // A straw in the corner of the mouth, and a grey plait down the back.
     m.limb(
         &[
-            (vec3(0.045, 1.452, 0.185), 0.007),
+            (vec3(0.036, 1.460, 0.175), 0.007),
             (vec3(0.14, 1.43, 0.29), 0.007),
         ],
         4,
-        fur(pal::SOIL_SAND).joint(MOUTH),
+        fur(pal::SOIL_SAND).joint(HEAD),
     );
     m.ball(
         vec3(0.0, 1.62, -0.055),
@@ -316,7 +316,7 @@ pub fn gardener() -> Mesh {
         toward(out),
         HALF,
         (2, 8),
-        cloth(pal::WOOD_DARK).joint(SWAY),
+        paint(pal::WOOD_DARK).joint(SWAY),
     );
     m.transform_from(
         from,
@@ -329,7 +329,7 @@ pub fn gardener() -> Mesh {
     let sleeve = Sleeve {
         r: (0.066, 0.056, 0.064),
         long: 0.30,
-        cloth: cloth(shirt),
+        cloth: paint(shirt),
         cuff: shirt.shade(0.85),
         skin: paint(skin),
         wrist: 0.036,
@@ -341,7 +341,7 @@ pub fn gardener() -> Mesh {
             rig.grip(i),
             i,
             0.98,
-            if i == 0 { 0.55 } else { 1.0 },
+            if i == 0 { 0.8 } else { 1.0 },
             paint(skin).joint(FORE[i]),
         );
         leg(&mut m, rig, i, (0.092, 0.075), cloth(denim), &|_| denim);

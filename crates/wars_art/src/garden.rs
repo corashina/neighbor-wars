@@ -4,6 +4,12 @@
 //! uneven elsewhere. Tall things keep to the back and the left, so the usual
 //! camera at the front right always sees the house.
 
+mod between;
+mod ways;
+
+pub use between::Between;
+pub use ways::Way;
+
 use crate::characters::shape::Sculpt;
 use crate::house::kit::{blossom, noise, rail, slab};
 use crate::mesh::{Grain, Material, Mesh, Rng, Surface, box_corners};
@@ -11,6 +17,7 @@ use crate::palette::{self, Rgb};
 use glam::{Affine3A, EulerRot, FloatExt, Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 use std::ops::Range;
+use ways::Walk;
 
 const fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
@@ -44,6 +51,9 @@ fn ease(a: f32, b: f32, x: f32) -> f32 {
 
 /// Half the width of the gap in the front fence.
 const GATE: f32 = 1.5;
+
+/// Lawn between the fence in the middle and your own stones, in metres.
+const YOUR_LAWN: f32 = 2.7;
 
 /// What encloses the garden.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +96,12 @@ pub struct Grounds {
     /// Width of a stripe in metres.
     pub stripe: f32,
     pub path: Rgb,
+    /// What the way from the door to the fence is made of.
+    pub way: Way,
+    /// Where the front door is: x and z. Without one, the way starts near the middle of the house.
+    pub door: Option<[f32; 2]>,
+    /// The low fence between the gardens. The one of the neighbour counts.
+    pub between: Between,
     /// Share of the usual tufts and flowers.
     pub plants: f32,
     pub fence: Fence,
@@ -106,6 +122,9 @@ impl Default for Grounds {
             ),
             stripe: 1.25,
             path: palette::PATH_STONE,
+            way: Way::default(),
+            door: None,
+            between: Between::default(),
             plants: 1.0,
             fence: Fence::Pickets(palette::TRIM_CREAM),
             trees: Trees::Leafy,
@@ -142,6 +161,7 @@ struct Plot {
     flat: bool,
     /// A fence with a gate stands in front. Without it, the garden ends at the neighbour's.
     gate: bool,
+    walk: Walk,
 }
 
 impl Plot {
@@ -154,6 +174,12 @@ impl Plot {
             hd: house.1 * 0.5,
             flat,
             gate: true,
+            walk: Walk {
+                way: Way::Stones,
+                door: -0.06 * house.0,
+                from: house.1 * 0.5,
+                to: half.1 + 0.4,
+            },
         }
     }
 
@@ -171,23 +197,26 @@ impl Plot {
 
     /// Grass colour, worn and trodden near the path, lusher in patches.
     fn wear(&self, tone: Rgb, path: Rgb, x: f32, z: f32) -> Rgb {
-        let worn = 0.35
-            * (1.0 - (x - self.path_x(z)).abs() / 1.3).clamp(0.0, 1.0)
-            * ease(self.hd - 0.5, self.hd + 0.5, z);
+        let (color, most) = self.walk.worn(path, z);
+        let near = 1.0 - (x - self.path_x(z)).abs() / (self.walk.half_width() + 0.75);
+        let worn =
+            (most * near.clamp(0.0, 1.0) * ease(self.walk.from - 0.5, self.walk.from + 0.5, z))
+                .min(0.9)
+                * ease(self.walk.to + 0.8, self.walk.to, z);
         let lush = 0.12 * (x * 0.31 + 0.7).sin() * (z * 0.37).cos();
-        tone.shade(1.0 + lush).mix(path, worn)
+        tone.shade(1.0 + lush).mix(color, worn)
     }
 
     /// Middle of the path at depth `z`.
     fn path_x(&self, z: f32) -> f32 {
-        let t = ((z - self.hd) / (self.hz - self.hd)).clamp(0.0, 1.0);
-        -0.12 * self.hw * (1.0 - t) + 0.45 * (t * PI).sin() * (t * 5.0).cos()
+        self.walk.x(z)
     }
 
     /// Whether something at a point would stand on the house or the path.
     fn taken(&self, x: f32, z: f32, by: f32) -> bool {
         let house = x.abs() < self.hw + by && z.abs() < self.hd + by && self.hw > 0.0;
-        house || (z > self.hd - 0.3 && (x - self.path_x(z)).abs() < 0.55 + by)
+        let walk = self.walk.from - 0.3..self.walk.to + 0.3;
+        house || walk.contains(&z) && (x - self.path_x(z)).abs() < self.walk.half_width() + by
     }
 }
 
@@ -243,10 +272,28 @@ impl Lot<'_> {
     }
 
     fn plot(&self, half: (f32, f32)) -> Plot {
+        let plot = Plot::new((half.0, self.middle.abs()), self.house, true);
+        let [door, from] = self
+            .grounds
+            .door
+            .unwrap_or([plot.walk.door, plot.walk.from]);
+        // Your own stones end where you stand when a fight starts, and only the neighbour has a way
+        // that says who they are.
+        let (way, to) = if self.turned() {
+            (Way::Stones, plot.hz - YOUR_LAWN)
+        } else {
+            (self.grounds.way, plot.hz - 0.3)
+        };
         Plot {
             back: half.1 - self.middle.abs(),
             gate: false,
-            ..Plot::new((half.0, self.middle.abs()), self.house, true)
+            walk: Walk {
+                way,
+                door,
+                from,
+                to,
+            },
+            ..plot
         }
     }
 }
@@ -310,13 +357,14 @@ pub fn surroundings(half: (f32, f32), lots: &[Lot], fence_height: f32) -> Surrou
     }
     let mut middle = Parts::default();
     let end = half.0 - 0.35;
-    let color = palette::TRIM_CREAM;
+    let theirs = lots.iter().find(|lot| !lot.turned());
+    let between = theirs.map_or_else(Between::default, |lot| lot.grounds.between);
     fence_run(
         &mut middle,
         v(-end, 0.0, 0.0),
         v(end, 0.0, 0.0),
         90,
-        |a, b, seed| picket_fence(a, b, fence_height, color, seed),
+        |a, b, seed| between.length(a, b, fence_height, seed),
     );
     place(&mut all, &middle, Affine3A::IDENTITY);
     all
@@ -396,7 +444,7 @@ impl Turf {
 fn dressing(p: &Plot, grounds: &Grounds) -> Parts {
     let mut rng = Rng::new(77);
     let mut m = Parts::default();
-    path(&mut m, p, grounds, &mut rng);
+    ways::lay(&mut m, p, grounds);
     grass(&mut m, p, grounds, &mut rng);
     scatter(&mut m, p, grounds);
     fence_around(&mut m, p, grounds.fence);
@@ -448,7 +496,8 @@ fn planted(p: &Plot, grounds: &Grounds) -> Vec<Planted> {
         Trees::Clipped => clipped(h * 0.75, lollipop),
     };
     // Trees and hedges: behind the house and on its left.
-    put(grow(4.6, 1, false), -w + 0.6, -h + 0.4, 0.4);
+    // Far enough from the fence that a person fits between.
+    put(grow(4.6, 1, false), -w + 0.9, -h + 0.4, 0.4);
     put(grow(3.5, 2, true), w - 0.4, -h + 0.2, 1.0);
     put(grow(3.9, 3, false), -w + 0.2, front * 0.12, 2.0);
     if w > 10.7 {
@@ -560,55 +609,6 @@ fn lawn(p: &Plot) -> Mesh {
         }
     }
     m
-}
-
-/// Stepping stones, none of them quite in line.
-fn path(parts: &mut Parts, p: &Plot, grounds: &Grounds, rng: &mut Rng) {
-    let mut z = p.hd + 0.45;
-    let mut i = 0;
-    while z < p.hz + 0.4 {
-        let (rx, rz) = (rng.range(0.42, 0.56), rng.range(0.24, 0.31));
-        let x = p.path_x(z) + 0.1 * if i % 2 == 0 { 1.0 } else { -1.0 };
-        let y = p.height(x, z);
-        parts.start(x, z);
-        let m = &mut parts.mesh;
-        let turn = rng.range(-0.3, 0.3);
-        let c = Surface::new(
-            grounds
-                .path
-                .mix(palette::CONCRETE, rng.unit() * 0.5)
-                .shade(rng.range(0.92, 1.1)),
-            Material::Grit,
-        );
-        const N: usize = 11;
-        let wobble: [f32; N] = std::array::from_fn(|_| rng.range(0.93, 1.06));
-        let ring = |m: &mut Mesh, k: f32, h: f32, up: f32| -> [u32; N] {
-            std::array::from_fn(|q| {
-                let (s, co) = (q as f32 / N as f32 * TAU).sin_cos();
-                let d =
-                    Quat::from_rotation_y(turn) * v(co * rx * wobble[q], 0.0, s * rz * wobble[q]);
-                m.vertex(
-                    v(x, y + h, z) + d * k,
-                    d.normalize() * (1.0 - up) + Vec3::Y * up,
-                    c,
-                )
-            })
-        };
-        let hub = m.vertex(v(x, y + 0.062, z), Vec3::Y, c);
-        let (top, rim, low) = (
-            ring(m, 0.84, 0.058, 1.0),
-            ring(m, 1.0, 0.025, 0.25),
-            ring(m, 1.02, -0.04, 0.0),
-        );
-        for a in 0..N {
-            let b = (a + 1) % N;
-            m.tri(hub, top[b], top[a]);
-            m.quad(top[a], top[b], rim[b], rim[a]);
-            m.quad(rim[a], rim[b], low[b], low[a]);
-        }
-        z += rz * 2.0 + rng.range(0.1, 0.2);
-        i += 1;
-    }
 }
 
 /// Tufts, daisies and tulips, thickest along the fence and the house.
@@ -1178,6 +1178,11 @@ pub fn clipped(h: f32, balls: bool) -> Mesh {
 
 /// Wonky picket fence from `a` to `b`; pickets vary, lean and sometimes miss.
 pub fn picket_fence(a: Vec3, b: Vec3, h: f32, color: Rgb, seed: u32) -> Mesh {
+    pickets(a, b, h, color, seed, |_| false)
+}
+
+/// The same without the pickets that are `gone`, counted from `a`.
+fn pickets(a: Vec3, b: Vec3, h: f32, color: Rgb, seed: u32, gone: impl Fn(i32) -> bool) -> Mesh {
     let mut m = Mesh::new();
     let len = (b - a).length();
     let along = (b - a) / len;
@@ -1211,7 +1216,7 @@ pub fn picket_fence(a: Vec3, b: Vec3, h: f32, color: Rgb, seed: u32) -> Mesh {
     let worn = color.mix(palette::CLOUD, 0.5);
     for i in 0..n {
         let r = |k: i32| noise(seed, i, k);
-        if r(0) < 0.03 {
+        if r(0) < 0.03 || gone(i) {
             continue;
         }
         let base = a + along * (len * (i as f32 + 0.5) / n as f32);
@@ -1904,6 +1909,42 @@ mod tests {
                 m.triangle_count()
             );
             sound("garden", &m);
+        }
+    }
+
+    #[test]
+    fn fences_and_ways_are_sound() {
+        use Between::*;
+        let looks = [
+            (Pickets, Way::Stones),
+            (Patched, Way::Unfinished),
+            (Logs, Way::Slices),
+            (Bricks, Way::Bricks),
+            (Wire, Way::Slabs),
+            (Driftwood, Way::Planks),
+            (Trellis, Way::Gravel),
+            (Aerial, Way::Chequer),
+            (Farm, Way::Ruts),
+            (Cables, Way::Plates),
+            (Balusters, Way::Drive),
+        ];
+        for (between, way) in looks {
+            let mut fence = Parts::default();
+            fence_run(
+                &mut fence,
+                v(-12.65, 0.0, 0.0),
+                v(12.65, 0.0, 0.0),
+                90,
+                |a, b, seed| between.length(a, b, 1.2, seed),
+            );
+            sound(&format!("{between:?}"), &fence.mesh);
+            let mut p = Plot::new((13.0, 12.0), (10.0, 8.0), true);
+            p.walk.way = way;
+            let mut path = Parts::default();
+            ways::lay(&mut path, &p, &Grounds::default());
+            sound(&format!("{way:?}"), &path.mesh);
+            let count = [&fence, &path].map(|p| p.mesh.triangle_count());
+            println!("{between:?} and {way:?}: {count:?} triangles");
         }
     }
 }

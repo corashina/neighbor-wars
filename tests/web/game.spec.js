@@ -74,13 +74,15 @@ test("a browser without WebGL2 gets a clear message", async ({ page, problems })
 });
 
 test("the download stays small", () => {
-  const files = readdirSync(dist, { recursive: true, withFileTypes: true });
-  const bytes = files
-    .filter((file) => file.isFile())
-    .map((file) => gzipSync(readFileSync(join(file.parentPath, file.name))).length)
-    .reduce((sum, size) => sum + size, 0);
-  report("download, compressed", bytes / 1024, budgets.downloadKB, "KB");
-  expect(bytes / 1024).toBeLessThan(budgets.downloadKB);
+  const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((file) => file.isFile());
+  const size = (files) =>
+    files.reduce((sum, file) => sum + gzipSync(readFileSync(join(file.parentPath, file.name))).length, 0) / 1024;
+  const all = size(files);
+  report("download, compressed", all, budgets.downloadKB, "KB");
+  expect(all).toBeLessThan(budgets.downloadKB);
+  const menus = size(files.filter((file) => /[\\/](pictures|fonts)\b/.test(file.parentPath)));
+  report("pictures and letters of the menus", menus, budgets.menuPicturesKB, "KB");
+  expect(menus).toBeLessThan(budgets.menuPicturesKB);
 });
 
 test("the first frame appears quickly on ordinary broadband", async ({ page }) => {

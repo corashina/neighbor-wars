@@ -1,4 +1,4 @@
-import { FIRST, NO_FRAME_LIMIT, PROGRESS, attack, checkFrameWork, expect, startFight, startTiming, state, steadyFrames, test } from "./fixtures.js";
+import { NO_FRAME_LIMIT, PROGRESS, attack, checkFrameWork, expect, startFight, startTiming, state, steadyFrames, test } from "./fixtures.js";
 
 test.use(NO_FRAME_LIMIT);
 
@@ -31,7 +31,8 @@ test("a player who throws rocks and calls planes wins, and the win is saved", as
   expect((await saved()).money).toBeGreaterThan(0);
   await page.reload();
   await page.getByRole("button", { name: "Pick a house" }).click();
-  const open = page.locator(".lot:not([aria-disabled])");
+  const open = page.locator(".picket:not([data-locked])");
   await expect(open).toHaveCount(2);
-  await expect(open.first()).toContainText(FIRST);
+  await expect(open.first()).toHaveAttribute("data-house", "garden_shed");
+  await expect(open.first()).toHaveAttribute("aria-label", /Flattened/);
 });

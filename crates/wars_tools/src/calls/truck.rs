@@ -6,7 +6,7 @@ use super::{
     vehicle::{Lane, Stage, Vehicle},
 };
 use crate::{
-    Context, Effect, Input, Item, Model, Moment, Order, Part, Person, STEP, Solid, Threat,
+    Context, Effect, Input, Item, Model, Moment, Order, Part, Person, STEP, Solid, Threat, World,
 };
 
 /// Seconds from the call until it stops, from then until the water flows, and of water.
@@ -32,9 +32,9 @@ const WAVE: f32 = 0.07;
 /// Places to stop beside the marked one, in metres towards the fence.
 const TRIES: [f32; 4] = [0.0, 3.0, 6.0, 9.0];
 
-/// The water lands at most this far from the middle along x, and between these distances from the
-/// fence, in metres. So the mud always gets below a room of the house.
-const ASIDE: f32 = 8.0;
+/// The water lands at most this far beside the house, and between these distances from the fence, in
+/// metres. So the mud always gets below a room of the house.
+const ASIDE: f32 = 3.0;
 const DEEP: [f32; 2] = [5.0, 19.0];
 
 /// Turns the ground to mud, so that the house above it sinks.
@@ -67,8 +67,9 @@ impl WaterTruck {
 }
 
 /// The closest place on the lawn from where water runs below the house of `side`.
-fn beside_house(side: Owner, mark: Vec3) -> Vec3 {
-    let x = mark.x.clamp(-ASIDE, ASIDE);
+fn beside_house(side: Owner, mark: Vec3, world: &dyn World) -> Vec3 {
+    let aside = world.width(side) + ASIDE;
+    let x = mark.x.clamp(-aside, aside);
     let deep = (mark.z * side.sign()).clamp(DEEP[0], DEEP[1]);
     Vec3::new(x, 0.0, deep * side.sign())
 }
@@ -77,8 +78,8 @@ impl Visit for WaterTruck {
     const ITEM: Item = Item::WaterTruck;
 
     fn new(_caller: &Person, mark: Vec3, cx: &mut Context) -> Self {
-        let mark = beside_house(cx.owner.other(), mark);
-        let lane = Lane::new(cx.owner, mark, cx.traffic);
+        let mark = beside_house(cx.owner.other(), mark, cx.world);
+        let lane = Lane::new(cx.owner, mark, cx);
         let toward_fence = cx.owner.sign();
         // It stops where the house is not in the way of the jet.
         let options = TRIES.map(|aside| {

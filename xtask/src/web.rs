@@ -43,6 +43,13 @@ pub fn build(root: &Path, package: &str) -> Result<()> {
         fs::remove_dir_all(&out)?;
     }
     copy_folder(&page, &out)?;
+    if package == "wars_ui_viewer" {
+        // It shows the menus of the game, which need these.
+        for folder in ["fonts", "pictures"] {
+            let from = root.join("crates/wars_app/web").join(folder);
+            copy_folder(&from, &out.join(folder))?;
+        }
+    }
 
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
         .map_or_else(|| root.join("target"), |folder| root.join(folder));

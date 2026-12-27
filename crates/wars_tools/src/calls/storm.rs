@@ -85,8 +85,11 @@ const fn plan(kind: StormKind) -> Plan {
     }
 }
 
-/// It never goes farther from the middle of the plot along x, in metres.
-const WIDE: f32 = 10.0;
+/// It never goes farther than this beside the house along x, in metres.
+const WIDE: f32 = 5.0;
+
+/// The marked place is at most this far beside the house, in metres.
+const BESIDE: f32 = 1.6;
 
 // ---- Thundercloud
 
@@ -121,8 +124,8 @@ const LAST_ONES: f32 = 1.0;
 // ---- Tornado
 
 /// It walks past the house from one side to the other, this far from the middle at both ends, in
-/// metres.
-const BESIDE: f32 = 6.6;
+/// metres. Of a wide house, it passes the part that was marked.
+const PASSES: f32 = 6.6;
 /// It sways by so many metres to the front and back, and so many times on its way.
 const SWAYS: f32 = 1.1;
 const TURNS: f32 = 1.5;
@@ -185,6 +188,8 @@ struct Visit {
     /// The marked place on the lawn, and the way that a tornado walks along x: 1 or -1.
     mark: Vec3,
     way: f32,
+    /// How far the house reaches from the middle of the plot along x.
+    wide: f32,
     age: f32,
     bolt: Option<(Vec3, f32)>,
     /// How far leaf blowers have pushed the tornado, and for how many seconds they have blown.
@@ -219,14 +224,15 @@ impl Visit {
         let swing = |times: f32| libm::sinf((share * 2.0 - 1.0) * std::f32::consts::PI * times);
         let to = match self.kind {
             StormKind::Tornado => {
-                let x = self.way * BESIDE * (2.0 * share - 1.0);
+                let x = self.mark.x + self.way * PASSES * (2.0 * share - 1.0);
                 Vec3::new(x, 0.0, self.mark.z + swing(TURNS) * SWAYS) + self.pushed
             }
             StormKind::Cyclone => self.mark + Vec3::X * self.way * swing(1.0) * DRIFTS,
             StormKind::Thunder | StormKind::Hail => self.mark,
         };
         let deep = (to.z * self.side.sign()).clamp(plan.deep[0], plan.deep[1]);
-        Vec3::new(to.x.clamp(-WIDE, WIDE), 0.0, deep * self.side.sign())
+        let wide = self.wide + WIDE;
+        Vec3::new(to.x.clamp(-wide, wide), 0.0, deep * self.side.sign())
     }
 
     fn works(&self) -> bool {
@@ -510,13 +516,19 @@ impl WeatherService {
         }
         let (side, plan) = (cx.owner.other(), plan(self.kind));
         let deep = (mark.z * side.sign()).clamp(plan.deep[0], plan.deep[1]);
+        let wide = cx.world.width(side);
+        let aside = match self.kind {
+            StormKind::Tornado => (wide + BESIDE - PASSES).max(0.0),
+            _ => wide + BESIDE,
+        };
         self.visit = Some(Visit {
             id: cx.new_id(),
             kind: self.kind,
             item: self.item,
             side,
-            mark: Vec3::new(mark.x.clamp(-BESIDE, BESIDE), 0.0, deep * side.sign()),
+            mark: Vec3::new(mark.x.clamp(-aside, aside), 0.0, deep * side.sign()),
             way: if cx.roll() < 0.5 { 1.0 } else { -1.0 },
+            wide,
             age: 0.0,
             bolt: None,
             pushed: Vec3::ZERO,

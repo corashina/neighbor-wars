@@ -547,8 +547,9 @@ impl Sim {
         self.house.shelter(owner, on);
     }
 
-    /// Share of a house that has come down, from 0 to 1. Footings do not count. It goes down a little
-    /// when planks close a hole, see [`Sim::patch`].
+    /// Share of a house that has come down, from 0 to 1. Footings do not count, and floors on
+    /// the ground count for little. It goes down a little when planks close a hole, see
+    /// [`Sim::patch`].
     #[must_use]
     pub fn damage_share(&self, owner: Owner) -> f32 {
         self.house.damage_share[owner.index()]
@@ -621,6 +622,21 @@ impl Sim {
     #[must_use]
     pub fn rooms(&self) -> &[RoomState] {
         &self.house.rooms
+    }
+
+    /// The ground below the buildings of a house, as the lowest and highest corner of each room there.
+    #[must_use]
+    pub fn grounds(&self, owner: Owner) -> Vec<(Vector, Vector)> {
+        let own = self.rooms().iter().filter(|room| room.owner == owner);
+        own.filter(|room| room.min.y < 1.0 && !room.id.ends_with(".stack"))
+            .map(|room| (room.min, room.max.with_y(room.min.y)))
+            .collect()
+    }
+
+    /// From the middle of the plot to its sides, in metres.
+    #[must_use]
+    pub fn edge(&self) -> f32 {
+        -self.soil.origin().x
     }
 
     /// The room that a point is in, as an index in [`Sim::rooms`]. Fallen rooms count too.

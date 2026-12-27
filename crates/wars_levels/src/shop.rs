@@ -9,6 +9,7 @@ use crate::Campaign;
 pub struct Neighbour {
     /// Id of their house.
     pub house: String,
+    /// What everybody on the street calls them.
     pub who: String,
     /// Id of the tool they like best. Beating them puts it into the shop.
     pub favourite: String,
@@ -16,8 +17,14 @@ pub struct Neighbour {
     /// file may name tools that the game does not have yet.
     #[serde(default)]
     pub brings: Vec<String>,
-    /// A hint at their weak point.
-    pub hint: String,
+    /// What they have against the player, before the first rock flies.
+    pub quarrel: String,
+    /// What they say before a fight, in their own words. It gives their weak point away.
+    pub says: String,
+    /// What they say when their house is down.
+    pub beaten: String,
+    /// What they say when the player's house is down.
+    pub gloats: String,
 }
 
 /// Everything the shop sells.
@@ -193,8 +200,13 @@ pub(crate) fn shop_problems(campaign: &Campaign) -> Vec<String> {
         if !one.brings.contains(&one.favourite) {
             found.push(format!("{}: leaves the favourite tool at home", one.house));
         }
-        if one.hint.chars().count() > 60 {
-            found.push(format!("{}: the hint is too long", one.house));
+        for words in [&one.quarrel, &one.says, &one.beaten, &one.gloats] {
+            if words.chars().count() > 75 {
+                found.push(format!(
+                    "{}: too long to read at a glance: {words}",
+                    one.house
+                ));
+            }
         }
     }
     found

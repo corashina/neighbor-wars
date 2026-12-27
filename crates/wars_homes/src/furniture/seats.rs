@@ -38,8 +38,12 @@ fn arm(s: Shape, x: f32, (w, top, d): (f32, f32, f32), c: Rgb) -> Shape {
     .ball(front + Vec3::Z * 0.02, 0.022, shiny(p::MONEY))
 }
 
-pub fn sofa(w: f32, c: Rgb) -> Item {
-    let arm_w = 0.2;
+/// Width of an arm.
+const ARM: f32 = 0.2;
+
+/// A sofa or an armchair that nobody has thrown anything onto.
+pub fn bare_sofa(w: f32, c: Rgb) -> Shape {
+    let arm_w = ARM;
     let inner = w - 2.0 * arm_w;
     let seats = (inner / 0.62).round().max(1.0);
     let mut s = Shape::new()
@@ -93,6 +97,13 @@ pub fn sofa(w: f32, c: Rgb) -> Item {
                 0.0,
             );
     }
+    s
+}
+
+pub fn sofa(w: f32, c: Rgb) -> Item {
+    let arm_w = ARM;
+    let inner = w - 2.0 * arm_w;
+    let mut s = bare_sofa(w, c);
     s = thrown(s, v(-inner * 0.36, 0.66, 0.0), p::WALL_BUTTER, 0.3);
     if w > 1.5 {
         s = thrown(

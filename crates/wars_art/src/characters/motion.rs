@@ -342,7 +342,7 @@ fn homeowner(action: Action, t: f32) -> [Turn; MAX_JOINTS] {
     let mut gaze = 0.0;
     match action {
         Action::Idle => {
-            // One fist on the hip, scratching the belly, bare toes tapping.
+            // The belly goes first. One hand scratches it and the other the neck, and the toes tap.
             let look = keys(
                 phase(t, 7.0),
                 &[
@@ -357,10 +357,9 @@ fn homeowner(action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                 ],
             );
             s.shift = vec3(-0.03 + 0.015 * wave(t, 5.2, 0.0), 0.0, 0.0);
-            s.lean = vec3(0.02, 0.0, 0.05 + 0.02 * wave(t, 5.2, 0.0));
+            s.lean = vec3(-0.12, 0.0, 0.05 + 0.02 * wave(t, 5.2, 0.0));
             s.stretch = 1.0 + 0.012 * breath;
-            s.head = vec3(0.02 + 0.02 * breath + look[1], look[0], -0.05);
-            hip(&mut s);
+            s.head = vec3(0.12 + 0.02 * breath + look[1], 0.5 * look[0], -0.10);
             let itch = key(
                 phase(t, 3.5),
                 &[(0.0, 0.0), (0.45, 0.0), (0.55, 1.0), (0.9, 1.0), (1.0, 0.0)],
@@ -375,6 +374,12 @@ fn homeowner(action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                 Vec3::Y,
             );
             s.elbows[0] = vec3(1.0, -0.3, -0.5);
+            let rub = 0.025 * (1.0 - itch) * wave(t, 0.40, 0.0);
+            let nape = vec3(-0.255, 1.40 + rub, -0.13);
+            if let Hand::Free { at, grip } = on_head(&s, rig, nape, vec3(0.3, 1.0, 0.0)) {
+                carry(&mut s, at, Vec3::ZERO, grip);
+            }
+            s.elbows[1] = vec3(1.0, 0.35, -0.1);
             let tap = key(
                 phase(t, 0.9),
                 &[
@@ -386,7 +391,7 @@ fn homeowner(action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                 ],
             );
             s.feet[1].pitch = tap.min(0.0);
-            gaze = look[0];
+            gaze = 0.5 * look[0];
         }
         Action::Walk => {
             let p = phase(t, 0.94);
@@ -466,80 +471,99 @@ struct Manner {
     grips: [Vec3; 2],
     /// Which hands stay there on a walk.
     busy: [bool; 2],
+    /// Where the elbows point then, given for the left side.
+    elbows: [Vec3; 2],
     /// Now and then the left hand shakes this far.
     fidget: Vec3,
+    /// How often they look about, in seconds for one round, and how far. 1 is usual.
+    gaze: (f32, f32),
 }
 
 const HIP: Vec3 = vec3(0.0, -0.35, 1.0);
+/// Elbows out to the side and back.
+const AKIMBO: Vec3 = vec3(1.0, -0.1, -0.7);
 
 fn manner(kind: Kind) -> Manner {
     match kind {
-        // Thumbs behind the straps, one heavy step after the other.
+        // Bent under the load, a fist around each strap.
         Kind::Camper => Manner {
             rig: &CAMPER,
             walk: [1.30, 0.17, 0.07, 0.022, 0.16],
-            stoop: 0.12,
+            stoop: 0.22,
             loose: 1.0,
-            hands: [vec3(0.185, 0.80, 0.335); 2],
-            grips: [Vec3::Y; 2],
+            hands: [vec3(0.180, 0.90, 0.265); 2],
+            grips: [vec3(-0.5, 1.0, 0.0); 2],
             busy: [true; 2],
-            fidget: vec3(0.0, 0.02, 0.0),
+            elbows: [vec3(0.55, -1.0, -0.1); 2],
+            fidget: Vec3::ZERO,
+            gaze: (11.0, 0.6),
         },
-        // Shuffles with a hand on the sore back.
+        // Both hands on the back, on a walk too.
         Kind::Pensioner => Manner {
             rig: &PENSIONER,
             walk: [0.70, 0.075, 0.025, 0.008, 0.07],
-            stoop: 0.10,
+            stoop: 0.16,
             loose: 0.8,
-            hands: [vec3(0.17, 0.62, -0.27), vec3(0.20, 0.72, 0.36)],
-            grips: [vec3(-1.0, 0.0, 0.0), Vec3::Y],
-            busy: [true, false],
-            fidget: vec3(0.0, 0.03, 0.0),
+            hands: [vec3(0.120, 0.66, -0.265), vec3(0.120, 0.63, -0.265)],
+            grips: [vec3(-1.0, 0.0, 0.0); 2],
+            busy: [true; 2],
+            elbows: [vec3(1.0, -0.2, 0.0); 2],
+            fidget: Vec3::ZERO,
+            gaze: (6.6, 0.0),
         },
-        // Can not stand still for a moment.
+        // Can not stand still for a moment. Waits for a ball like somebody in a goal.
         Kind::DogOwner => Manner {
             rig: &DOG_OWNER,
             walk: [0.80, 0.26, 0.15, 0.040, 0.09],
             stoop: 0.0,
             loose: 2.6,
-            hands: [vec3(0.345, 0.76, 0.06); 2],
-            grips: [HIP; 2],
+            hands: [vec3(0.440, 0.98, 0.260); 2],
+            grips: [vec3(-1.0, 0.2, 0.0); 2],
             busy: [false; 2],
+            elbows: [vec3(0.5, -1.0, -0.2); 2],
             fidget: Vec3::ZERO,
+            gaze: (2.9, 1.5),
         },
-        // Hips first, everything else later.
+        // Hips first, everything else later. The arms are too heavy to do anything.
         Kind::Surfer => Manner {
             rig: &SURFER,
             walk: [1.25, 0.30, 0.10, 0.030, 0.15],
             stoop: -0.10,
             loose: 1.4,
-            hands: [vec3(0.31, 0.78, 0.09), vec3(0.24, 0.92, 0.16)],
-            grips: [vec3(-0.2, 0.0, 1.0), HIP],
+            hands: [vec3(0.285, 0.67, 0.10), vec3(0.290, 0.66, 0.06)],
+            grips: [vec3(-0.6, 0.0, 1.0), vec3(-0.3, 0.0, 1.0)],
             busy: [false; 2],
-            fidget: vec3(0.05, 0.05, 0.03),
+            elbows: [vec3(0.4, 0.0, -1.0); 2],
+            fidget: Vec3::ZERO,
+            gaze: (6.6, 0.0),
         },
+        // Holds his chin, and one hand holds that arm.
         Kind::Gardener => Manner {
             rig: &GARDENER,
             walk: [1.15, 0.27, 0.12, 0.022, 0.07],
             stoop: 0.05,
             loose: 1.2,
-            hands: [vec3(0.235, 0.86, 0.02), vec3(0.150, 1.09, 0.31)],
-            grips: [HIP, Vec3::Y],
+            hands: [vec3(0.050, 1.345, 0.200), vec3(-0.110, 1.00, 0.285)],
+            grips: [vec3(-1.0, 0.4, 0.0), Vec3::Y],
             busy: [false, true],
-            fidget: Vec3::ZERO,
+            elbows: [vec3(0.35, -1.0, 0.35), vec3(1.0, -0.6, -0.2)],
+            fidget: vec3(0.0, 0.012, 0.0),
+            gaze: (9.0, 0.5),
         },
-        // Holds the quilt together, and would rather sit.
+        // Holds the quilt shut below the chin, and would rather sit.
         Kind::TvFan => Manner {
             rig: &TV_FAN,
             walk: [0.95, 0.10, 0.035, 0.012, 0.10],
-            stoop: 0.08,
+            stoop: 0.12,
             loose: 1.0,
-            hands: [vec3(0.075, 0.84, 0.32), vec3(0.075, 0.79, 0.34)],
+            hands: [vec3(0.055, 0.905, 0.285), vec3(0.060, 0.835, 0.300)],
             grips: [vec3(-0.6, 1.0, 0.0); 2],
             busy: [true; 2],
-            fidget: vec3(0.02, 0.0, 0.01),
+            elbows: [vec3(0.8, -1.0, 0.0); 2],
+            fidget: Vec3::ZERO,
+            gaze: (6.6, 0.0),
         },
-        // Rocks on the heels, thumbs behind the straps.
+        // One thumb behind the strap. The other hand keeps the hen where she is.
         Kind::Farmer => Manner {
             rig: &FARMER,
             walk: [1.05, 0.21, 0.13, 0.030, 0.17],
@@ -548,18 +572,22 @@ fn manner(kind: Kind) -> Manner {
             hands: [vec3(0.195, 0.98, 0.375); 2],
             grips: [Vec3::Y; 2],
             busy: [false; 2],
-            fidget: vec3(0.0, 0.02, 0.0),
+            elbows: [vec3(1.0, 0.0, -0.3), AKIMBO],
+            fidget: Vec3::ZERO,
+            gaze: (4.4, 0.8),
         },
-        // Chest out, on toes that hardly touch the ground.
+        // The nose up and one hand held out, for whatever people bring him.
         Kind::Millionaire => Manner {
             rig: &MILLIONAIRE,
             walk: [0.92, 0.20, 0.12, 0.020, 0.13],
             stoop: -0.08,
             loose: 1.0,
-            hands: [vec3(0.300, 0.73, 0.05), vec3(0.13, 1.06, 0.40)],
-            grips: [HIP, Vec3::Y],
-            busy: [true, false],
+            hands: [vec3(0.640, 0.985, 0.230), vec3(0.300, 0.73, 0.05)],
+            grips: [vec3(0.3, 0.0, -1.0), HIP],
+            busy: [false; 2],
+            elbows: [vec3(0.1, -1.0, -0.3), AKIMBO],
             fidget: Vec3::ZERO,
+            gaze: (9.0, 0.5),
         },
         // Slow, stiff steps. Strokes his beard while he thinks about the target.
         Kind::Grandpa => Manner {
@@ -570,7 +598,9 @@ fn manner(kind: Kind) -> Manner {
             hands: [vec3(0.10, 1.02, 0.44), vec3(0.225, 0.83, 0.02)],
             grips: [Vec3::Y, HIP],
             busy: [false, true],
+            elbows: [AKIMBO; 2],
             fidget: vec3(0.0, 0.05, 0.0),
+            gaze: (6.6, 1.0),
         },
         // Skips along. Both hands behind the head, as if nothing could go wrong.
         Kind::Son => Manner {
@@ -581,7 +611,9 @@ fn manner(kind: Kind) -> Manner {
             hands: [vec3(0.10, 0.99, -0.16); 2],
             grips: [Vec3::Y; 2],
             busy: [false; 2],
+            elbows: [AKIMBO; 2],
             fidget: Vec3::ZERO,
+            gaze: (6.6, 1.0),
         },
         // You stand ready for the next throw.
         Kind::Player => Manner {
@@ -592,19 +624,32 @@ fn manner(kind: Kind) -> Manner {
             hands: [vec3(0.30, 0.72, 0.10); 2],
             grips: [Vec3::Z; 2],
             busy: [false; 2],
+            elbows: [AKIMBO; 2],
             fidget: Vec3::ZERO,
+            gaze: (6.6, 1.0),
         },
-        // A proper waddle, and a pat on the belly.
+        // A proper waddle. Stands like somebody in a duel, both hands ready beside the hips.
         _ => Manner {
             rig: &PEST,
             walk: [0.72, 0.12, 0.08, 0.022, 0.24],
-            stoop: 0.0,
+            stoop: 0.10,
             loose: 1.4,
-            hands: [vec3(0.30, 0.68, 0.49), vec3(0.50, 0.62, 0.10)],
-            grips: [Vec3::Y, HIP],
+            hands: [vec3(0.605, 0.53, 0.17), vec3(0.600, 0.52, 0.15)],
+            grips: [vec3(-0.5, 0.0, 1.0); 2],
             busy: [false; 2],
-            fidget: vec3(0.02, 0.0, 0.05),
+            elbows: [vec3(1.0, 0.3, -0.5); 2],
+            fidget: vec3(0.0, 0.015, 0.02),
+            gaze: (8.5, 1.3),
         },
+    }
+}
+
+/// Puts a hand to a place on the head or hat, given in the rest pose. It goes along with the head.
+fn on_head(s: &Stance, rig: &Rig, at: Vec3, grip: Vec3) -> Hand {
+    let turn = euler(s.head);
+    Hand::Free {
+        at: rig.neck + s.head_shift + turn * (at - rig.neck),
+        grip: turn * grip,
     }
 }
 
@@ -636,25 +681,26 @@ fn neighbour(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                 sided(who.grips[1], 1),
             );
         }
-        s.elbows[i] = vec3(1.0, -0.1, -0.7);
+        s.elbows[i] = who.elbows[i];
     };
     let mut look = 0.0;
     match action {
         Action::Idle => {
             let breath = wave(t, 2.8, 0.0);
-            look = key(
-                phase(t, 6.6),
-                &[
-                    (0.0, 0.0),
-                    (0.28, 0.0),
-                    (0.33, 0.45),
-                    (0.52, 0.40),
-                    (0.58, -0.35),
-                    (0.82, -0.30),
-                    (0.89, 0.0),
-                    (1.0, 0.0),
-                ],
-            );
+            look = who.gaze.1
+                * key(
+                    phase(t, who.gaze.0),
+                    &[
+                        (0.0, 0.0),
+                        (0.28, 0.0),
+                        (0.33, 0.45),
+                        (0.52, 0.40),
+                        (0.58, -0.35),
+                        (0.82, -0.30),
+                        (0.89, 0.0),
+                        (1.0, 0.0),
+                    ],
+                );
             let lazy = wave(t, 5.4, 0.0);
             s.shift.x = 0.015 * lazy;
             s.lean = vec3(0.01 * breath, 0.0, -0.03 - 0.02 * lazy);
@@ -663,21 +709,85 @@ fn neighbour(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
             at_rest(&mut s, 0);
             at_rest(&mut s, 1);
             match kind {
+                Kind::Camper => {
+                    // Heaves the rucksack up now and then.
+                    let heave = key(
+                        phase(t, 5.2),
+                        &[
+                            (0.0, 0.0),
+                            (0.80, 0.0),
+                            (0.88, -0.6),
+                            (0.94, 1.0),
+                            (1.0, 0.0),
+                        ],
+                    );
+                    s.shift.y = 0.030 * heave;
+                    s.stretch += 0.03 * heave;
+                    s.lean.x += 0.05 * heave;
+                }
+                Kind::Pensioner => {
+                    // The nose follows a stone up, over, and down to where it lands. Then he nods.
+                    let [up, side, nod] = keys(
+                        phase(t, 6.0),
+                        &[
+                            (0.0, [0.0, 0.0, 0.0]),
+                            (0.12, [0.05, -0.35, 0.0]),
+                            (0.34, [0.34, -0.05, 0.0]),
+                            (0.52, [-0.05, 0.40, 0.0]),
+                            (0.72, [-0.05, 0.40, 0.0]),
+                            (0.78, [-0.05, 0.40, 1.0]),
+                            (0.84, [-0.05, 0.40, 0.0]),
+                            (1.0, [0.0, 0.0, 0.0]),
+                        ],
+                    );
+                    look = side;
+                    s.head = vec3(0.02 - up + 0.14 * nod, side, 0.03);
+                }
                 Kind::DogOwner => {
-                    // Warms up on the spot.
-                    let hop = wave(t, 0.62, 0.0);
-                    s.shift.y = 0.025 * hop.max(0.0);
-                    s.stretch += 0.020 * hop;
-                    for (i, up) in [hop, -hop].into_iter().enumerate() {
-                        s.feet[i].pitch = 0.45 * up.max(0.0);
+                    // Deep in the knees, from one foot to the other. Where is that ball?
+                    let (hop, side) = (wave(t, 0.62, 0.0), wave(t, 1.24, 0.0));
+                    s.shift = vec3(0.045 * side, -0.115 + 0.020 * hop, -0.03);
+                    s.stretch += 0.015 * hop;
+                    s.lean = vec3(0.30, 0.25 * look, -0.05 * side);
+                    s.head = vec3(-0.26, 0.75 * look, 0.05 * side);
+                    for (i, up) in [-side, side].into_iter().enumerate() {
+                        s.feet[i].at.x = if i == 0 { 0.09 } else { -0.09 };
+                        s.feet[i].pitch = 0.30 * up.max(0.0);
+                        s.feet[i].out = 0.45;
                     }
                 }
                 Kind::Surfer => {
+                    // The head sinks to one side until he wakes up from it.
+                    let nap = key(
+                        phase(t, 5.6),
+                        &[
+                            (0.0, 0.25),
+                            (0.78, 1.0),
+                            (0.84, -0.15),
+                            (0.92, 0.35),
+                            (1.0, 0.25),
+                        ],
+                    );
                     s.shift.x += 0.05;
                     s.lean.z -= 0.08;
-                    s.head.z += 0.10;
+                    s.head = vec3(0.10 + 0.16 * nap, 0.10, 0.12 + 0.22 * nap);
+                    s.lids = 0.22 * nap;
                     s.feet[1].at = vec3(-0.06, 0.0, 0.10);
                     s.feet[1].out = 0.55;
+                }
+                Kind::Gardener => {
+                    // Looks up for the thought. It does not come.
+                    s.head += vec3(-0.10, 0.10, 0.08);
+                    s.mouth.y = 1.0 + 0.35 * wave(t, 0.62, 0.15);
+                    s.hands[0] = on_head(&s, rig, who.hands[0], who.grips[0]);
+                    s.lean.x -= 0.03;
+                }
+                Kind::TvFan => {
+                    // Does not move at all.
+                    s.shift.x = 0.0;
+                    s.lean = Vec3::ZERO;
+                    s.head = vec3(0.02, 0.0, 0.0);
+                    s.head_shift = vec3(0.0, -0.01, 0.045);
                 }
                 Kind::Farmer => {
                     let rock = wave(t, 2.8, 0.4);
@@ -685,8 +795,26 @@ fn neighbour(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                     for f in &mut s.feet {
                         f.pitch = -0.16 * rock.max(0.0) + 0.16 * (-rock).max(0.0);
                     }
+                    s.head.y *= 0.8;
+                    let brim = vec3(0.395, 1.665, 0.07);
+                    s.hands[0] = on_head(&s, rig, brim, vec3(-0.3, 0.0, 1.0));
                 }
-                Kind::TvFan => s.lids = 0.30,
+                Kind::Millionaire => {
+                    // Taps with one foot, and sees you from above.
+                    s.head += vec3(-0.20, 0.0, -0.05);
+                    s.feet[0].at = vec3(0.03, 0.0, 0.12);
+                    s.feet[0].out = 0.45;
+                    s.feet[0].pitch = -0.20 * wave(t, 0.8, 0.0).max(0.0);
+                }
+                Kind::PestController => {
+                    // The hat stays where it is, and the eyes do the work.
+                    s.lean.y = -0.12 + 0.25 * look;
+                    s.head.y = 0.12 + 0.7 * look;
+                    for (i, x) in [0.07, -0.07].into_iter().enumerate() {
+                        s.feet[i].at.x = x;
+                        s.feet[i].out = 0.45;
+                    }
+                }
                 Kind::Grandpa => peer(&mut s, rig, t),
                 Kind::Son => {
                     // Leans back, and kicks at the grass with one foot.
@@ -709,8 +837,6 @@ fn neighbour(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
                     s.feet[0].pitch = -0.35 * kick;
                     s.elbows = [vec3(1.0, 0.25, 0.1); 2];
                 }
-                // Chews the straw.
-                Kind::Gardener => s.mouth.y = 1.0 + 0.35 * wave(t, 0.62, 0.15),
                 _ => {}
             }
         }
@@ -777,7 +903,10 @@ fn neighbour(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
             1.0 + 0.15 * (s.mouth.y - 1.0) + 0.03 * wave(t, 2.0, 0.0),
         );
     }
-    blinks(&mut s, action, t + kind as u8 as f32);
+    // Marcel would miss something if he blinked.
+    if kind != Kind::TvFan || phase(t, 9.9) > 0.66 {
+        blinks(&mut s, action, t + kind as u8 as f32);
+    }
     let lag = gown_lag(action, who.walk[0], t, &s);
     let part = |k: f32| Turn {
         rot: Quat::IDENTITY.slerp(lag.rot, k),

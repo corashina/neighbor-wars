@@ -15,6 +15,8 @@ const STRONG: f32 = 0.7;
 /// Very heavy things waste most of their energy: they break no more than this many joules would. It
 /// is less in a house that is not tough, see [`Collapse::holds`].
 const MOST: f32 = 12_000.0;
+/// Kilograms of a house that is small, see [`Collapse::holds`].
+const SMALL_HOUSE: f32 = 30_000.0;
 /// The piece in the middle goes out for this share of what it costs, or less in a house that is not
 /// tough. One rock makes a hole in the first house, and only cracks the walls of a later one.
 const FIRST: f32 = 0.3;
@@ -176,9 +178,10 @@ impl Collapse {
     }
 
     /// Share of a very large blow that still counts. One rock opens a weak house, but one piano must
-    /// not flatten it.
+    /// not flatten it, and a small house would fall even sooner.
     pub(super) fn holds(&self, piece: usize) -> f32 {
-        self.toughness(piece).min(1.0).sqrt()
+        let house = self.counted[self.structure.pieces[piece].owner.index()];
+        self.toughness(piece).min(1.0).sqrt() * (house / SMALL_HOUSE).min(1.0)
     }
 
     fn cost_of(&self, i: usize, strength: impl Fn(&super::BondState) -> f32) -> f32 {

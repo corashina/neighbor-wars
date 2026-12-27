@@ -12,6 +12,8 @@ pub fn garden_villa(house: &House) -> Home {
         fence: Fence::Hedge,
         trees: Trees::Clipped,
         clutter: false,
+        between: Between::Trellis,
+        way: Way::Gravel,
         ..Grounds::default()
     };
     let mut s = Site::new(
@@ -64,10 +66,10 @@ pub fn garden_villa(house: &House) -> Home {
         0.2,
         vec![
             ("villa.s0.salon", blossom, |d| {
-                d.wall(East, 1.3, piano())
-                    .wall(West, 1.65, sofa(1.8, p::WALL_LILAC))
+                d.wall(West, 1.65, piano())
+                    .wall(East, 1.3, sofa(1.8, p::WALL_LILAC))
                     .wall(South, -3.0, armchair(p::BLOSSOM))
-                    .wall(North, -1.75, picture(p::HEDGE))
+                    .wall(North, -1.82, hedge_files())
                     .wall(North, -4.4, lamp(p::WALL_LILAC))
                     .stand(-3.2, 1.7, FRAC_PI_2, rug(2.2, 1.5, p::BLOSSOM))
                     .ceiling(-3.1, 1.7, pendant(p::WALL_BUTTER))
@@ -181,11 +183,43 @@ pub fn garden_villa(house: &House) -> Home {
         }
     });
     s.put(hedge_snail(), -8.6, 8.2, -0.4);
-    s.put(fountain(1.2), 8.8, 4.0, 0.0);
-    s.put(bench(p::TRIM_CREAM), -7.6, 3.4, 1.2);
+    s.put(fountain(1.2), 8.6, 6.0, 0.0);
+    s.put(bench(p::TRIM_CREAM), -7.2, 4.2, 0.9);
     for (i, z) in [-0.6f32, 1.45].into_iter().enumerate() {
-        s.put(box_hedge(2.0, 1.2, 0.9, 60 + i as u32), -11.6, z, FRAC_PI_2);
+        s.put(box_hedge(2.0, 1.2, 0.9, 60 + i as u32), -13.4, z, FRAC_PI_2);
     }
+    let posts = Coat {
+        wall: (p::CLOUD, PLAIN),
+        roof: (p::CLOUD, BOARDS),
+        trim: p::CLOUD,
+        ..Coat::default()
+    };
+    s.annex("patio", 0.2, posts);
+    s.fit(vine(
+        &s.wing("patio"),
+        p::HEDGE,
+        &[p::BLOSSOM, p::DOOR_RED, p::CLOUD],
+    ));
+    s.annex("greenhouse", 0.12, posts);
+    s.dens(
+        0.1,
+        vec![
+            ("patio.s0.table", (p::CLOUD, PLAIN), |d| {
+                d.stand(7.6, 1.8, FRAC_PI_2, table(1.4))
+                    .wall(East, 2.9, plant(1.1))
+                    .wall(North, 5.6, plant(1.0))
+                    .wall(North, 7.5, sofa(1.6, p::BLOSSOM))
+            }),
+            ("greenhouse.s0.plants", (p::CLOUD, PLAIN), |d| {
+                d.wall(West, 1.2, plant(1.2))
+                    .wall(West, -1.2, plant(1.0))
+                    .wall(West, -2.5, plant(1.3))
+                    .wall(East, 0.9, plant(1.0))
+                    .wall(East, -0.3, plant(1.3))
+                    .wall(East, -1.8, workbench(1.7))
+            }),
+        ],
+    );
     s.home
 }
 

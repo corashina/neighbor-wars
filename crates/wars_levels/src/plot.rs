@@ -27,14 +27,13 @@ impl Plot {
         let outlines = houses.map(House::outline);
         let middle = outlines.map(|[_, _, _, front]| garden + front);
         let most = |sides: [f32; 2]| sides[0].max(sides[1]);
-        let wide = most(outlines.map(|[west, _, east, _]| east.max(-west)));
+        let width = |[west, _, east, _]: [f32; 4]| east.max(-west);
+        let wide = most(outlines.map(width)) + sizes.beside_house;
+        let whole = most(houses.map(|h| width(h.whole_outline()))) + sizes.beside_annex;
         let deep = most([0, 1].map(|i| middle[i] - outlines[i][1]));
         Self {
             // Whole metres suit the grid of the soil.
-            half: [
-                (wide + sizes.beside_house).ceil(),
-                (deep + sizes.behind_house).ceil(),
-            ],
+            half: [wide.max(whole).ceil(), (deep + sizes.behind_house).ceil()],
             middle,
             garden,
             soil_depth: sizes.soil_depth,

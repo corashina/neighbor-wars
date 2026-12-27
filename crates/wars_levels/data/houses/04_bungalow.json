@@ -2,7 +2,7 @@
   "id": "bungalow",
   "name": "Bungalow",
   "payout": 680,
-  "toughness": 1.4,
+  "toughness": 1.55,
   "blocks": [
     { "id": "main", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "brick", "floors": "wood", "span": "z",
@@ -35,6 +35,14 @@
             { "room": "bedroom", "side": "east", "at": 2.4 },
             { "room": "bathroom", "side": "east", "at": -2.5 },
             { "room": "children", "side": "west", "at": 2.8 },
-            { "room": "hobby", "side": "west", "at": -2.8 } ] } ] }
+            { "room": "hobby", "side": "west", "at": -2.8 } ] } ] },
+    { "id": "carport", "joins": "west", "open": true, "at": [7.1, 1.5], "size": [4.2, 5.0], "storeys": 1, "storey_height": 2.5,
+      "walls": "wood", "floors": "concrete", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.18, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "parking", "area": [-2.1, -2.5, 2.1, 2.5] } ],
+          "doors": [] } ] }
   ]
 }

@@ -6,6 +6,7 @@ mod beds;
 mod hobbies;
 mod kitchen;
 mod parlour;
+mod personal;
 mod seats;
 mod small;
 mod stores;
@@ -19,6 +20,11 @@ pub use hobbies::{
 pub use kitchen::{counter, fridge, stove, washer};
 pub use parlour::{
     armour, chandelier, clock, fireplace, lamp, pendant, piano, picture, plant, shelf, television,
+};
+pub use personal::{
+    dog_basket, hedge_files, helga_chair, indoor_tent, ladder_bed, letters, model_garden,
+    mole_portrait, molehill, secret_stove, shoe_shelf, spyglass, suspect_board, tv_tower,
+    worn_chair,
 };
 pub use seats::{armchair, coffee_table, hammock, lounge, rug, sofa, table};
 pub use stores::{bale, barrel, car, crates, hay, mower, sacks, wheel, workbench};
