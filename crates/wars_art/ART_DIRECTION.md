@@ -237,6 +237,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 |---|---|---|
 | Colour and contrast, haze that starts at 15 m and glows towards the sun | `shader.rs`, solid and sky | yes |
 | Traced daylight: how much sky each half metre sees, and the sun that things throw back. New after a wall falls | `daylight.rs`, `wars_render/src/daylight.rs` | yes, but it arrives later |
+| Softer whites: bright places come close to white slowly, so a pale fence in the sun keeps its boards | `GRADE` in `shader.rs`, solid, sky and scenery | yes |
 | How bright the world is, for all houses at once | `BRIGHTNESS` in `shader.rs` | yes |
 | Light from the sunny lawn on what is low, sun through leaves and grass | `shader.rs`, solid | yes |
 | Shade on the lawn around houses and things, baked at load. That of a house fades as the house falls | `yard.rs` | yes |
@@ -250,6 +251,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 | Shadows with softer edges the farther a thing is from its shadow | `shader.rs`, solid | no |
 | Fine grain on surfaces closer than 5 m, sharper floors at a slant | `shader.rs`, `gl.rs` | no |
 | God rays past roofs and trees, shafts from windows, a glow around lamps and lit windows, a darker rim. Things close to the eye get few rays, and pale walls or sand no glow | `finish.rs` | no |
+| Finer detail, a little light on outer edges, soft shade behind what stands in front, deeper dark tones, and grain that one hardly sees | `finish.rs` | no |
 
 - What a slow PC leaves out goes in two steps, first `AutoResolution::shapes` and then `AutoResolution::extras`, before the picture gets less sharp. So nothing that the player needs may depend on it.
 - [What each part costs, and how to measure it](../../docs/graphics-quality.md).
