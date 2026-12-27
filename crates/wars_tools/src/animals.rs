@@ -186,13 +186,13 @@ impl Animals {
         let (mut loot, mut butts) = (None, false);
         let goal = match self.item {
             Item::Moles => cx.world.corner(side, mark).ok_or(Refusal::NothingToMark)?,
+            Item::Goats if self.wild => {
+                butts = true;
+                let place = goats::place_before(cx.world, side, mark, None);
+                place.ok_or(Refusal::NothingToMark)?
+            }
             Item::Goats => match goats::place(cx.world, side, mark) {
                 Some(place) => place,
-                None if self.wild => {
-                    butts = true;
-                    let place = goats::place_before(cx.world, side, mark, None);
-                    place.ok_or(Refusal::NothingToMark)?
-                }
                 None => {
                     let pile = goats::pile(input.loot, side).ok_or(Refusal::NoWood)?;
                     loot = Some(pile);

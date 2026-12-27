@@ -129,7 +129,8 @@ impl Special {
     pub(crate) fn enough(self) -> Option<f32> {
         match self {
             Self::Goats => Some(0.06),
-            Self::Laser | Self::Calls => Some(0.05),
+            Self::Calls => Some(0.05),
+            Self::Laser => Some(0.03),
             _ => None,
         }
     }
