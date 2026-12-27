@@ -16,7 +16,7 @@ const FULL: u32 = 10;
 /// They walk along the wall for the next piece, but not farther than this in metres.
 const STROLL: f32 = 1.8;
 /// In a special move they run their horns into any wall, with this many joules.
-const BUTT: f32 = 10000.0;
+const BUTT: f32 = 16000.0;
 /// Seconds between two of these, and how many there are until they are tired.
 const RUNS_UP: f32 = 1.2;
 const BUTTS: u32 = 8;

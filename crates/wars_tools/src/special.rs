@@ -123,6 +123,16 @@ impl Special {
             Self::Copy => 36.0,
         }
     }
+
+    /// It ends early when it has broken so much, as a share of the house. A wall that goats or light
+    /// have cut through holds so much up that the whole house would come down with the next one.
+    pub(crate) fn enough(self) -> Option<f32> {
+        match self {
+            Self::Goats => Some(0.06),
+            Self::Laser | Self::Calls => Some(0.05),
+            _ => None,
+        }
+    }
 }
 
 /// The special move of one side while it goes on.

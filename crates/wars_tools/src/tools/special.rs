@@ -20,9 +20,6 @@ use crate::{
 const GUN: f32 = 1.1;
 /// The laser cuts this high, where a mirror can catch it, in metres.
 const CUTS: f32 = 1.6;
-/// The goats leave when they have broken so much, as a share of the house. A whole brick wall holds so
-/// much up that the house would come down with it.
-const ENOUGH: f32 = 0.06;
 /// Metres between two packs of goats at the wall.
 const PACKS: f32 = 1.3;
 /// What is broken lies there for so many seconds before somebody drags it away.
@@ -214,8 +211,10 @@ impl Tools {
                 let one = plan.seen(owner).map(|one| one.shows());
                 let done = one != Some(Special::Repairs) && self.has_done(owner);
                 let broke = self.damage[owner.other().index()] - plan.before;
-                let fed = one == Some(Special::Goats) && broke > ENOUGH;
-                if done || fed || over(left - STEP) {
+                let enough = one
+                    .and_then(Special::enough)
+                    .is_some_and(|enough| broke > enough);
+                if done || enough || over(left - STEP) {
                     return self.end(owner, plan, SpecialMoment::Ends, person);
                 }
                 plan.stage = Stage::Runs { left: left - STEP };
