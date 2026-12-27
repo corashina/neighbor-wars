@@ -436,6 +436,7 @@ impl World {
                     attack: strike.attack,
                     way: Way::new(self.feet, strike.place, self.yaw),
                     on_you: distance(self.feet, strike.place) < REACH_M,
+                    special: false,
                     seconds: strike.seconds,
                 }),
                 None,

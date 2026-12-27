@@ -4,13 +4,13 @@ use wars_core::Owner;
 use wars_rival::Command;
 use wars_sim::{Sim, Who};
 use wars_tools::{
-    Cargo, GiftMoment, GiftState, Help, Item, JobKind, Parcel, Readiness, Refusal as Refused,
-    Supply, Threat as Coming, Tool, Tools, Use,
+    Answer, Cargo, GiftMoment, GiftState, Help, Item, JobKind, Parcel, Readiness,
+    Refusal as Refused, SpecialMoment, SpecialState, Supply, Threat as Coming, Tool, Tools, Use,
 };
 use wars_ui::family::{FamilyView, MOST, Member, Order, Task};
 use wars_ui::fight::{
     Aim, FightView, HouseView, MAX_ARSENAL, MAX_THREATS, Mood, Named, News, Praise, Prompt,
-    Refusal, Threat, ToolState, ToolView,
+    Refusal, SpecialView, Threat, ToolState, ToolView, special_item,
 };
 use wars_ui::guide::Way;
 
@@ -47,7 +47,7 @@ impl Display {
         };
         let feet = sim.person().feet.to_array();
         let threats = most_urgent(tools.threats(you))
-            .map(|threat| threat.map(|threat| threat_view(&threat, feet, yaw)));
+            .map(|threat| threat.map(|threat| threat_view(tools, &threat, feet, yaw)));
         let (tools_now, count) = arsenal(fight, held);
         Self {
             tools: tools_now,
@@ -71,6 +71,7 @@ impl Display {
                     None => tools.offer(you).map(|offer| (prompt(sim, offer), work)),
                 },
                 threats,
+                special: special(fight, feet, yaw),
                 family: family(fight, intent),
                 down_s: sim.down(you),
                 cue: tools.cue(you),
@@ -248,34 +249,78 @@ fn most_urgent(coming: impl Iterator<Item = Coming>) -> [Option<Coming>; MAX_THR
     shown
 }
 
-fn threat_view(threat: &Coming, you: [f32; 3], yaw: f32) -> Threat {
+fn threat_view(tools: &Tools, threat: &Coming, you: [f32; 3], yaw: f32) -> Threat {
     let at = threat.at.to_array();
     Threat {
         attack: threat.item,
         way: Way::new(you, at, yaw),
         on_you: (at[0] - you[0]).hypot(at[2] - you[2]) < threat.radius,
         seconds: threat.left,
+        special: tools
+            .special(Owner::Neighbour)
+            .is_some_and(|special| special_item(&special) == Some(threat.item)),
     }
+}
+
+/// The special move of the neighbour, for a player at `you` who looks along `yaw`.
+fn special(fight: &Fight, you: [f32; 3], yaw: f32) -> Option<SpecialView> {
+    let tools = fight.tools();
+    let what = tools.special(Owner::Neighbour)?;
+    let machine = match what.answer() {
+        Answer::KnockOver => None,
+        // They have had the machines of their own for longer, so the one for this comes last.
+        _ => tools
+            .bodies()
+            .filter(|body| body.owner == Owner::Neighbour && special_item(&what) == Some(body.item))
+            .last(),
+    };
+    let runs = matches!(what.state, SpecialState::Runs { .. });
+    let left_them = runs && machine.is_none() && what.answer() != Answer::KnockOver;
+    let at = machine.map_or(fight.neighbour(1.0).at, |machine| machine.at);
+    Some(SpecialView {
+        what,
+        has_answer: match what.answer() {
+            Answer::Use(item) => tools.kit(Owner::You).has(item),
+            Answer::KnockOver | Answer::Hit => true,
+        },
+        way: (!left_them).then(|| Way::new(you, at.to_array(), yaw)),
+    })
 }
 
 /// What the player has just done well, if it paid. After a win nothing pays, and that is no praise.
 #[must_use]
 pub fn praise(events: &[wars_tools::Event]) -> Option<Praise> {
-    events.iter().find_map(|event| match *event {
-        wars_tools::Event::Combo {
-            owner: Owner::You,
-            tools,
-            coins: coins @ 1..,
+    // What ends a special move often pays too, and the coins show elsewhere.
+    let special = events.iter().find_map(|event| match event {
+        wars_tools::Event::Special {
+            owner: Owner::Neighbour,
+            moment,
             ..
-        } => Some(Praise::Combo { tools, coins }),
-        wars_tools::Event::Blocked {
-            owner: Owner::You,
-            coins,
-            perfect: true,
-            ..
-        } if coins > 0 => Some(Praise::Block { coins }),
+        } => match moment {
+            SpecialMoment::Delayed => Some(Praise::Delayed),
+            SpecialMoment::Stopped => Some(Praise::Stopped),
+            SpecialMoment::Warns | SpecialMoment::Starts | SpecialMoment::Ends => None,
+        },
         _ => None,
-    })
+    });
+    let others = || {
+        events.iter().find_map(|event| match *event {
+            wars_tools::Event::Combo {
+                owner: Owner::You,
+                tools,
+                coins: coins @ 1..,
+                ..
+            } => Some(Praise::Combo { tools, coins }),
+            wars_tools::Event::Blocked {
+                owner: Owner::You,
+                coins,
+                perfect: true,
+                ..
+            } if coins > 0 => Some(Praise::Block { coins }),
+            _ => None,
+        })
+    };
+    special.or_else(others)
 }
 
 /// What has just happened to a parcel, if the player has to hear of it.

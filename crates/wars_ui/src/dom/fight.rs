@@ -13,8 +13,8 @@ use crate::arsenal::{PLANKS, role};
 use crate::controls::{Controls, GameAction};
 use crate::fight::{
     AimValue, CueValue, Earnings, FightValues, FightView, HouseValues, Line, MAX_THREATS, Named,
-    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, ThreatValues,
-    Tool, ToolValues,
+    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, SpecialValues,
+    Stop, ThreatValues, Tool, ToolValues,
 };
 use crate::screens::Pick;
 use crate::text::{self, KeyLayout, fight as words, heading};
@@ -100,6 +100,7 @@ pub(super) struct FightDisplay {
     prompt_key: Element,
     prompt_text: Element,
     prompt_done: HtmlElement,
+    special: SpecialEntry,
     threats: [Threat; MAX_THREATS],
     bearing: HtmlElement,
     hints: Element,
@@ -139,6 +140,12 @@ pub(super) struct Place {
     key: HtmlElement,
 }
 
+/// The special move of the neighbour, before all attacks. It shows the tool that stops it.
+struct SpecialEntry {
+    entry: Threat,
+    tool: HtmlElement,
+}
+
 struct Threat {
     root: HtmlElement,
     picture: Element,
@@ -172,6 +179,7 @@ impl FightDisplay {
         add_text(&ends, "kbd", "cap", key)?;
         add_text(&ends, "span", "", what)?;
         let attacks = add(&top, "div", "attacks")?;
+        let special = SpecialEntry::new(&attacks)?;
         let threat = || Threat::new(&attacks);
         let threats = [threat()?, threat()?, threat()?];
 
@@ -290,6 +298,7 @@ impl FightDisplay {
             prompt_key,
             prompt_text,
             prompt_done,
+            special,
             threats,
             bearing,
             hints,
@@ -323,11 +332,14 @@ impl FightDisplay {
 
     /// Praises the player for a moment, and says what it paid.
     pub fn praise(&self, praise: Praise) -> Drawn {
-        let (Praise::Block { coins } | Praise::Combo { coins, .. }) = praise;
         let what = words::praise(praise);
         self.praise_words.set_text_content(Some(&what));
-        let coins = words::coins_change(coins.into());
-        self.praise_coins.set_text_content(Some(&coins));
+        let coins = praise
+            .coins()
+            .map(|coins| words::coins_change(coins.into()));
+        self.praise_coins.set_text_content(coins.as_deref());
+        self.praise
+            .toggle_attribute_with_force("data-pays", coins.is_some())?;
         kick(&self.praise)
     }
 
@@ -413,6 +425,17 @@ impl FightDisplay {
         }
         if changed(&values, shown, |v| v.threats) {
             self.show_threats(values.threats, shown.map(|s| s.threats).unwrap_or_default())?;
+        }
+        if changed(&values, shown, |v| v.special) {
+            self.special
+                .show(values.special, shown.and_then(|s| s.special))?;
+        }
+        if changed(&values, shown, bearing) {
+            let degrees = bearing(&values);
+            self.bearing.set_hidden(degrees.is_none());
+            degrees
+                .map(|degrees| turn(&self.bearing, degrees))
+                .transpose()?;
         }
         Ok(())
     }
@@ -538,13 +561,7 @@ impl FightDisplay {
                 lane.show(threats[index], before[index], new)?;
             }
         }
-        // It points to the next one that lands. Whoever stands under it has to run anywhere.
-        let way = threats[0].filter(|threat| !threat.on_you);
-        self.bearing.set_hidden(way.is_none());
-        match way {
-            Some(threat) => turn(&self.bearing, threat.degrees),
-            None => Ok(()),
-        }
+        Ok(())
     }
 
     fn show_line(&self, line: Option<Line>, before: Option<Line>) -> Drawn {
@@ -810,6 +827,64 @@ impl Threat {
         }
         Ok(())
     }
+}
+
+impl SpecialEntry {
+    fn new(parent: &Element) -> Result<Self, JsValue> {
+        let entry = Threat::new(parent)?;
+        entry.root.class_list().add_1("special")?;
+        let tool = add_html(&entry.root, "span", "answer")?;
+        // The seconds stay at the end.
+        entry.root.append_child(&entry.seconds)?;
+        Ok(Self { entry, tool })
+    }
+
+    fn show(&self, special: Option<SpecialValues>, before: Option<SpecialValues>) -> Drawn {
+        let entry = &self.entry;
+        entry.root.set_hidden(special.is_none());
+        let Some(special) = special else {
+            return Ok(());
+        };
+        let seconds = special.seconds.map(|seconds| seconds.to_string());
+        entry.seconds.set_text_content(seconds.as_deref());
+        if before.map(|before| before.item) != Some(special.item) {
+            entry.picture.set_text_content(None);
+            let picture = special
+                .item
+                .map_or(pictures::HAMMER, |item| tool_icon(item.id()));
+            pictures::icon(&entry.picture, "icon", picture)?;
+        }
+        if before.map(|before| before.stop) != Some(special.stop) {
+            let tool = match special.stop {
+                Stop::Use(item) | Stop::Lacks(item) => Some(item),
+                Stop::KnockOver | Stop::Hit => None,
+            };
+            self.tool.set_hidden(tool.is_none());
+            self.tool.set_text_content(None);
+            if let Some(tool) = tool {
+                pictures::icon(&self.tool, "icon", tool_icon(tool.id()))?;
+            }
+        }
+        let words = |special| (words::special(special), words::special_advice(special));
+        let (what, advice) = words(special);
+        if before.map(words).as_ref() != Some(&(what.clone(), advice.clone())) {
+            entry.what.set_text_content(Some(&what));
+            entry.advice.set_text_content(Some(&advice));
+        }
+        // It comes, and later it begins.
+        if before.map(|before| before.seconds.is_some()) != Some(special.seconds.is_some()) {
+            kick(&entry.root)?;
+        }
+        Ok(())
+    }
+}
+
+/// Where the arrow around the aim points: to the special move, or to the next attack that lands.
+/// Whoever stands under that has to run anywhere.
+fn bearing(values: &FightValues) -> Option<i16> {
+    let special = values.special.and_then(|special| special.degrees);
+    let threat = values.threats[0].filter(|threat| !threat.on_you);
+    special.or(threat.map(|threat| threat.degrees))
 }
 
 fn changed<T: PartialEq>(
