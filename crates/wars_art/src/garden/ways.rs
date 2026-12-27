@@ -373,7 +373,12 @@ fn chequer(parts: &mut Parts, p: &Plot) {
 fn ruts(parts: &mut Parts, p: &Plot) {
     const STEP: f32 = 0.5;
     let walk = &p.walk;
-    let mud = Surface::new(palette::SOIL_TOPSOIL.shade(0.62), Material::Grit);
+    let mud = Surface::new(
+        palette::SOIL_TOPSOIL
+            .mix(palette::SOIL_GRAVEL, 0.45)
+            .shade(0.6),
+        Material::Grit,
+    );
     let steps = ((walk.to - walk.from - 0.2) / STEP) as i32;
     for (number, side) in [(0, -0.62), (1, 0.62)] {
         for i in 0..steps {
