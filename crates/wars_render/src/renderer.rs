@@ -178,6 +178,8 @@ pub struct Frame<'a> {
     pub rich: bool,
     /// Grass, leaves and small parts of the houses near the eye, for a PC that has even more.
     pub fine: bool,
+    /// Cheaper surfaces and shadows, for a very slow PC. Not together with `rich`.
+    pub simple: bool,
     /// How much time there is for painting clouds, from 0 to 1.
     pub clouds: f32,
     /// How deep the eye is in thick smoke, from 0 to 1. One still sees dimly out. It costs nothing.
@@ -207,6 +209,7 @@ impl Default for Frame<'_> {
             hands: None,
             rich: false,
             fine: false,
+            simple: false,
             clouds: 1.0,
             smoke: 0.0,
             shelters: [0.0; 2],
@@ -1096,7 +1099,7 @@ impl Renderer {
                 &[
                     if frame.rich { 5.0 } else { 0.0 },
                     if frame.fine { 2.2 } else { 0.0 },
-                    0.0,
+                    if frame.simple { 1.0 } else { 0.0 },
                     0.0,
                 ],
             );
@@ -1110,6 +1113,25 @@ impl Renderer {
         self.fixed
             .begin_picture(gl, frame.size, [0, 1, 2].map(|i| mood.fog[i].sqrt()));
         if let Some(later) = &self.later {
+            // The walls hide most of what is drawn after them, but only if they come first. Without
+            // this, a picture of a room would work out the colour of each pixel almost three times.
+            self.fixed.begin_distance(gl);
+            later.piece_shadow.bind(gl, &[("u_poses", 2)]);
+            later
+                .piece_shadow
+                .set(gl, "u_shadow_proj", &camera.to_cols_array());
+            for (house, site) in self.houses.iter().zip(&self.sites) {
+                // Low rubble hides little, and is what a picture has the most triangles of.
+                let hides = house.stands > RUBBLE[0];
+                if hides && (house.open || ball_seen(&camera, house.ball.0, house.ball.1)) {
+                    house.poses.bind(gl);
+                    let inside = site.home.holds(site.inside(eye));
+                    let walls = house.skin.walls(house.tight && !house.ajar && !inside);
+                    self.stats.add((1, walls));
+                    house.model.draw_first(gl, walls);
+                }
+            }
+            self.fixed.end_distance(gl);
             light(&later.piece);
             let sites = self.sites.iter().zip(frame.shelters);
             for (house, (site, shelter)) in self.houses.iter().zip(sites) {

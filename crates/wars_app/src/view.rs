@@ -55,6 +55,8 @@ pub struct Moment {
     pub rich: bool,
     /// Whether there is time for small shapes near the eye.
     pub fine: bool,
+    /// Whether surfaces and shadows have to be simpler.
+    pub simple: bool,
     /// How much time there is for painting clouds, from 0 to 1.
     pub clouds: f32,
     /// The player wants no flashes.
@@ -422,6 +424,7 @@ impl View {
             hands: hands.filter(|_| !self.tumble.is_out()),
             rich: moment.rich,
             fine: moment.fine,
+            simple: moment.simple,
             clouds: moment.clouds,
             smoke: self.smoke,
             storms: &storms,
