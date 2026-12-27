@@ -1,5 +1,6 @@
 //! Joins the menus, the display and the saves to the game.
 
+use wars_art::scenery::Kind;
 use wars_core::{Owner, Relative};
 use wars_gear::save::SaveDocument;
 use wars_gear::save::{self, Loaded};
@@ -15,6 +16,7 @@ use wars_ui::{GameAction, Settings, UiAction};
 use wasm_bindgen::JsValue;
 use web_sys::HtmlElement;
 
+use crate::page::Wish;
 use crate::{Controls, Display, Fight, Helper, Playing, career};
 
 /// The player sees a lost fight for this many seconds before the result covers it. A win has an end
@@ -117,14 +119,18 @@ impl Menus {
         self.campaign.pair(number)
     }
 
-    /// The house whose sky is over the fight at this place, as its own place in the campaign.
-    pub fn sky(&self, number: usize) -> usize {
-        let chosen = match self.mode {
-            Mode::Street => None,
-            Mode::Free => self.free.sky.as_ref(),
+    /// What the player chose for the fight at the house with this place in the campaign.
+    pub fn wish(&self, number: usize) -> Wish {
+        let (sky, place) = match self.mode {
+            Mode::Street => (None, None),
+            Mode::Free => (self.free.sky.as_ref(), self.free.place.as_ref()),
         };
-        let place = |id: &String| self.campaign.houses.iter().position(|h| h.id == *id);
-        chosen.and_then(place).unwrap_or(number)
+        let house = |id: &String| self.campaign.houses.iter().position(|h| h.id == *id);
+        Wish {
+            house: number,
+            sky: sky.and_then(house).unwrap_or(number),
+            place: place.and_then(|id| Kind::ALL.into_iter().find(|kind| kind.id() == id)),
+        }
     }
 
     /// Covers the picture while this house is built. `None` shows the picture again.
@@ -253,6 +259,12 @@ impl Menus {
                 self.free_changed();
                 None
             }
+            UiAction::ChoosePlace(place) => {
+                self.free.place = place;
+                self.ui.save(&self.free);
+                self.free_changed();
+                None
+            }
             UiAction::Pack(id) => {
                 if self.shop.pack(&mut self.progress, &id).is_ok() {
                     self.progress_changed();
@@ -285,8 +297,8 @@ impl Menus {
         if let Some(why) = playing.take_refusal() {
             self.ui.refuse(why);
         }
-        if let Some(coins) = playing.take_praise() {
-            self.ui.praise(coins);
+        if let Some(praise) = playing.take_praise() {
+            self.ui.praise(praise);
         }
         if let Some(seconds) = playing.take_paint() {
             self.ui.paint(seconds);
@@ -295,18 +307,22 @@ impl Menus {
             playing.guide.tools_opened();
         }
         let intent = controls.intent();
-        let fight = &playing.fight;
+        let news = playing.news();
+        let fight = &mut playing.fight;
         let display = Display::new(fight, &intent);
         self.ui.update_fight(&FightView {
             leads_to: playing.lead.goal(),
-            news: playing.news(),
+            news,
             ..display.view()
         });
         // Whoever pauses now sees the result at once. The pause menu would let them leave without it.
+        // A look at the tools is no pause: they may want to choose one for the last seconds.
+        let paused = self.ui.is_paused() && !self.ui.explains_tools();
         if let Some((winner, seconds)) = fight.winner()
             && !self.finished
-            && (seconds > wait(winner) || self.ui.is_paused())
+            && (seconds > wait(winner) || paused)
         {
+            fight.end_triumph();
             self.finish(winner, fight);
         }
     }
@@ -372,8 +388,8 @@ impl Menus {
     fn free_changed(&self) {
         let player = self.free.player(&self.free_shop);
         let cards = career::free_cards(&self.campaign);
-        self.ui
-            .show_free_play(&player, cards, self.free.sky.clone());
+        let (sky, place) = (self.free.sky.clone(), self.free.place.clone());
+        self.ui.show_free_play(&player, cards, sky, place);
     }
 
     fn progress_changed(&self) {

@@ -6,8 +6,8 @@ use wars_core::Owner;
 use wars_tools::{Cooking, Help, Item, Supply, Way};
 
 use crate::fight::{
-    HouseValues, Line, Named, News, PhoneLine, Prompt, Readiness, Refusal, ThreatValues, Tool,
-    ToolValues,
+    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, ThreatValues,
+    Tool, ToolValues,
 };
 
 /// On a machine that nobody has switched on.
@@ -25,8 +25,13 @@ pub fn supply(supply: Supply) -> &'static str {
     }
 }
 
-/// For a block at the right moment. The coins stand beside it.
-pub const PERFECT: &str = "Perfect!";
+/// What the player did well. The coins stand beside it.
+pub fn praise(praise: Praise) -> String {
+    match praise {
+        Praise::Block { .. } => "Perfect!".to_owned(),
+        Praise::Combo { tools, .. } => format!("Combo x{tools}"),
+    }
+}
 
 /// On a call that costs nothing this time.
 pub const FREE: &str = "Free";

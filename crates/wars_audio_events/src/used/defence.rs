@@ -1,4 +1,4 @@
-//! Tools that stop an attack at the right moment, the sign for that moment, and what a block pays.
+//! Tools that stop an attack at the right moment, the sign for that moment, and what blocks and combos pay.
 
 use wars_audio::{Fight, Sound};
 use wars_core::Owner;
@@ -52,6 +52,12 @@ pub fn blocks(cx: &mut Cx) {
         Event::Sold {
             owner: Owner::You, ..
         } => Some(false),
+        Event::Combo {
+            owner: Owner::You,
+            tools,
+            coins: 1..,
+            ..
+        } => Some(tools > 2),
         _ => None,
     });
     // One trampoline can send back many little gnomes at once.

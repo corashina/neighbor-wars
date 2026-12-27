@@ -20,7 +20,7 @@ mod tools;
 
 use crate::controls::{Binding, GameAction, PlayInput};
 use crate::family::FamilyView;
-use crate::fight::{FightView, Refusal};
+use crate::fight::{FightView, Praise, Refusal};
 use crate::guide::{GuideView, Tip};
 use crate::navigation::{Area, Nav, arrive, next_focus};
 use crate::screens::{
@@ -188,19 +188,27 @@ impl Ui {
                 progress: progress.clone(),
                 houses,
                 sky: None,
+                place: None,
             };
             state.draw(false)
         });
     }
 
-    /// Shows the tools, houses and sky of free play. Call it at the start and whenever the player
-    /// packs other tools or chooses another sky there.
-    pub fn show_free_play(&self, progress: &Progress, houses: Vec<HouseCard>, sky: Option<String>) {
+    /// Shows the tools, houses, sky and place of free play. Call it at the start and whenever the
+    /// player packs other tools or chooses another sky or place there.
+    pub fn show_free_play(
+        &self,
+        progress: &Progress,
+        houses: Vec<HouseCard>,
+        sky: Option<String>,
+        place: Option<String>,
+    ) {
         self.with(|state| {
             state.content.free = Player {
                 progress: progress.clone(),
                 houses,
                 sky,
+                place,
             };
             state.draw(false)
         });
@@ -248,9 +256,9 @@ impl Ui {
         });
     }
 
-    /// Praises the player for a block at the right moment, which has paid so many coins.
-    pub fn praise(&self, coins: u32) {
-        self.with(|state| state.fight.praise(coins));
+    /// Praises the player for a moment, and says what it paid.
+    pub fn praise(&self, praise: Praise) {
+        self.with(|state| state.fight.praise(praise));
     }
 
     /// The player has paint in the eyes for so many seconds.

@@ -53,7 +53,7 @@ You and your neighbour can't stand each other. Destroy their house before they d
 
 Rules that follow from this **[C]**
 - The neighbour does not attack in the first 10 seconds.
-- "Destroyed" counts fallen parts by weight, for each house separately. Repairs don't lower the number.
+- "Destroyed" counts fallen parts by weight, for each house separately. Planks win back half of the damage of the hole that they close, once at each place and only as long as they hold.
 - If both houses pass 70% in the same fall, you win.
 - After a knock-down of 3 seconds, a person can't be knocked over again for 3 seconds.
 - If a room falls while you are in it, the rubble pushes you out and knocks you over.
@@ -155,7 +155,7 @@ Machines stand in your garden. The neighbour can break them, and you can repair 
 
 | Item | What it does | |
 |---|---|---|
-| Planks | Close a hole and join the wall again. Hold a key for 2 s. You carry three from the pile in the garden | [T] planks, [C] numbers |
+| Planks | Close a hole, join the wall again and win back half of its damage. Hold a key for 2 s. You carry three from the pile in the garden | [T] planks, [C] numbers |
 | Support | Holds up a cracking room. Hold a key for 3 s | [T] support, [C] numbers |
 | Mattress | Stops things that fly. Tears after five hits | [T] mattress, [C] numbers |
 | Mirror | Sends a laser back. A rock breaks it | [T] mirror, [C] the rest |
@@ -180,6 +180,7 @@ The design of all eight: `docs/superpowers/specs/2026-12-26-one-tool-family-desi
 ## 6. Money and the shop
 
 - Damage to their house earns coins at once **[T]**.
+- **Combos [C].** Hit one place of their house with a second, different tool within 10 seconds, and it pays 10 coins. A third tool pays 15, and each one after that 25. The same place means within 2.5 m to the side and 3 m up or down of the first hit, however deep in the house. A rock can go on with a combo but not begin one. Combos pay at most 100 coins in a fight, for both sides. The rules are in `crates/wars_tools/src/combo.rs`.
 - Phone calls cost coins during the fight. So you choose between a big attack now and more money for the shop **[T]**.
 - Between fights you buy and improve tools. They stay yours **[T]**.
 - If you lose, you keep your tools and the coins you have left **[T]**.

@@ -307,6 +307,9 @@ impl Fight {
             self.use_tools(intent);
         } else {
             self.over += STEP;
+            if self.winner == Some(Owner::You) {
+                self.rival.give_up(self.sim.person().feet);
+            }
             self.rest();
         }
         if let Some(left) = &mut self.triumph {
@@ -326,9 +329,16 @@ impl Fight {
         for event in self.sim.events() {
             match *event {
                 Event::Hit {
-                    kind, at, owner, ..
+                    kind,
+                    at,
+                    owner,
+                    material,
+                    ..
                 } if playing => {
                     self.tools.hit(load(kind), owner, at);
+                    if material.is_some() {
+                        self.tools.hit_house(owner, load(kind), at);
+                    }
                     let over = Owner::of_side(at.z) == Owner::Neighbour;
                     if owner == Owner::You && over {
                         self.rival.landed(at);
@@ -375,6 +385,11 @@ impl Fight {
         }
         self.dust.step(&self.sim, used, self.tools.clouds());
         self.count();
+    }
+
+    /// Ends the last seconds of a win before their time.
+    pub fn end_triumph(&mut self) {
+        self.triumph = None;
     }
 
     /// The way you walk. With a machine in your hands you go to the place behind it by yourself,
@@ -666,6 +681,9 @@ impl Fight {
                 if self.lost_for > LAST_CHANCE {
                     self.winner = Some(Owner::Neighbour);
                 }
+            } else {
+                // Planks can still save a house that was just down.
+                self.lost_for = 0.0;
             }
         }
     }

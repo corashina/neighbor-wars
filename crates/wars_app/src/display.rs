@@ -9,8 +9,8 @@ use wars_tools::{
 };
 use wars_ui::family::{FamilyView, MOST, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, MAX_ARSENAL, MAX_THREATS, Mood, Named, News, Prompt, Refusal,
-    Threat, ToolState, ToolView,
+    Aim, FightView, HouseView, MAX_ARSENAL, MAX_THREATS, Mood, Named, News, Praise, Prompt,
+    Refusal, Threat, ToolState, ToolView,
 };
 use wars_ui::guide::Way;
 
@@ -258,16 +258,22 @@ fn threat_view(threat: &Coming, you: [f32; 3], yaw: f32) -> Threat {
     }
 }
 
-/// Coins for a block at the right moment. After a win it pays nothing, and that is no praise.
+/// What the player has just done well, if it paid. After a win nothing pays, and that is no praise.
 #[must_use]
-pub fn praise(events: &[wars_tools::Event]) -> Option<u32> {
+pub fn praise(events: &[wars_tools::Event]) -> Option<Praise> {
     events.iter().find_map(|event| match *event {
+        wars_tools::Event::Combo {
+            owner: Owner::You,
+            tools,
+            coins: coins @ 1..,
+            ..
+        } => Some(Praise::Combo { tools, coins }),
         wars_tools::Event::Blocked {
             owner: Owner::You,
             coins,
             perfect: true,
             ..
-        } if coins > 0 => Some(coins),
+        } if coins > 0 => Some(Praise::Block { coins }),
         _ => None,
     })
 }

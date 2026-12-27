@@ -13,8 +13,8 @@ use crate::arsenal::{PLANKS, role};
 use crate::controls::{Controls, GameAction};
 use crate::fight::{
     AimValue, CueValue, Earnings, FightValues, FightView, HouseValues, Line, MAX_THREATS, Named,
-    PICKS, PhoneLine, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, ThreatValues, Tool,
-    ToolValues,
+    PICKS, PhoneLine, Praise, Prompt, ROW_PLACES, Readiness, Refusal, Row, STEPS, ThreatValues,
+    Tool, ToolValues,
 };
 use crate::screens::Pick;
 use crate::text::{self, KeyLayout, fight as words, heading};
@@ -92,6 +92,7 @@ pub(super) struct FightDisplay {
     power: Element,
     cue: Element,
     praise: HtmlElement,
+    praise_words: Element,
     praise_coins: Element,
     paint: HtmlElement,
     painted_until_ms: f64,
@@ -233,7 +234,7 @@ impl FightDisplay {
         let power = add_shape(&aim, "path", &power)?;
 
         let praise = add_html(&root, "p", "panel praise")?;
-        add_text(&praise, "b", "", words::PERFECT)?;
+        let praise_words = add(&praise, "b", "")?;
         pictures::icon(&praise, "icon", pictures::COIN)?;
         let praise_coins = add(&praise, "span", "")?;
 
@@ -281,6 +282,7 @@ impl FightDisplay {
             power,
             cue,
             praise,
+            praise_words,
             praise_coins,
             paint,
             painted_until_ms: 0.0,
@@ -319,8 +321,11 @@ impl FightDisplay {
         self.shop = shop.clone();
     }
 
-    /// Praises the player for a block at the right moment, and says what it paid.
-    pub fn praise(&self, coins: u32) -> Drawn {
+    /// Praises the player for a moment, and says what it paid.
+    pub fn praise(&self, praise: Praise) -> Drawn {
+        let (Praise::Block { coins } | Praise::Combo { coins, .. }) = praise;
+        let what = words::praise(praise);
+        self.praise_words.set_text_content(Some(&what));
         let coins = words::coins_change(coins.into());
         self.praise_coins.set_text_content(Some(&coins));
         kick(&self.praise)

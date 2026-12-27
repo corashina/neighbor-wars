@@ -45,6 +45,7 @@ struct Preview {
     free: Progress,
     free_houses: Vec<HouseCard>,
     sky: Option<String>,
+    place: Option<String>,
     mode: Mode,
     canvas: draw::Canvas,
     world: Option<World>,
@@ -108,7 +109,7 @@ pub fn start() -> Result<(), JsValue> {
     for house in &mut free_houses {
         house.locked = false;
     }
-    ui.show_free_play(&free, free_houses.clone(), None);
+    ui.show_free_play(&free, free_houses.clone(), None, None);
 
     let hash = window.location().hash()?;
     let name = hash.trim_start_matches('#');
@@ -120,6 +121,7 @@ pub fn start() -> Result<(), JsValue> {
         free,
         free_houses,
         sky: None,
+        place: None,
         mode: Mode::default(),
         canvas,
         world: None,
@@ -151,7 +153,8 @@ pub fn start() -> Result<(), JsValue> {
 impl Preview {
     fn show_free_play(&self) {
         let (houses, sky) = (self.free_houses.clone(), self.sky.clone());
-        self.ui.show_free_play(&self.free, houses, sky);
+        self.ui
+            .show_free_play(&self.free, houses, sky, self.place.clone());
     }
 
     fn frame(&mut self, now_ms: f64) -> Result<(), JsValue> {
@@ -183,6 +186,10 @@ impl Preview {
                     self.sky = sky;
                     self.show_free_play();
                 }
+                UiAction::ChoosePlace(place) => {
+                    self.place = place;
+                    self.show_free_play();
+                }
                 UiAction::Pack(id) => {
                     let _ = self.shop.pack(&mut self.progress, &id);
                     self.ui.show_progress(&self.progress, self.houses.clone());
@@ -206,11 +213,11 @@ impl Preview {
                 self.ui.paint(1.0);
             }
             // Again and again, to have time to look at it.
-            if let Some(coins) = sample.praise
+            if let Some(praise) = sample.praise
                 && now_ms - self.praised_ms > 1500.0
             {
                 self.praised_ms = now_ms;
-                self.ui.praise(coins);
+                self.ui.praise(praise);
             }
             self.ui.show_guide(&GuideView {
                 tip: sample.tip,

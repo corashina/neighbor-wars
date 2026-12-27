@@ -77,7 +77,7 @@ pub fn shadow_vertex(p: Placing) -> String {
     with_placing(SHADOW_VERTEX, p)
 }
 
-fn with_placing(source: &str, p: Placing) -> String {
+pub(crate) fn with_placing(source: &str, p: Placing) -> String {
     let code = match p {
         Placing::Joints => JOINTS,
         Placing::Pieces => PIECES,
@@ -220,6 +220,11 @@ void main() {
 
 /// Fragment shader for everything solid.
 pub fn solid_fragment() -> String {
+    solid_parts(SOLID_FRAGMENT)
+}
+
+/// Fills in what the shaders for solid things and for the scenery share.
+pub(crate) fn solid_parts(source: &str) -> String {
     let list = |f: &dyn Fn(Material) -> String| Material::ALL.map(f).join(", ");
     let layers = list(&|m| {
         let ([x, y], [across, up]) = (detail::metres(m), detail::rows(m).unwrap_or([0, 0]));
@@ -232,8 +237,10 @@ pub fn solid_fragment() -> String {
 const vec4 LAYERS[{n}] = vec4[{n}]({layers});
 const float GLOSS[{n}] = float[{n}]({gloss});"
     );
-    SOLID_FRAGMENT
+    source
         .replace("//LAYERS", &code)
+        .replace("//AIR", AIR)
+        .replace("//MARKS", MARKS)
         .replace("//GRADE", GRADE)
         .replace("//PLACE", sky::PLACE)
         .replace(
@@ -250,6 +257,31 @@ const float GLOSS[{n}] = float[{n}]({gloss});"
         .replace("SHADOW_TEXELS", &format!("{SHADOW_SIZE}.0"))
         .replace("//BRIGHTNESS", BRIGHTNESS)
 }
+
+/// The end of a shader for anything that is not the sky: haze, tone, and the distance in the alpha.
+const AIR: &str = "// Haze, brighter towards the sun. What is near stays clear. `v` points to the eye.
+vec4 seen_through_air(vec3 base, vec3 v, float dist) {
+    float sunward = max(dot(-v, u_sun_dir), 0.0);
+    float side = 0.5 - 0.5 * dot(v.xz, u_sunside.xy);
+    vec3 haze = mix(u_fog.rgb, u_toward.rgb, side * side) + u_sun * u_air.y * sunward * sunward * sunward * sunward;
+    base = mix(haze, base, exp(-max(dist - u_air.x - 6.0, 0.0) * u_fog.w * HAZE));
+    base = base * (1.0 + base * 0.12) / (1.0 + base * 0.45) * 1.25;
+    // The distance is for the light in the air. A canvas ignores it.
+    return vec4(grade(base), sqrt(min(dist / REACH_METRES, 1.0)));
+}";
+
+/// Shows where something is about to land.
+const MARKS: &str = "vec3 marked(vec3 base, vec3 at, float up) {
+    float top = smoothstep(0.1, 0.4, up);
+    for (int i = 0; i < 4 && u_marks[i].w > 0.0; i++) {
+        vec4 mark = u_marks[i];
+        float r = length(at.xz - mark.xy) / mark.z;
+        base *= 1.0 - 0.8 * mark.w * (1.0 - smoothstep(0.55, 1.0, r));
+        float ring = 1.0 - smoothstep(0.02, 0.05, abs(r - 1.0));
+        base = mix(base, vec3(0.85, 0.10, 0.04), ring * top * mark.w);
+    }
+    return base;
+}";
 
 /// How bright the world is, for all houses. Their own colours of sun, sky and ground come on top.
 const BRIGHTNESS: &str = "// The share of the light from the sky and the ground that arrives.
@@ -336,6 +368,8 @@ uniform vec4 u_near;
 // see [`crate::daylight`].
 uniform mediump sampler3D u_daylight;
 out vec4 frag;
+//AIR
+//MARKS
 
 const int WOOD = 1, BOARDS = 6, TILES = 8, GRIT = 2, SHINY = SHINY_NUMBER, SOFT = SOFT_NUMBER, GLOW = 5, BRICKS = 7, PAPER = 9, LEAVES = 13, GRASS = 14, STONE = 15;
 
@@ -535,14 +569,7 @@ void main() {
             base = mix(base, seen, share);
         }
 
-        float top = smoothstep(0.1, 0.4, v_normal.y);
-        for (int i = 0; i < 4 && u_marks[i].w > 0.0; i++) {
-            vec4 mark = u_marks[i];
-            float r = length(v_world.xz - mark.xy) / mark.z;
-            base *= 1.0 - 0.8 * mark.w * (1.0 - smoothstep(0.55, 1.0, r));
-            float ring = 1.0 - smoothstep(0.02, 0.05, abs(r - 1.0));
-            base = mix(base, vec3(0.85, 0.10, 0.04), ring * top * mark.w);
-        }
+        base = marked(base, v_world, v_normal.y);
     }
 
     // Below 0 it is something that the player can take, and glows, most of all at its edges.
@@ -563,14 +590,7 @@ void main() {
         base = mix(base, film * (0.35 + 0.75 * u_sky + 0.30 * u_sun), u_house.w * shows);
     }
 
-    // Haze, brighter towards the sun. What is near stays clear.
-    float sunward = max(dot(-v, u_sun_dir), 0.0);
-    float side = 0.5 - 0.5 * dot(v.xz, u_sunside.xy);
-    vec3 haze = mix(u_fog.rgb, u_toward.rgb, side * side) + u_sun * u_air.y * sunward * sunward * sunward * sunward;
-    base = mix(haze, base, exp(-max(dist - u_air.x - 6.0, 0.0) * u_fog.w * HAZE));
-    base = base * (1.0 + base * 0.12) / (1.0 + base * 0.45) * 1.25;
-    // The distance is for the light in the air. A canvas ignores it.
-    frag = vec4(grade(base), sqrt(min(dist / REACH_METRES, 1.0)));
+    frag = seen_through_air(base, v, dist);
 }";
 
 const SHADOW_VERTEX: &str = "#version 300 es

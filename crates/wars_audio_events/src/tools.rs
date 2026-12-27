@@ -149,7 +149,10 @@ impl Sky {
             | Event::Nailed { at, .. }
             | Event::Propped { at, .. } => tell(Fight::Mended { at: at.into() }),
             // See `used`.
-            Event::Used { .. } | Event::Blocked { .. } | Event::Sold { .. } => {}
+            Event::Used { .. }
+            | Event::Blocked { .. }
+            | Event::Combo { .. }
+            | Event::Sold { .. } => {}
             Event::Gift { owner, moment, at } => tell(used::gift(owner, moment, at)),
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {

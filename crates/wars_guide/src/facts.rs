@@ -43,6 +43,8 @@ pub enum Deed {
     OpenedParcel,
     /// Their side smashed the neighbour's parcel.
     SmashedParcel,
+    /// They hit one place with several tools, and it paid.
+    Combo,
     /// They opened the window that explains the tools.
     OpenedTools,
 }
@@ -188,6 +190,11 @@ impl Facts {
                     item: Item::Catapult,
                     ..
                 } => Deed::Loaded,
+                Event::Combo {
+                    owner: YOU,
+                    coins: 1..,
+                    ..
+                } => Deed::Combo,
                 Event::PlaneCalled { owner: YOU, .. } => Deed::Called,
                 Event::Nailed { owner: YOU, .. } => Deed::Nailed,
                 Event::TookPlanks { owner: YOU } => Deed::TookPlanks,

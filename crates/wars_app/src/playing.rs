@@ -10,7 +10,7 @@ use wars_levels::{House, Rules};
 use wars_sim::Sim;
 use wars_tools::{Event, Help, Item, Kit, Moment, STEP};
 use wars_ui::GameAction;
-use wars_ui::fight::{News, Refusal};
+use wars_ui::fight::{News, Praise, Refusal};
 use wars_ui::guide::{GuideView, Tip};
 
 use crate::{
@@ -31,7 +31,7 @@ pub struct Playing {
     pub lead: Lead,
     sound: SoundLink,
     refusal: Option<Refusal>,
-    praise: Option<u32>,
+    praise: Option<Praise>,
     paint: Option<f32>,
     /// What has happened to a parcel, and for how many seconds it is still news.
     news: Option<(News, f32)>,
@@ -158,8 +158,8 @@ impl Playing {
         self.news.map(|(news, _)| news)
     }
 
-    /// Coins for a block at the right moment, once.
-    pub fn take_praise(&mut self) -> Option<u32> {
+    /// What the player did well, once.
+    pub fn take_praise(&mut self) -> Option<Praise> {
         self.praise.take()
     }
 

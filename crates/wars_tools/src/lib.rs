@@ -23,6 +23,7 @@ mod auto;
 mod calls;
 mod catapult;
 mod clouds;
+mod combo;
 mod defence;
 mod event;
 mod gadget;
