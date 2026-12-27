@@ -1,6 +1,7 @@
 //! The shop: all goods in one grid, and at the right one of them close up, with everything there is to
 //! know about it and the button that buys it.
 
+use super::album::{self, Kind};
 use super::build::{Control, Controls, add, add_text, mark_chosen};
 use super::goods::{self, CloseUp};
 use super::menus::{Content, Drawn, panel, scroller, top_row};
@@ -12,7 +13,8 @@ use wars_gear::shop::{Offer, OfferState};
 use web_sys::Element;
 
 pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
-    let page = panel(parent, "board shop", heading::SHOP)?;
+    let page = panel(parent, "page shop", heading::SHOP)?;
+    album::view(&page, Kind::Scene, album::SALE)?;
     top_row(&page, heading::SHOP, "", content, controls)?;
     let body = add(&page, "div", "with-close-up")?;
 

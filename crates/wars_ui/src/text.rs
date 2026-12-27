@@ -14,8 +14,6 @@ pub mod fight;
 
 /// Name of the game.
 pub const GAME: &str = "Neighbor Wars";
-/// Under the title.
-pub const TAGLINE: &str = "It started with a hedge.";
 
 #[expect(missing_docs, reason = "each is the text of one button")]
 pub mod button {
@@ -48,7 +46,7 @@ pub mod heading {
     pub const GAME: &str = "Game";
     pub const KEYS: &str = "Keys";
     pub const CONTROLS_NOTE: &str = "Click a key to change it. Escape always pauses.";
-    pub const SHOP: &str = "Shop";
+    pub const SHOP: &str = "Grandpa's garden sale";
     pub const COINS: &str = "Coins";
     pub const THEIR_HOUSE: &str = "Their house";
     pub const YOUR_HOUSE: &str = "Your house";
@@ -245,12 +243,6 @@ pub fn next(who: &str, house: &str) -> String {
 
 /// The same, once nobody is left.
 pub const ALL_FLAT: &str = "The whole street lies flat";
-
-/// Between the player and the neighbour, before a fight.
-pub const VERSUS: &str = "VS";
-
-/// The player, beside the name of the neighbour.
-pub const YOU: &str = "You";
 
 /// How many houses the player has beaten.
 pub fn flattened(down: usize, all: usize) -> String {

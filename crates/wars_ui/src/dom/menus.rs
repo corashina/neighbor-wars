@@ -122,39 +122,14 @@ pub(super) fn draw(
     }
 }
 
-/// The two halves of a poster: your house with you in front of it, and the neighbour with theirs.
-pub(super) fn arena(
-    parent: &Element,
-    you: &str,
-    house: Option<&HouseCard>,
-) -> Result<Element, JsValue> {
-    let arena = add(parent, "div", "arena")?;
-    let half = add(&arena, "div", "half yours")?;
-    photo(&half, "", Kind::House, "yours")?;
-    let half = add(&arena, "div", "half theirs")?;
-    if let Some(house) = house {
-        photo(&half, "", Kind::House, &house.id)?;
-    }
-    add(&arena, "i", "cut")?;
-    photo(&arena, "you", Kind::Person, you)?;
-    if let Some(house) = house {
-        photo(&arena, "rival", Kind::Person, &house.id)?;
-    }
-    Ok(arena)
-}
-
 fn title(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
-    let page = panel(parent, "poster title", text::GAME)?;
+    let page = panel(parent, "page title", text::GAME)?;
     let Player {
         houses, progress, ..
     } = &content.street;
-    let rival = houses.get(street::open(houses, progress, None));
-    arena(&page, album::YOU, rival)?;
-    let name = add(&page, "h1", "")?;
-    name.set_attribute("aria-label", text::GAME)?;
-    for word in text::GAME.split(' ') {
-        add_text(&name, "span", "", word)?;
-    }
+    album::view(&page, Kind::Scene, album::STREET)?;
+    // It hangs on the house in the picture, in planks.
+    add_text(&page, "h1", "", text::GAME)?;
     let ways = add(&page, "nav", "")?;
     let next = match street::next(houses, progress).and_then(|next| houses.get(next)) {
         Some(house) => text::next(&house.who, &house.name),
@@ -197,102 +172,108 @@ pub(super) fn prize(parent: &Element, house: &HouseCard) -> Drawn {
     Ok(())
 }
 
-/// The street as slanted strips. One of them is open and leads on.
+/// What the player knows about a house: a sign and a few words.
+fn state(house: &HouseCard, content: &Content) -> Option<(pictures::Icon, String)> {
+    let progress = content.progress();
+    if house.locked {
+        Some((pictures::LOCK, heading::LOCKED.to_owned()))
+    } else if street::is_down(house, progress) {
+        Some((pictures::FLAG, heading::FLATTENED.to_owned()))
+    } else {
+        let record = progress.house(&house.id).filter(|_| !content.is_free());
+        record.map(|past| {
+            let best = text::best_result(past.best_collapse_percent);
+            (pictures::HOME, best)
+        })
+    }
+}
+
+/// In front of one neighbour's house. All neighbours are on the pickets of a fence at the bottom.
 fn houses(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
     let title = if content.is_free() {
         heading::ANY_HOUSE
     } else {
         heading::HOUSES
     };
-    let page = panel(parent, "board houses", title)?;
+    let page = panel(parent, "page houses", title)?;
     let (houses, progress) = (&content.player().houses, content.progress());
     let down = |house: &HouseCard| street::is_down(house, progress);
     let count = houses.iter().filter(|house| down(house)).count();
     let count = text::flattened(count, houses.len());
     let count = if content.is_free() { "" } else { &count };
-    top_row(&page, title, count, content, controls)?;
-    let outer = add(&page, "div", "street")?;
-    let strips = add(&outer, "div", "strips")?;
     let open = street::open(houses, progress, content.picked);
+    if let Some(house) = houses.get(open) {
+        let kind = if down(house) { Kind::Ruin } else { Kind::House };
+        album::view(&page, kind, &house.id)?;
+    }
+    top_row(&page, title, count, content, controls)?;
+
+    let body = add(&page, "div", "scroller stand")?;
+    let about = add(&body, "div", "about")?;
+    let outer = add(&body, "div", "fence")?;
+    let pickets = add(&outer, "div", "pickets")?;
     let first = controls.list.len();
-    let mut fronts = Vec::new();
+    let mut middle = None;
     for (number, house) in houses.iter().enumerate() {
-        let (is_open, is_down) = (number == open, down(house));
-        let strip = add(&strips, "div", "strip")?;
-        strip.set_attribute("data-house", &house.id)?;
-        strip.toggle_attribute_with_force("data-open", is_open)?;
-        strip.toggle_attribute_with_force("data-locked", house.locked)?;
-        let face = add(&strip, "button", "face")?;
-        face.set_attribute("type", "button")?;
-        let kind = if is_down { Kind::Ruin } else { Kind::House };
-        photo(&face, "place", kind, &house.id)?;
-        photo(&face, "person", Kind::Person, &house.id)?;
-        let state = if house.locked {
-            Some((pictures::LOCK, heading::LOCKED.to_owned()))
-        } else if is_down {
-            Some((pictures::FLAG, heading::FLATTENED.to_owned()))
-        } else {
-            let record = progress.house(&house.id).filter(|_| !content.is_free());
-            record.map(|past| {
-                (
-                    pictures::HOME,
-                    text::best_result(past.best_collapse_percent),
-                )
-            })
-        };
+        let (is_open, state) = (number == open, state(house, content));
+        let picket = add(&pickets, "button", "picket")?;
+        picket.set_attribute("type", "button")?;
+        picket.set_attribute("data-house", &house.id)?;
+        picket.toggle_attribute_with_force("data-locked", house.locked)?;
+        picket.toggle_attribute_with_force("data-down", down(house))?;
         // The neighbour comes first, as on every other screen.
         let label = [
             Some(&house.who),
             Some(&house.name),
-            state.as_ref().map(|(_, s)| s),
+            state.as_ref().map(|(_, words)| words),
         ];
         let label: Vec<&str> = label.into_iter().flatten().map(String::as_str).collect();
-        face.set_attribute("aria-label", &label.join(", "))?;
-        let info = add(&face, "span", "info")?;
-        if !is_open && let Some((icon, _)) = &state {
-            pictures::icon(&info, "icon", icon)?;
+        picket.set_attribute("aria-label", &label.join(", "))?;
+        let front = add(&picket, "span", "front")?;
+        photo(&front, "person", Kind::Person, &house.id)?;
+        if let Some((icon, _)) = &state {
+            pictures::icon(&picket, "icon", icon)?;
         }
-        add_text(&info, "b", "", &house.who)?;
-        if is_open {
-            let row = add(&info, "span", "facts")?;
-            add_text(&row, "span", "", &house.name)?;
-            match &state {
-                Some((icon, words)) if is_down => {
-                    let state = add(&row, "span", "prize")?;
-                    pictures::icon(&state, "icon", icon)?;
-                    add_text(&state, "span", "", words)?;
-                }
-                _ if content.is_free() => {}
-                _ => prize(&row, house)?,
-            }
-            if let Some((_, words)) = state.filter(|_| !is_down) {
-                add_text(&row, "span", "", &words)?;
-            }
-            add_text(&info, "span", "hint", &house.quarrel)?;
-        } else {
-            let line = state.filter(|_| !house.locked);
-            let line = line.map_or_else(|| house.name.clone(), |(_, words)| words);
-            add_text(&info, "span", "", &line)?;
-        }
-        mark_chosen(&face, is_open)?;
+        add_text(&picket, "b", "", &house.who)?;
+        mark_chosen(&picket, is_open)?;
         let control = if house.locked {
             Control::Blocked
         } else {
             Control::Press(Command::OpenHouse(number))
         };
-        controls.attach(&face, control)?;
-        fronts.push(strip);
+        controls.attach(&picket, control)?;
+        if is_open {
+            let picket = picket.dyn_ref::<HtmlElement>();
+            middle = picket.map(|picket| picket.offset_left() + picket.offset_width() / 2);
+        }
     }
     controls.first = first + open;
     controls.choice(first, open);
-    if let (Some(strip), Some(choice)) = (fronts.get(open), controls.choices.last_mut()) {
+    if let Some(choice) = controls.choices.last_mut() {
         choice.then = Some(controls.list.len());
-        controls.button(strip, "button main on", READY, Command::Meet(open))?;
-        // In a narrow window the street is wider than the screen.
-        let strip = strip.dyn_ref::<HtmlElement>();
-        let middle = strip.map_or(0, |strip| strip.offset_left() + strip.offset_width() / 2);
+    }
+    // In a narrow window the fence is wider than the screen.
+    if let Some(middle) = middle {
         outer.set_scroll_left(middle - outer.client_width() / 2);
     }
+
+    let Some(house) = houses.get(open) else {
+        return Ok(());
+    };
+    add_text(&about, "h2", "", &house.who)?;
+    let board = add(&about, "div", "paper")?;
+    let facts = add(&board, "p", "facts")?;
+    add_text(&facts, "b", "", &house.name)?;
+    if !(content.is_free() || down(house)) {
+        prize(&facts, house)?;
+    }
+    if let Some((icon, words)) = state(house, content) {
+        let state = add(&facts, "span", "state")?;
+        pictures::icon(&state, "icon", icon)?;
+        add_text(&state, "span", "", &words)?;
+    }
+    add_text(&board, "p", "quarrel", &house.quarrel)?;
+    controls.button(&about, "button main on", READY, Command::Meet(open))?;
     Ok(())
 }
 
@@ -366,16 +347,15 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     } else {
         (report.id.as_str(), street::YOURS)
     };
-    let half = add(&scene, "div", "half")?;
-    photo(&half, "", Kind::Ruin, ruin)?;
+    photo(&scene, "ruin", Kind::Ruin, ruin)?;
     photo(&scene, "person", Kind::Person, winner)?;
-    let head = add(&scene, "header", "head")?;
     if won {
-        let stars = add(&head, "div", "stars")?;
+        let stars = add(&scene, "div", "stars")?;
         for _ in 0..if report.last { 3 } else { 1 } {
             pictures::icon(&stars, "icon star", pictures::STAR)?;
         }
     }
+    let head = add(&page, "header", "head")?;
     add_text(&head, "h1", "", &headline)?;
     add_text(&head, "p", "", &story)?;
 

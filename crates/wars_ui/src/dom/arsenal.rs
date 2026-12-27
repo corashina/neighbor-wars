@@ -5,12 +5,11 @@ use super::album::{self, Kind, photo};
 use super::build::{Control, Controls, add, add_text, mark_chosen};
 use super::fight::Place;
 use super::goods::{self, CloseUp};
-use super::menus::{Content, Drawn, arena, panel, prize, scroller, top_row};
+use super::menus::{Content, Drawn, panel, prize, scroller, top_row};
 use super::pictures;
 use crate::arsenal::{Arsenal, Cell, CellState};
 use crate::controls::GameAction;
 use crate::screens::{Command, HouseCard};
-use crate::street;
 use crate::text::{self, arsenal as words, button, family as family_words};
 use wasm_bindgen::JsValue;
 use web_sys::Element;
@@ -18,7 +17,7 @@ use web_sys::Element;
 /// So many tools at home still have room for their names.
 const FEW: usize = 8;
 
-/// Before a fight: you and the neighbour face each other, and between you is the choice of tools.
+/// Before a fight: you stand on your lawn with your tools, and the neighbour waits behind the fence.
 pub(super) fn meet(
     parent: &Element,
     number: usize,
@@ -28,11 +27,10 @@ pub(super) fn meet(
     let Some(house) = content.player().houses.get(number) else {
         return Ok(());
     };
-    let page = panel(parent, "poster duel", words::READY)?;
-    let arena = arena(&page, album::YOU_READY, Some(house))?;
-    if let Some((id, _)) = &house.favourite {
-        photo(&arena, "loved", Kind::Tool, id)?;
-    }
+    let page = panel(parent, "page ready", words::READY)?;
+    album::view(&page, Kind::House, &house.id)?;
+    album::view(&page, Kind::Scene, album::LAWN)?;
+    photo(&page, "you", Kind::Person, album::YOU_READY)?;
     top_row(&page, words::READY, "", content, controls)?;
 
     let (progress, shop) = (content.progress(), content.shop());
@@ -46,10 +44,7 @@ pub(super) fn meet(
     let is_chosen = |cell: &Cell| arsenal.before().nth(chosen) == Some(cell);
 
     let body = add(&page, "div", "scroller stage")?;
-    you(&body, content, house, controls)?;
-    neighbour(&body, house)?;
-    let versus = add_text(&body, "p", "versus", text::VERSUS)?;
-    versus.set_attribute("aria-hidden", "true")?;
+    neighbour(&body, house, content, controls)?;
     let first = controls.list.len();
     let at_home = arsenal.others.len() + arsenal.home.len();
     if at_home > 0 {
@@ -116,20 +111,6 @@ pub(super) fn meet(
         controls.first = controls.list.len();
         let choose = controls.button(&ways, "button main", "", Command::OpenShop)?;
         add_text(&choose, "b", "", words::CHOOSE)?;
-    }
-    Ok(())
-}
-
-/// Your name and house. In free play you also choose the sky and the place there.
-fn you(parent: &Element, content: &Content, house: &HouseCard, controls: &mut Controls) -> Drawn {
-    let says = add(parent, "div", "who yours")?;
-    add_text(&says, "h2", "", text::YOU)?;
-    let own = content.player().houses.iter();
-    if let Some(own) = own.clone().find(|house| house.id == street::YOURS) {
-        add_text(&says, "p", "where", &own.name)?;
-    }
-    if content.is_free() {
-        surroundings(&says, &house.id, content, controls)?;
     }
     Ok(())
 }
@@ -201,14 +182,23 @@ fn surroundings(
     places.draw(parent, controls)
 }
 
-fn neighbour(parent: &Element, house: &HouseCard) -> Drawn {
-    let says = add(parent, "div", "who theirs")?;
+/// Who waits behind the fence. In free play you also choose the sky and the place there.
+fn neighbour(
+    parent: &Element,
+    house: &HouseCard,
+    content: &Content,
+    controls: &mut Controls,
+) -> Drawn {
+    let says = add(parent, "div", "paper who")?;
     add_text(&says, "h2", "", &house.who)?;
-    add_text(&says, "p", "where", &house.name)?;
-    add_text(&says, "p", "quarrel", &house.quarrel)?;
     add_text(&says, "p", "quote", &text::says(&house.says))?;
-    if let Some((_, name)) = &house.favourite {
-        add_text(&says, "p", "loves", &text::favourite(name))?;
+    if let Some((id, name)) = &house.favourite {
+        let line = add(&says, "p", "loves")?;
+        goods::picture(&line, id, content.photos)?;
+        add_text(&line, "span", "", &text::favourite(name))?;
+    }
+    if content.is_free() {
+        surroundings(&says, &house.id, content, controls)?;
     }
     Ok(())
 }

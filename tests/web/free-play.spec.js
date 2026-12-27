@@ -28,8 +28,8 @@ async function openFreePlay(page, save) {
 test("free play opens the last house, with any tool and free calls", async ({ page }) => {
   const save = saveOf([], { money: 7 });
   await openFreePlay(page, save);
-  await expect(page.locator(".strip")).toHaveCount(10);
-  await expect(page.locator(".strip[data-locked]")).toHaveCount(0);
+  await expect(page.locator(".picket")).toHaveCount(10);
+  await expect(page.locator(".picket[data-locked]")).toHaveCount(0);
   await pickHouse(page, "Grand mansion");
   // Everything comes along, but the garden has room for five machines.
   const machines = page.locator(".tile[aria-pressed]");
@@ -84,6 +84,6 @@ test("free play opens the last house, with any tool and free calls", async ({ pa
   await button(page, "Leave this fight").click();
   await button(page, "Back").click();
   await button(page, "Pick a house").click();
-  await expect(page.locator(".strip:not([data-locked])")).toHaveCount(1);
+  await expect(page.locator(".picket:not([data-locked])")).toHaveCount(1);
   await expect(page.locator(".coins")).toContainText("7");
 });

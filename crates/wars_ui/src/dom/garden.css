@@ -1,0 +1,250 @@
+/* The menus stand in the game: a picture of it fills the screen, and what you press is a painted board.
+   Here are the frame of all menus, then the starting screen, the street, the settings, the notes and the
+   result. Tools are in goods.css. */
+.wars-ui .menus, .wars-ui .layer { position: absolute; inset: 0; }
+.wars-ui .menus { pointer-events: auto; font-family: var(--plain-text); font-weight: 400; }
+.wars-ui .layer { display: grid; place-items: center; container-type: size; }
+.wars-ui .layer:has(> .tools-window) { font-family: "Segoe UI", system-ui, "Helvetica Neue", sans-serif; font-weight: 500; }
+.wars-ui .behind + .layer, .wars-ui.in-house .layer:last-child { background: rgb(16 34 22 / .55); }
+.wars-ui .backdrop { position: absolute; inset: 0; background: var(--heaven); }
+.wars-ui .menus .layer:not(:has(> .tools-window)) :is(h1, h2, h3) { font-family: var(--loud); font-weight: 700; letter-spacing: 0; line-height: 1; }
+.wars-ui .menus .layer:not(:has(> .tools-window)) [data-c]:focus { outline: .2em solid var(--sun); outline-offset: .12em; box-shadow: 0 0 0 .12em var(--bark); }
+
+.wars-ui .page { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .9em; padding: 1.5em 2.4em 1.6em; background: var(--heaven); }
+.wars-ui .page > :not(.view, .you) { position: relative; }
+.wars-ui .view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+
+/* Boards. The middle of each picture stretches, and the nails keep their place in the corners. */
+.wars-ui :is(.button, .paper, .note) { border: 1px solid transparent; }
+.wars-ui .button { position: relative; padding: .5em 1.5em .6em; color: var(--bark); border-image: url("pictures/wood/cream.avif") 62 fill / 1.05em stretch; font: 700 1.5em/1.1 var(--loud); filter: drop-shadow(0 .16em .1em rgb(24 40 12 / .5)); }
+.wars-ui .button.main { color: #fff; border-image-source: url("pictures/wood/red.avif"); font-size: 2.1em; }
+.wars-ui .button.back { color: #fff5dd; border-image-source: url("pictures/wood/dark.avif"); }
+.wars-ui .button.small { align-self: flex-start; padding: .45em 1.3em .5em; font-size: 1.15em; }
+.wars-ui .menus .button:not([aria-disabled]):hover { filter: drop-shadow(0 .16em .1em rgb(24 40 12 / .5)) brightness(1.07); rotate: -.6deg; }
+.wars-ui .paper { color: var(--bark); border-image: url("pictures/wood/cream.avif") 62 fill / 1.3em stretch; filter: drop-shadow(0 .4em .3em rgb(24 40 12 / .45)); }
+.wars-ui .paper h2 { font-size: 2.5em; }
+
+/* The top of every large menu: the way back, the name and the coins */
+.wars-ui .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1.2em; flex: none; color: #fff; }
+.wars-ui .top-row h1 { font-size: 3.2em; }
+.wars-ui .top-row :is(h1, .names p, .coins), .wars-ui .about > h2 { text-shadow: 0 .06em 0 var(--deep), 0 .1em .3em rgb(10 40 70 / .75); }
+.wars-ui .top-row .names { flex: 1 1 14em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.2em; }
+.wars-ui .top-row .names p { font-size: 1.3em; font-weight: 600; }
+.wars-ui .coins { display: flex; align-items: center; gap: .25em; font: 700 2.2em/1 var(--loud); }
+.wars-ui .coins .icon { width: 1.15em; height: 1.15em; }
+.wars-ui .all-yours { padding: .35em 1em .4em; background: var(--card); color: var(--bark); border-radius: .25em; font-weight: 600; box-shadow: 0 .15em 0 var(--card-edge); }
+.wars-ui .back { display: flex; align-items: center; gap: .4em; }
+.wars-ui .back .icon { width: .8em; height: .8em; }
+.wars-ui .back .icon path { fill: #fff5dd; stroke: none; }
+.wars-ui .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .7em 1.1em; flex: none; }
+.wars-ui .prize { display: inline-flex; align-items: center; gap: .3em; font-weight: 600; white-space: nowrap; }
+.wars-ui .prize .icon { width: 1.3em; height: 1.3em; }
+
+/* Starting screen. The name of the game hangs in the picture. */
+.wars-ui .title .view { object-position: 50% 0; }
+.wars-ui .title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wars-ui .title nav { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: .9em 1.3em; }
+.wars-ui .title nav .button { display: grid; align-content: center; justify-items: start; min-height: 3.3em; padding: 0 1.6em; font-size: 1.9em; text-align: left; }
+.wars-ui .title nav .main { min-height: 3em; padding-right: 2.6em; font-size: 2.6em; }
+.wars-ui .title nav b { font-weight: 700; font-size: 1.15em; }
+.wars-ui .title nav span { font: 600 .56em/1.2 var(--plain-text); }
+
+/* The street: one house, and everybody on the fence */
+.wars-ui .houses .view { object-position: 30% 40%; }
+.wars-ui .houses { padding-bottom: 0; gap: 0; }
+.wars-ui .page.houses .stand { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 1em; margin: 0 -2.4em; padding: 1.2em 0 0; overflow: hidden auto; }
+.wars-ui .about { display: flex; flex-direction: column; align-items: flex-start; width: 27em; max-width: 100%; margin-left: 2.6em; }
+.wars-ui .about > h2 { margin-left: .1em; color: #fff; font-size: 7em; white-space: nowrap; }
+.wars-ui .about .paper { width: 100%; margin-top: .6em; padding: 1.1em 1.6em 1.9em; font-size: 1.15em; }
+.wars-ui .facts { display: flex; flex-wrap: wrap; align-items: center; gap: .1em 1.3em; margin-bottom: .3em; }
+.wars-ui .facts b { font: 700 1.6em/1.1 var(--loud); }
+.wars-ui .state { display: inline-flex; align-items: center; gap: .35em; font-weight: 600; }
+.wars-ui .state .icon { width: 1.3em; height: 1.3em; }
+.wars-ui .about .on { margin: -.5em 0 0 .5em; padding: .55em 1.7em .65em; font-size: 2.7em; }
+.wars-ui .fence { position: relative; flex: none; overflow: auto hidden; scrollbar-width: none; padding: 0 1.6em; }
+.wars-ui .pickets { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: .55em; min-width: max-content; height: 15.4em; }
+.wars-ui .pickets::before { content: ""; position: absolute; inset: auto -2em 2.9em; height: 1.5em; background: var(--card); box-shadow: 0 .25em 0 var(--card-edge), 0 .5em .4em rgb(24 40 12 / .4); }
+.wars-ui .picket { position: relative; flex: 1 0 8.2em; width: 8.2em; max-width: 9em; height: 11.8em; padding: 0; border: 0; background: none; filter: drop-shadow(0 .2em .25em rgb(24 40 12 / .5)); transition: height .14s ease-out; }
+.wars-ui .picket .front { position: absolute; inset: 0; overflow: hidden; background: var(--card); clip-path: polygon(0 16%, 50% 0, 100% 16%, 100% 100%, 0 100%); }
+/* The grain of a plank runs across, so it is turned. */
+.wars-ui .picket .front::before { content: ""; position: absolute; left: 50%; top: 50%; width: 16em; height: 12em; translate: -50% -50%; rotate: 90deg; background: url("pictures/wood/cream.avif") 50% 50% / 122% 150% var(--card); }
+.wars-ui .picket .front::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(70 40 0 / .3), transparent 9% 88%, rgb(70 40 0 / .34)); }
+.wars-ui .picket .person { position: absolute; left: 50%; top: 2.1em; height: 17em; max-width: none; translate: -50% 0; }
+.wars-ui .picket > b { position: absolute; inset: auto -.15em .75em; padding: .28em .1em .32em; background: var(--card); color: var(--bark); border-radius: .18em; box-shadow: 0 .14em 0 var(--card-edge); font: 700 1.35em/1 var(--loud); white-space: nowrap; }
+.wars-ui .picket > .icon { position: absolute; z-index: 1; right: .1em; bottom: 3em; width: 2em; height: 2em; padding: .3em; background: var(--card); border-radius: 50%; }
+.wars-ui .picket[aria-current] { flex-basis: 10.4em; width: 10.4em; max-width: 11em; height: 15em; }
+.wars-ui .picket[aria-current] .front::before { background-color: #ffc81e; background-blend-mode: multiply; }
+.wars-ui .picket[aria-current] .person { top: 2.5em; height: 21em; }
+.wars-ui .picket[aria-current] > b { background: #c8281b; color: #fff; box-shadow: 0 .14em 0 #7e1710; font-size: 1.65em; }
+.wars-ui .picket[data-locked] .person { filter: brightness(0) opacity(.62); }
+.wars-ui .picket[data-down] .front { clip-path: polygon(0 24%, 14% 18%, 27% 29%, 45% 14%, 60% 27%, 76% 17%, 88% 26%, 100% 20%, 100% 100%, 0 100%); }
+.wars-ui .picket[data-down]:not([aria-current]) .person { filter: grayscale(.85) opacity(.75); }
+.wars-ui .menus .layer:not(:has(> .tools-window)) .picket:focus { outline: none; box-shadow: none; }
+.wars-ui .menus .layer .picket:focus > b { outline: .16em solid #fff; outline-offset: .1em; }
+
+/* Settings: everything on one page */
+.wars-ui .settings .view { filter: blur(.3em); scale: 1.03; }
+.wars-ui .sheets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1em; align-items: start; width: min(88em, 100%); margin-inline: auto; }
+.wars-ui .column { display: flex; flex-direction: column; gap: .8em; }
+.wars-ui .keys { columns: 2; column-gap: 1.5em; }
+.wars-ui .keys > * { break-inside: avoid; }
+.wars-ui .sheet { display: flex; flex-direction: column; gap: .1em; padding: .8em 1.1em 1em; background: var(--card); color: var(--bark); border-radius: .35em; box-shadow: 0 .22em 0 var(--card-edge); }
+.wars-ui .sheet :is(h2, .small) { margin-inline: .35em; }
+.wars-ui .sheet h2 { margin-bottom: .2em; font-size: 1.9em; }
+.wars-ui .sheet p.small { margin-top: .6em; color: var(--bark-soft); font-size: .95em; }
+.wars-ui .sheet .button { margin: .5em .5em 0; }
+.wars-ui .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 3.4em; align-items: center; gap: .7em; width: 100%; min-height: 2.05em; padding: .1em .5em; border: 0; border-radius: .25em; background: none; text-align: left; }
+.wars-ui .setting > output, .wars-ui .setting > .word { text-align: right; font-weight: 600; }
+.wars-ui .setting.toggle, .wars-ui .setting.key { cursor: pointer; }
+.wars-ui .setting.key { grid-template-columns: minmax(0, 1fr) auto; min-height: 2.6em; }
+.wars-ui .setting.key .cap { min-width: 5.5em; }
+.wars-ui .setting:is(.toggle, .key):hover { background: #f1e2bf; filter: none; }
+.wars-ui .switch { justify-self: end; width: 2.9em; height: 1.5em; padding: .2em; background: #b5a183; border-radius: .3em; }
+.wars-ui .switch i { display: block; width: 1.1em; height: 1.1em; background: #fff; border-radius: .2em; transition: transform .12s ease-out; }
+.wars-ui [aria-checked=true] .switch { background: #3d8f3a; }
+.wars-ui [aria-checked=true] .switch i { transform: translateX(1.4em); }
+.wars-ui input[type=range] { font: inherit; appearance: none; -webkit-appearance: none; width: 100%; height: 1.7em; margin: 0; background: none; cursor: pointer; }
+.wars-ui input[type=range]::-webkit-slider-runnable-track { height: .45em; background: #c9b48e; border-radius: .2em; }
+.wars-ui input[type=range]::-moz-range-track { height: .45em; background: #c9b48e; border-radius: .2em; }
+.wars-ui input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: .85em; height: 1.4em; margin-top: -.48em; background: #d8381f; border: 0; border-radius: .2em; }
+.wars-ui input[type=range]::-moz-range-thumb { width: .85em; height: 1.4em; background: #d8381f; border: 0; border-radius: .2em; }
+.wars-ui .menus .layer .setting input:focus { box-shadow: none; }
+.wars-ui .cap { display: inline-block; min-width: 1.9em; padding: .08em .5em .12em; font: inherit; font-weight: 600; text-align: center; background: #fff; color: var(--ink); border: var(--line); border-bottom-width: .16em; border-radius: var(--radius-small); }
+.wars-ui .cap.listening { background: var(--sun); }
+
+/* Pause, questions, notices and the result: a large board */
+.wars-ui .note { position: relative; display: flex; flex-direction: column; gap: .9em; width: min(33em, calc(100% - 2em)); max-height: calc(100% - 2em); min-height: 0; padding: 2em 2.4em 2.1em; color: var(--bark); border-image: url("pictures/wood/cream.avif") 62 fill / 1.6em stretch; overflow: auto; }
+.wars-ui .note h1 { font-size: 3.2em; }
+.wars-ui .note p { font-size: 1.15em; }
+.wars-ui .note .column { gap: .8em; margin-top: .3em; padding-inline: .4em; }
+.wars-ui .note .column .button { font-size: 1.6em; }
+.wars-ui .note .column .main { font-size: 2.2em; }
+.wars-ui .pause { width: min(28em, calc(100% - 2em)); }
+.wars-ui .dialog .row { margin-top: .5em; }
+
+/* The winner in front of what is left of the other house, then both houses, the coins, and the way on */
+.wars-ui .result { width: min(52em, calc(100% - 2em)); }
+.wars-ui .scene { position: relative; flex: 1 1 17em; min-height: 9em; overflow: hidden; border-radius: .2em; box-shadow: 0 0 0 .22em #fffaf0, 0 .3em .5em rgb(60 40 10 / .5); margin: .2em .2em 0; background: var(--heaven); }
+.wars-ui .scene .ruin { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
+.wars-ui .lost .scene .ruin { width: 180%; max-width: none; left: auto; right: 0; }
+.wars-ui .scene .person { position: absolute; left: 2em; top: 1.2em; height: 27em; }
+.wars-ui .stars { position: absolute; right: 1em; top: .8em; display: flex; gap: .3em; }
+.wars-ui .star { width: 3.4em; height: 3.4em; }
+.wars-ui .star .y { fill: var(--sun); }
+.wars-ui .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4em 2em; }
+.wars-ui .pair p { display: flex; align-items: center; gap: .6em; }
+.wars-ui .pair p > .icon { width: 1.4em; height: 1.4em; }
+.wars-ui .pair p b, .wars-ui .bill dd { font-weight: 600; }
+.wars-ui .pair .bar { flex: 0 1 8em; margin-left: auto; background: #d6c39c; }
+.wars-ui .pair b { white-space: nowrap; }
+.wars-ui .bill { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3em 1.2em; padding-top: .7em; border-top: .12em solid #dcc79b; font-size: 1.1em; }
+.wars-ui .bill > div { display: flex; align-items: center; gap: .5em; }
+.wars-ui .bill > .plus::before { content: "+"; font-weight: 600; margin-right: .5em; }
+.wars-ui .bill > .sum { margin-left: auto; font-size: 1.3em; }
+.wars-ui .bill dd { display: flex; align-items: center; gap: .3em; }
+.wars-ui .bill .icon { width: 1.2em; height: 1.2em; }
+.wars-ui .news { display: flex; flex-wrap: wrap; align-items: center; gap: .3em 1.3em; }
+.wars-ui .news > b { font: 700 1.3em/1 var(--loud); }
+.wars-ui .news span { display: flex; align-items: center; gap: .4em; }
+.wars-ui .news .icon { width: 2.6em; height: 2.6em; object-fit: contain; }
+
+/* The sign while a fight is built */
+.wars-ui .loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .6em; padding-bottom: 6em; background: url("pictures/scenes/lawn.avif") 50% 100% / cover no-repeat var(--heaven); color: #fff; font: 700 3em/1.1 var(--loud); text-shadow: 0 .06em 0 var(--deep), 0 .1em .3em rgb(10 40 70 / .7); visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+.wars-ui .loading[data-shown] { visibility: visible; opacity: 1; transition: none; }
+.wars-ui .loading .tools { display: flex; gap: .5em; }
+.wars-ui .loading .tools div { will-change: transform; }
+.wars-ui .loading .icon { width: 2.8em; height: 2.8em; }
+.wars-ui .loading[data-shown] .tools div { animation: build .5s ease-in-out infinite alternate; }
+.wars-ui .loading[data-shown] .right { animation-delay: -.5s; }
+
+/* A browser that can't show the pictures has the colours and the words. */
+.wars-ui.no-photos img { display: none; }
+.wars-ui.no-photos :is(.button, .paper, .note) { background: var(--card); }
+.wars-ui.no-photos .button.main { background: #c8361c; }
+.wars-ui.no-photos .button.back { background: #7a4a2c; }
+.wars-ui.no-photos .title h1 { position: static; width: auto; height: auto; clip-path: none; color: #fff; font-size: 9em; text-align: center; }
+
+/* Smaller windows and large text */
+@container (max-width: 90em) {
+  .wars-ui .picket { flex-basis: 7em; width: 7em; }
+  .wars-ui .picket[aria-current] { flex-basis: 9.4em; width: 9.4em; }
+  .wars-ui .picket > b { font-size: 1.15em; }
+  .wars-ui .picket[aria-current] > b { font-size: 1.5em; }
+}
+@container (max-width: 60em) {
+  .wars-ui .page { padding: .9em 1.2em 1em; gap: .5em; }
+  .wars-ui .houses { padding-bottom: 0; gap: 0; }
+  .wars-ui .page.houses .stand { margin: 0 -1.2em; }
+  .wars-ui .about { margin-left: 1.3em; max-width: calc(100% - 2.6em); }
+  .wars-ui .about > h2 { font-size: 4.6em; }
+  .wars-ui .sheets { grid-template-columns: minmax(0, 1fr); }
+  .wars-ui .title nav { gap: .6em .8em; }
+  .wars-ui .title nav .button { font-size: 1.4em; padding: 0 1.3em; }
+  .wars-ui .title nav .main { font-size: 1.9em; }
+  .wars-ui .legend { display: none; }
+}
+@container (max-height: 38em) {
+  .wars-ui .top-row h1 { font-size: 2.2em; }
+  .wars-ui .top-row .button { font-size: 1.25em; }
+  .wars-ui .coins { font-size: 1.7em; }
+  .wars-ui .about > h2 { font-size: 3.4em; }
+  .wars-ui .about .paper { margin-top: .3em; padding: .8em 1.3em 1.6em; font-size: 1em; }
+  .wars-ui .about .on { font-size: 1.9em; }
+  .wars-ui .pickets { height: 10em; }
+  .wars-ui .picket { height: 7.6em; }
+  .wars-ui .picket[aria-current] { height: 9.6em; }
+  .wars-ui .picket .person, .wars-ui .picket[aria-current] .person { top: 1.3em; height: 13em; }
+  .wars-ui .picket > .icon { bottom: 2.6em; width: 1.7em; height: 1.7em; }
+  .wars-ui .note { padding: 1.4em 1.8em 1.5em; gap: .6em; }
+  .wars-ui .note h1 { font-size: 2.3em; }
+  .wars-ui .scene { flex-basis: 10em; min-height: 6em; }
+  .wars-ui .scene .person { height: 19em; top: .8em; }
+}
+@container (max-height: 26em) {
+  .wars-ui .houses .names p, .wars-ui .about > h2, .wars-ui .scene { display: none; }
+  .wars-ui .top-row h1 { font-size: 1.5em; }
+  .wars-ui .page.houses .stand { padding-top: .3em; gap: .4em; }
+  .wars-ui .about { width: 34em; }
+  .wars-ui .about .on { font-size: 1.6em; }
+  .wars-ui .pickets { height: 8em; }
+  .wars-ui .picket { height: 6.2em; }
+  .wars-ui .picket[aria-current] { height: 7.6em; }
+  .wars-ui .note { gap: .45em; padding-block: 1.1em 1.2em; }
+  .wars-ui .note h1 { font-size: 1.9em; }
+  .wars-ui .note .column { gap: .4em; margin-top: 0; }
+  .wars-ui .note .column .button { font-size: 1.25em; }
+  .wars-ui .note .column .main { font-size: 1.6em; }
+  .wars-ui .note .row .button { font-size: 1.15em; }
+  .wars-ui .note .row .main { font-size: 1.45em; }
+  .wars-ui .bill { padding-top: .3em; }
+}
+
+/* Very small: the whole page scrolls over its picture. */
+@container (max-width: 40em) {
+  .wars-ui .page { display: block; padding: .5em .6em; overflow: hidden auto; }
+  .wars-ui .page.title { display: flex; }
+  .wars-ui .page > .view { position: fixed; }
+  .wars-ui .page.houses .stand { margin: 0 -.6em; overflow: visible; }
+  .wars-ui .about { margin-left: .6em; max-width: calc(100% - 1.2em); }
+  .wars-ui .top-row { gap: .2em .6em; }
+  .wars-ui .top-row h1 { font-size: 1.25em; }
+  .wars-ui .top-row .names { flex-basis: 6em; }
+  .wars-ui .top-row .button { padding: .2em .8em .3em; font-size: 1em; }
+  .wars-ui .coins { font-size: 1.2em; }
+  .wars-ui .title nav { gap: .3em .5em; }
+  .wars-ui .title nav .button { min-height: 2.3em; padding: 0 .9em; font-size: 1em; }
+  .wars-ui .title nav .main { font-size: 1.3em; }
+  .wars-ui .note { padding: 1em 1.2em; }
+  .wars-ui .pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A screen opens: the boards drop into place. */
+.wars-ui .entering :is(.title nav > *, .about > :not(h2), .who, .ready .close-up) { animation: hang .3s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.wars-ui .entering .title nav > :nth-child(2), .wars-ui .entering .who { animation-delay: .05s; }
+.wars-ui .entering .title nav > :nth-child(3) { animation-delay: .1s; }
+.wars-ui .entering .ready .you { animation: walks-in .35s ease-out; }
+.wars-ui .entering > .note { animation: hang .22s ease-out; }
+@keyframes hang { from { translate: 0 -1.2em; rotate: 2deg; opacity: 0; } }
+@keyframes walks-in { from { transform: translateX(-60%); opacity: 0; } }
+/* `!important` because these settings must win over every rule above. */
+.wars-ui.calm, .wars-ui.calm * { animation: none !important; transition: none !important; }

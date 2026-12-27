@@ -114,14 +114,14 @@ export async function startFight(
 /** Opens a house in the street and goes on to its neighbour. The next house to beat is open already. */
 export async function pickHouse(page, house) {
   await page.getByRole("button", { name: house }).click();
-  await page.locator(".strip[data-open]", { hasText: house }).getByRole("button", { name: "Get ready" }).click();
+  await page.locator(".about", { hasText: house }).getByRole("button", { name: "Get ready" }).click();
 }
 
 /** Clicks buttons one after the other in a single frame. */
 export const clickAll = (page, names) =>
   page.evaluate((names) => {
     for (const name of names) {
-      [...document.querySelectorAll("button")].findLast((button) => button.textContent.includes(name)).click();
+      [...document.querySelectorAll("button")].findLast((button) => (button.ariaLabel ?? button.textContent).includes(name)).click();
     }
   }, names);
 

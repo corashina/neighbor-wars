@@ -16,32 +16,53 @@ struct Rule {
     quality: f32,
     /// What is empty around the picture goes.
     cut: bool,
+    /// From this share of the height down, something always lies over the picture. It is out of focus
+    /// there, which saves a third of the file.
+    soft: Option<f32>,
 }
 
-const RULES: [Rule; 4] = [
+const RULES: [Rule; 6] = [
+    Rule {
+        folder: "scenes",
+        most: [1600, 900],
+        quality: 41.0,
+        cut: false,
+        soft: None,
+    },
     Rule {
         folder: "houses",
-        most: [640, 720],
-        quality: 50.0,
+        most: [1440, 810],
+        quality: 40.0,
         cut: false,
+        soft: Some(0.7),
     },
     Rule {
         folder: "ruins",
-        most: [400, 720],
-        quality: 48.0,
+        most: [1024, 576],
+        quality: 34.0,
         cut: false,
+        soft: Some(0.7),
     },
     Rule {
         folder: "people",
-        most: [900, 900],
-        quality: 58.0,
+        most: [400, 540],
+        quality: 50.0,
         cut: true,
+        soft: None,
     },
     Rule {
         folder: "tools",
-        most: [320, 320],
-        quality: 60.0,
+        most: [288, 288],
+        quality: 48.0,
         cut: true,
+        soft: None,
+    },
+    Rule {
+        folder: "wood",
+        most: [1000, 300],
+        quality: 50.0,
+        cut: true,
+        soft: None,
     },
 ];
 
@@ -74,10 +95,13 @@ fn main() -> Result<()> {
             if rule.cut {
                 picture = cut(&picture)?;
             }
-            let small = shrink(&picture, rule.most);
+            let mut small = shrink(&picture, rule.most);
+            if let Some(from) = rule.soft {
+                soften(&mut small, from);
+            }
             let made = Encoder::new()
                 .with_quality(rule.quality)
-                .with_alpha_quality(80.0)
+                .with_alpha_quality(65.0)
                 .with_speed(3)
                 .encode_rgba(Img::new(&small.pixels, small.width, small.height))?;
             fs::write(to.join(name).with_extension("avif"), &made.avif_file)?;
@@ -190,5 +214,41 @@ fn shrink(picture: &Picture, most: [usize; 2]) -> Picture {
         width,
         height,
         pixels,
+    }
+}
+
+/// Blurs a picture from this share of its height on, more and more towards the bottom.
+fn soften(picture: &mut Picture, from: f32) {
+    let Picture { width, height, .. } = *picture;
+    // The sum of all pixels above and to the left of each.
+    let mut sums = vec![[0u32; 3]; (width + 1) * (height + 1)];
+    let at = |x: usize, y: usize| y * (width + 1) + x;
+    for y in 0..height {
+        let mut row = [0; 3];
+        for x in 0..width {
+            let pixel = picture.pixels[y * width + x];
+            for (i, channel) in [pixel.r, pixel.g, pixel.b].into_iter().enumerate() {
+                row[i] += u32::from(channel);
+                sums[at(x + 1, y + 1)][i] = sums[at(x + 1, y)][i] + row[i];
+            }
+        }
+    }
+    let first = (height as f32 * from) as usize;
+    for y in first..height {
+        let deep = (y - first) as f32 / (height - first) as f32;
+        let reach = (deep * height as f32 / 40.0) as usize;
+        let (top, bottom) = (y.saturating_sub(reach), (y + reach + 1).min(height));
+        for x in 0..width {
+            let (left, right) = (x.saturating_sub(reach), (x + reach + 1).min(width));
+            let area = ((bottom - top) * (right - left)) as u32;
+            let [r, g, b] = [0, 1, 2].map(|i| {
+                let sum = sums[at(right, bottom)][i] + sums[at(left, top)][i]
+                    - sums[at(left, bottom)][i]
+                    - sums[at(right, top)][i];
+                (sum / area) as u8
+            });
+            let pixel = &mut picture.pixels[y * width + x];
+            *pixel = RGBA8::new(r, g, b, pixel.a);
+        }
     }
 }

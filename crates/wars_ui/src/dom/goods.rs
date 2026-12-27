@@ -91,8 +91,9 @@ pub(super) fn close_up(
     if let Some((role, _)) = kind {
         card.set_attribute("data-role", role_name(role))?;
     }
-    add_text(&card, "h2", "", name)?;
-    let words = add(&card, "div", "words")?;
+    let board = add(&card, "div", "paper board")?;
+    add_text(&board, "h2", "", name)?;
+    let words = add(&board, "div", "words")?;
     if let Some((role, kind)) = kind {
         let line = add(&words, "p", "what-for")?;
         sign(&line, role)?;

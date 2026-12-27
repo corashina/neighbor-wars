@@ -1,8 +1,9 @@
 /* Two looks. The display during a fight is calm: thin lines, soft shadows and quiet colours. The
-   menus are the poster of a big match: slanted shapes, loud colours and pictures of the game.
+   menus stand in the garden: painted boards, paper tags and pictures of the game.
    Every colour, corner and shadow of both is set once, right here. */
-@font-face { font-family: Anton; src: url("fonts/anton.woff2") format("woff2"); font-display: swap; }
-@font-face { font-family: Archivo; src: url("fonts/archivo.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
+@font-face { font-family: "Passion One"; src: url("fonts/passion-one.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: Signika; src: url("fonts/signika.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Signika; src: url("fonts/signika-bold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 .wars-ui {
   /* Text and lines */
   --ink: #26313b;
@@ -41,25 +42,16 @@
   --stone: #bdb3a0;
   --paint: #e58fa6;
 
-  /* The poster. Letters on a picture always stand on a tint or on the night. */
-  --night: #1b1030;
-  --night-clear: rgb(27 16 48 / .9);
-  --on-night: #fff;
-  --on-night-quiet: #cfc4e6;
-  --edge: rgb(255 255 255 / .85);
-  --edge-quiet: rgb(255 255 255 / .28);
-  --gold: #ffd21f;
-  --button: linear-gradient(#ffe04a, #ffb400);
-  --on-button: #2a1045;
-  --match: linear-gradient(120deg, #ee4a20, #c81f76 45%, #3a22a8);
-  --attack: radial-gradient(circle at 50% 28%, #ffb765, #e2592b 50%, #8f2618);
-  --defence: radial-gradient(circle at 50% 28%, #9fdcff, #2f7fd6 50%, #153f8f);
-  --support: radial-gradient(circle at 50% 28%, #a5ecae, #2f9f68 50%, #125a3e);
-  --plain: radial-gradient(circle at 50% 28%, #c3aef0, #6b4fc0 50%, #3a2780);
-  --relative: radial-gradient(circle at 50% 28%, #ffc0e2, #c8488f 50%, #7c1f55);
-  --loud: Anton, Impact, "Arial Narrow", sans-serif;
-  --plain-text: Archivo, "Segoe UI", system-ui, "Helvetica Neue", sans-serif;
-  --slant: -8deg;
+  /* The garden: what is written on boards and tags, the paper, the chosen one, and the sky */
+  --bark: #43240f;
+  --bark-soft: #76583a;
+  --card: #fdf5e0;
+  --card-edge: #c5ab78;
+  --sun: #ffd21f;
+  --heaven: #3d97e4;
+  --deep: #154a78;
+  --loud: "Passion One", Impact, "Arial Black", sans-serif;
+  --plain-text: Signika, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 
   /* 20px at 1920x1080. Every size below is in em, so the player's text size
      setting moves everything with it. */

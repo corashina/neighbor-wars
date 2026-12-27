@@ -7,7 +7,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext};
 
 use crate::fight::Fight;
-use crate::pictures::{self, Picture, Stage, View};
+use crate::pictures::{self, Picture, Shows, Stage, View};
 use crate::scenes;
 
 /// Your house is the brick cottage in every fight.
@@ -54,7 +54,7 @@ impl Photographer {
     /// Which of several browsers takes a picture. Each house is built by one of them.
     pub fn part(&self, number: usize, parts: usize) -> usize {
         let picture = &self.all[number];
-        let turn = if picture.alone.is_some() {
+        let turn = if picture.shows == Shows::Stage {
             number
         } else {
             picture.house
@@ -72,12 +72,17 @@ impl Photographer {
     pub fn take(&mut self, number: usize) -> Result<Vec<u8>, JsError> {
         let picture = self.all[number].clone();
         let mut fight = self.set_up(&picture)?;
-        let alone = picture.alone.is_some();
+        let alone = picture.shows != Shows::All;
+        let near = match picture.shows {
+            Shows::Near(far) => Some(far),
+            _ => None,
+        };
         fight.studio(Studio {
             lens: Some(picture.view.lens),
             alone: None,
+            near: None,
         });
-        fight.stage = Some(picture.alone.unwrap_or_default());
+        fight.stage = Some(picture.stage);
         // Glow would shine onto the empty ground.
         fight.rich = !alone;
         for _ in 0..25 {
@@ -91,6 +96,7 @@ impl Photographer {
             fight.studio(Studio {
                 lens: Some(picture.view.lens),
                 alone: ground,
+                near: ground.and(near),
             });
             draw(&mut fight, picture.view, picture.size, seconds)?;
             Ok::<_, JsError>(pixels(&gl, picture.size))

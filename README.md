@@ -53,7 +53,7 @@ The speed tests run without a graphics card, so they do not measure drawing spee
 
 ## Pictures in the menus
 
-The houses, people and tools in the menus are pictures that the game draws itself. They are stored in `crates/wars_app/web/pictures`. Draw them again after a change to how something looks:
+The scenes, houses, people, tools and wooden boards in the menus are pictures that the game draws itself. They are stored in `crates/wars_app/web/pictures`. Draw them again after a change to how something looks:
 
 ```sh
 cargo xtask pictures                  # all of them, in a few minutes

@@ -15,7 +15,7 @@ wars_core = { path = "../wars_core" }
 
 [features]
 # What only the pictures for the menus need, see `cargo xtask pictures`.
-pictures = []
+pictures = ["wars_art/pictures"]
 
 [lints]
 workspace = true

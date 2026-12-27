@@ -1008,7 +1008,8 @@ impl Renderer {
         let turn = look(frame);
         let forward = turn * Vec3::NEG_Z;
         let aspect = frame.size.0 as f32 / frame.size.1.max(1) as f32;
-        let camera = opengl::perspective(self.studio.lens(), aspect, NEAR, FAR)
+        let far = self.studio.far(FAR);
+        let camera = opengl::perspective(self.studio.lens(), aspect, NEAR, far)
             * view::look_to_mat4(eye, forward, turn * Vec3::Y);
         let marks = marks(frame.marks, eye).to_cols_array();
         let lamps = lamps::nearest(self.houses.iter().flat_map(|h| &h.lamps), eye);
@@ -1113,7 +1114,8 @@ impl Renderer {
         let empty = [0, 1, 2].map(|i| mood.fog[i].sqrt());
         self.fixed
             .begin_picture(gl, frame.size, alone.map_or(empty, |grey| [grey; 3]));
-        if let (Some(later), None) = (&self.later, alone) {
+        let world = self.studio.world();
+        if let (Some(later), true) = (&self.later, world) {
             light(&later.piece);
             for (house, site) in self.houses.iter().zip(&self.sites) {
                 if !house.open && !ball_seen(&camera, house.ball.0, house.ball.1) {
@@ -1195,7 +1197,7 @@ impl Renderer {
         light(&self.solid);
         self.solid
             .set(gl, "u_joints", floats(&[Mat4::IDENTITY; MAX_JOINTS]));
-        if alone.is_none() {
+        if world {
             self.stats.add(self.ground.draw(gl, &camera));
             let meadow = &mut self.meadow;
             self.stats

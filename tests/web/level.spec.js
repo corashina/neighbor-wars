@@ -30,8 +30,8 @@ test("a player who throws rocks and calls planes wins, and the win is saved", as
   expect((await saved()).money).toBeGreaterThan(0);
   await page.reload();
   await page.getByRole("button", { name: "Pick a house" }).click();
-  const open = page.locator(".strip:not([data-locked])");
+  const open = page.locator(".picket:not([data-locked])");
   await expect(open).toHaveCount(2);
   await expect(open.first()).toHaveAttribute("data-house", "garden_shed");
-  await expect(open.first()).toContainText("Flattened");
+  await expect(open.first()).toHaveAttribute("aria-label", /Flattened/);
 });

@@ -56,7 +56,7 @@ const STYLE: &str = concat!(
     include_str!("family.css"),
     include_str!("arsenal.css"),
     include_str!("goods.css"),
-    include_str!("poster.css")
+    include_str!("garden.css")
 );
 /// How long the reason why nothing happened stays.
 const REFUSAL_MS: f64 = 2600.0;

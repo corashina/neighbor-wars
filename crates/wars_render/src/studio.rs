@@ -14,6 +14,10 @@ pub struct Studio {
     /// pictures on black and on white tell how clear each pixel is.
     #[cfg(feature = "pictures")]
     pub alone: Option<f32>,
+    /// With [`alone`](Self::alone): shows the gardens and houses too, but nothing that is further away
+    /// than this.
+    #[cfg(feature = "pictures")]
+    pub near: Option<f32>,
 }
 
 #[cfg(feature = "pictures")]
@@ -24,6 +28,16 @@ impl Studio {
 
     pub(crate) fn alone(self) -> Option<f32> {
         self.alone
+    }
+
+    /// Whether the gardens and houses show.
+    pub(crate) fn world(self) -> bool {
+        self.alone.is_none() || self.near.is_some()
+    }
+
+    /// How far one sees, if usually it is `far`.
+    pub(crate) fn far(self, far: f32) -> f32 {
+        self.near.unwrap_or(far)
     }
 }
 
@@ -39,5 +53,13 @@ impl Studio {
 
     pub(crate) fn alone(self) -> Option<f32> {
         None
+    }
+
+    pub(crate) fn world(self) -> bool {
+        true
+    }
+
+    pub(crate) fn far(self, far: f32) -> f32 {
+        far
     }
 }
