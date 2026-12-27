@@ -12,6 +12,8 @@ pub fn garden_villa(house: &House) -> Home {
         fence: Fence::Hedge,
         trees: Trees::Clipped,
         clutter: false,
+        between: Between::Trellis,
+        way: Way::Gravel,
         ..Grounds::default()
     };
     let mut s = Site::new(

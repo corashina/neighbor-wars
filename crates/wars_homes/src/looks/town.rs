@@ -18,6 +18,8 @@ pub fn town_house(house: &House) -> Home {
             houses: 2.0,
         },
         clutter: false,
+        between: Between::Aerial,
+        way: Way::Chequer,
         ..Grounds::default()
     };
     let mut s = Site::new(

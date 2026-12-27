@@ -19,6 +19,8 @@ pub fn glass_villa(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Cables,
+        way: Way::Plates,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.0, 0.03), 0.0, 0.03, 0.0), grounds);
