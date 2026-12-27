@@ -71,6 +71,12 @@ impl Feel {
         self.watch(sim, intent);
     }
 
+    /// Something large leaves the hands of the player with this power, from 0 to 1.
+    pub fn kick(&mut self, power: f32) {
+        self.camera.lunge(-0.03 - 0.03 * power);
+        self.camera.nod(0.008 + 0.010 * power);
+    }
+
     fn follow_you(&mut self, sim: &Sim) {
         let you = sim.person();
         let (feet, fall) = self.before.unwrap_or((you.feet, 0.0));

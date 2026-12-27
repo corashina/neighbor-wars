@@ -3,12 +3,12 @@
 
 use wars_audio::{Director, Ear, Event as Heard, Fight as Ended, Scene};
 use wars_audio_events::{SoundLink, ear};
-use wars_core::{Owner, Relative};
+use wars_core::{Owner, Relative, Who};
 use wars_feel::Feel;
 use wars_guide::{Guide, Lessons};
 use wars_levels::{House, Rules};
 use wars_sim::Sim;
-use wars_tools::Kit;
+use wars_tools::{Event, Item, Kit, Moment};
 use wars_ui::GameAction;
 use wars_ui::fight::Refusal;
 use wars_ui::guide::{GuideView, Tip};
@@ -64,8 +64,12 @@ impl Playing {
     pub fn step(&mut self, intent: &Intent, director: Option<&mut Director>) {
         let fight = &mut self.fight;
         let before = fight.winner();
+        let pulled = fight.tools().power(Owner::You).unwrap_or(0.0);
         fight.step(intent);
         self.feel.step(fight.sim(), &intent.walk());
+        if shoots_slingshot(fight) {
+            self.feel.kick(pulled);
+        }
         self.hands.step(fight);
         self.lead.step(fight.tools());
         let used = fight.tool_events();
@@ -158,4 +162,21 @@ impl Playing {
         let sim = self.fight.sim();
         (ear(sim.person().eye(), yaw), self.sound.scene(sim))
     }
+}
+
+/// Whether the player has let go of the slingshot in this step. The family uses it too.
+fn shoots_slingshot(fight: &Fight) -> bool {
+    let yours = fight.tools().user(Owner::You, Item::Slingshot) == Some(Who::You);
+    yours
+        && fight.tool_events().iter().any(|event| {
+            matches!(
+                event,
+                Event::Used {
+                    owner: Owner::You,
+                    item: Item::Slingshot,
+                    moment: Moment::Fires,
+                    ..
+                }
+            )
+        })
 }

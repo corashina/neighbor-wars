@@ -148,6 +148,7 @@ Machines stand in your garden. The neighbour can break them, and you can repair 
 - Each tool has an effect of its own: an explosion, a gas, an acid or something else that nobody mixes up **[T]**. The strong effects come with long waits **[T]**. The list is `BurstKind` in `wars_core` and `CloudKind` in `wars_tools`.
 - Each tool has one clear use and one clear answer to it.
 - An attack that breaks more than a small hole gives a warning of at least 2 seconds, with sound and picture.
+- The slingshot shoots at the moment you let go, so its warning begins with the pull **[T]**. The neighbour and your family pull for 1.5 s, which gives 2 seconds together with the flight. You can be faster: 0.6 s for a full pull **[T]**.
 - Both sides use the same tools with the same rules.
 
 ### 5.3 Defence
