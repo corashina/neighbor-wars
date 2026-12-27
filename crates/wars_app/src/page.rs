@@ -539,6 +539,7 @@ impl Page {
             hands: hands.hands(fight, intent.tool),
             rich: self.resolution.extras(),
             fine: self.resolution.shapes(),
+            simple: self.resolution.simple(),
             clouds: self.resolution.spare(),
             calm: self.menus.settings().reduce_flashing,
         };

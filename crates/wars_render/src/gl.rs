@@ -485,6 +485,25 @@ impl Fixed {
         }
     }
 
+    /// From here on, models only leave their distance behind, a tiny bit too far, so that they can be
+    /// drawn again in colour.
+    pub fn begin_distance(&self, gl: &glow::Context) {
+        // SAFETY: plain state changes on a live context.
+        unsafe {
+            gl.color_mask(false, false, false, false);
+            gl.enable(glow::POLYGON_OFFSET_FILL);
+            gl.polygon_offset(1.0, 2.0);
+        }
+    }
+
+    pub fn end_distance(&self, gl: &glow::Context) {
+        // SAFETY: plain state changes on a live context.
+        unsafe {
+            gl.disable(glow::POLYGON_OFFSET_FILL);
+            gl.color_mask(true, true, true, true);
+        }
+    }
+
     /// Whether thin things such as leaves also show from behind.
     pub fn both_sides(&self, gl: &glow::Context, on: bool) {
         // SAFETY: a plain state change on a live context.

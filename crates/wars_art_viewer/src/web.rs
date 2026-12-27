@@ -118,6 +118,11 @@ impl Viewer {
         self.fight.fine = on;
     }
 
+    /// Switches to the cheapest surfaces and shadows, to compare.
+    pub fn simple(&mut self, on: bool) {
+        self.fight.simple = on;
+    }
+
     /// Paints so many tiles of the sky in each frame, to have it ready sooner.
     pub fn clouds(&mut self, tiles: f32) {
         self.fight.clouds = tiles;

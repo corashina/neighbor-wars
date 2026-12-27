@@ -1,6 +1,7 @@
 /// Shares of the full width and height to draw at, best first. The first has small shapes near the
-/// player and the extras, and the second only the extras.
-const SCALES: [f32; 7] = [1.0, 1.0, 1.0, 0.85, 0.7, 0.6, 0.5];
+/// player and the extras, the second only the extras, and the third neither. All others have simpler
+/// surfaces too.
+const SCALES: [f32; 8] = [1.0, 1.0, 1.0, 1.0, 0.85, 0.7, 0.6, 0.5];
 /// The best one without either.
 const PLAIN: usize = 2;
 /// The first is not tried again once it was too much this often.
@@ -140,6 +141,12 @@ impl AutoResolution {
     #[must_use]
     pub fn shapes(&self) -> bool {
         self.level == 0
+    }
+
+    /// Whether surfaces and shadows have to be simpler. That goes before the picture gets less sharp.
+    #[must_use]
+    pub fn simple(&self) -> bool {
+        self.level > PLAIN
     }
 
     /// Whether it holds a steady 30 FPS.
@@ -342,11 +349,11 @@ mod tests {
         assert!(!next.extras());
 
         // The last time something else kept the PC busy.
-        let mut quick = AutoResolution::known(CALM + 6);
-        play(&mut quick, 110.0, 0.005, 0.004);
+        let mut quick = AutoResolution::known(CALM + 7);
+        play(&mut quick, 125.0, 0.005, 0.004);
         assert!(!quick.calm() && quick.shapes());
 
-        for nonsense in [7, 9, 17, 20, 255] {
+        for nonsense in [8, 9, 18, 20, 255] {
             assert!(AutoResolution::known(nonsense).shapes());
         }
     }
