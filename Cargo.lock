@@ -841,6 +841,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "wars_core",
  "wars_gear",
  "wars_levels",
  "wars_sim",

@@ -15,6 +15,7 @@ mod lessons;
 mod rules;
 mod words;
 
+use wars_levels::Topic;
 use wars_sim::{STEP, Sim};
 use wars_tools::{Event, Tools};
 use wars_ui::GameAction;
@@ -42,6 +43,8 @@ struct Shown {
 /// The help for one fight, from its start to its end.
 pub struct Guide {
     lessons: Lessons,
+    /// What this fight teaches, if it is one of the first ones.
+    topic: Option<Topic>,
     changed: bool,
     facts: Facts,
     captions: Captions,
@@ -51,11 +54,13 @@ pub struct Guide {
 }
 
 impl Guide {
-    /// `lessons` is what the player knows already.
+    /// `lessons` is what the player knows already. A fight with a `topic` shows no cards about what later
+    /// fights teach.
     #[must_use]
-    pub fn new(sim: &Sim, lessons: Lessons) -> Self {
+    pub fn new(sim: &Sim, topic: Option<Topic>, lessons: Lessons) -> Self {
         Self {
             lessons,
+            topic,
             changed: false,
             facts: Facts::new(sim),
             captions: Captions::default(),
@@ -128,6 +133,7 @@ impl Guide {
         let next = Lesson::ALL
             .into_iter()
             .filter(|&lesson| !self.lessons.knows(lesson) && self.pauses[lesson as usize] <= 0.0)
+            .filter(|&lesson| !rules::is_for_later(lesson, self.topic))
             .find(|&lesson| rules::is_wanted(lesson, &self.facts, &self.lessons));
         let Some(next) = next else { return };
         let makes_room = self

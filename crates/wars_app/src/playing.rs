@@ -6,7 +6,7 @@ use wars_audio_events::{SoundLink, ear};
 use wars_core::{Owner, Relative, Who};
 use wars_feel::Feel;
 use wars_guide::{Guide, Lessons};
-use wars_levels::{House, Rules};
+use wars_levels::{House, Rules, Topic};
 use wars_sim::Sim;
 use wars_tools::{Event, Item, Kit, Moment};
 use wars_ui::GameAction;
@@ -35,7 +35,8 @@ pub struct Playing {
 impl Playing {
     /// `sim` must be new and have the same `houses`: yours and the neighbour's. `kits` are what you
     /// and the neighbour bring. `seed` decides what
-    /// happens by chance, and `lessons` is what the player knows already.
+    /// happens by chance, `topic` is what the fight teaches, and `lessons` is what the player knows
+    /// already.
     #[must_use]
     pub fn new(
         sim: Sim,
@@ -43,6 +44,7 @@ impl Playing {
         rules: &Rules,
         kits: [Kit; 2],
         seed: u64,
+        topic: Option<Topic>,
         lessons: Lessons,
     ) -> Self {
         let mut sound = SoundLink::new(&sim, rules.win_share);
@@ -51,7 +53,7 @@ impl Playing {
             feel: Feel::default(),
             hands: Follow::default(),
             lead: Lead::default(),
-            guide: Guide::new(&sim, lessons),
+            guide: Guide::new(&sim, topic, lessons),
             sound,
             refusal: None,
             praise: None,

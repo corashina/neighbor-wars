@@ -31,15 +31,16 @@ const fn call(phone: GameAction) -> [Word; 4] {
     ]
 }
 
-const fn ask(relative: GameAction) -> [Word; 3] {
+const fn ask(relative: GameAction) -> [Word; 4] {
     [
-        Say("Look at their house and press"),
+        Say("Press"),
         Key(relative),
-        Say("They throw what you have in your hand, so you don't have to."),
+        Say("and look at their house to have it hit, at your house to have it repaired,"),
+        Say("or at your lawn to have your machines loaded."),
     ]
 }
-const ASK_GRANDPA: [Word; 3] = ask(GameAction::Grandpa);
-const ASK_SON: [Word; 3] = ask(GameAction::Son);
+const ASK_GRANDPA: [Word; 4] = ask(GameAction::Grandpa);
+const ASK_SON: [Word; 4] = ask(GameAction::Son);
 
 /// Title and text of a card. `plane` is the number of the key that takes the plane, and `relative`
 /// is the key that asks one of the family.
@@ -70,22 +71,21 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
             )],
         ),
         Lesson::Dodge => ("Look out!", &[Say("Something heavy lands here. Run!")]),
-        Lesson::Hit => (
-            "Ouch",
-            &[Say(
-                "You lie there for 3 seconds. After that, nothing knocks you over for 3 seconds.",
-            )],
-        ),
-        Lesson::Stones => (
-            "Stones for the catapult",
-            &[Say(
-                "Walk over stones in the garden, or bring something heavy from your house.",
-            )],
+        Lesson::Sidestep => (
+            "Rocks fly both ways",
+            &[
+                Say("Watch your neighbour. When a rock comes at you, step aside with"),
+                Key(Left),
+                Say("or"),
+                Key(Right),
+            ],
         ),
         Lesson::Load => (
             "Load the catapult",
             &[
-                Say("Stand next to it and press"),
+                Say(
+                    "Walk over a stone in the garden to pick it up. Then stand next to the catapult and press",
+                ),
                 Key(USE),
                 Say("It fires by itself until it is empty."),
             ],
@@ -97,12 +97,6 @@ pub fn of(lesson: Lesson, plane: usize, relative: GameAction) -> (&'static str, 
                 GameAction::Son => &ASK_SON,
                 _ => &ASK_GRANDPA,
             },
-        ),
-        Lesson::Chores => (
-            "They do more than that",
-            &[Say(
-                "Look at your own house, and they repair it. Look at your lawn, and they load your machines.",
-            )],
         ),
         Lesson::Tools => (
             "What does it do?",
@@ -209,9 +203,6 @@ pub fn is_news(lesson: Lesson) -> bool {
     matches!(
         lesson,
         Lesson::Damage
-            | Lesson::Hit
-            | Lesson::Chores
-            | Lesson::Block
             | Lesson::Catch
             | Lesson::Pull
             | Lesson::Combo

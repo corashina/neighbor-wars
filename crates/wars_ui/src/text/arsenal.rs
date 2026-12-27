@@ -141,14 +141,26 @@ pub fn places(taken: usize, places: usize, only_machines: bool) -> String {
     format!("{taken} of {places}{what}")
 }
 
+/// When there is one more place, after so many wins.
+pub fn next_place(wins: usize) -> String {
+    match wins {
+        1 => "One more after the next win".to_owned(),
+        wins => format!("One more after {wins} wins"),
+    }
+}
+
+/// In the shop, about a tool for which there is no place now.
+pub const WAITS: &str = "All your places are taken, so it waits at home.";
+
 /// What the player can do with a thing now.
 pub fn state(state: &CellState) -> String {
     match state {
         CellState::Comes => "Comes along".to_owned(),
         CellState::Stays => "Stays at home".to_owned(),
         CellState::NoPlace => "No place left".to_owned(),
-        CellState::NoGarden => "Five large machines at most".to_owned(),
+        CellState::NoGarden(most) => format!("No more than {most} large machines"),
         CellState::Always => "Always comes along".to_owned(),
+        CellState::Lent => "Lent to you for this fight".to_owned(),
         CellState::Fight(tool) => in_a_fight(tool),
         CellState::Planks(count) => format!("You carry {count}"),
         CellState::Helps(task) => family::task(*task).to_owned(),
@@ -188,8 +200,8 @@ pub fn is_trouble(state: &CellState) -> bool {
         },
         CellState::Planks(count) => *count == 0,
         CellState::Helps(task) => *task == Task::Down,
-        CellState::NoPlace | CellState::NoGarden => true,
-        CellState::Comes | CellState::Stays | CellState::Always => false,
+        CellState::NoPlace | CellState::NoGarden(_) => true,
+        CellState::Comes | CellState::Stays | CellState::Always | CellState::Lent => false,
     }
 }
 

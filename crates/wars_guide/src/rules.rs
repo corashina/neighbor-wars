@@ -1,5 +1,6 @@
 //! When each hint is wanted and when it has done its job.
 
+use wars_levels::Topic;
 use wars_sim::Vector;
 use wars_tools::Item;
 
@@ -10,30 +11,45 @@ use crate::{Lesson, Lessons};
 const TURNED: f32 = 0.4;
 const WALKED: f32 = 1.5;
 
+/// The first of the teaching fights that has this card. Later fights show it too, as long as the player
+/// doesn't know it. `None` waits until those fights are over.
+fn first_in(lesson: Lesson) -> Option<Topic> {
+    match lesson {
+        Lesson::Planks | Lesson::Pile | Lesson::Prop | Lesson::Fix => Some(Topic::Repairing),
+        Lesson::Block | Lesson::Ask => Some(Topic::Blocking),
+        Lesson::Tools | Lesson::Combo => None,
+        // The rest helps at once: how to play, what is dangerous, and tools in the player's hand.
+        _ => Some(Topic::Dodging),
+    }
+}
+
+/// Whether this card has to wait for a later fight, so that this one teaches only one thing. `topic`
+/// is what the fight teaches, if it is one of the first three.
+pub fn is_for_later(lesson: Lesson, topic: Option<Topic>) -> bool {
+    topic.is_some_and(|now| first_in(lesson).is_none_or(|first| first > now))
+}
+
 /// A card goes up now if the player doesn't know this yet.
 pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
     // The first throw comes before everything that can wait.
     let can_throw = lessons.knows(Lesson::Throw);
     match lesson {
         Lesson::Dodge => facts.in_danger,
-        Lesson::Hit => facts.just(Deed::WasHit),
         Lesson::Stuck => facts.stuck,
         Lesson::Prop => facts.cracking.is_some(),
         // Walking goes first. Whoever throws from where they stand still hears about the rest.
         Lesson::Walk | Lesson::Throw => true,
         Lesson::Damage => can_throw,
+        Lesson::Sidestep => lessons.knows(Lesson::Damage),
         Lesson::Fix => can_throw && facts.catapult_broken,
         Lesson::Planks => can_throw && facts.hole.is_some() && facts.planks > 0,
         Lesson::Pile => facts.just(Deed::LackedPlanks),
-        Lesson::Stones => {
-            let needs_some = facts.loaded == 0 && facts.stones == 0 && facts.stone.is_some();
-            lessons.knows(Lesson::Damage) && facts.has_catapult && needs_some
-        }
         Lesson::Load => {
+            let empty = facts.loaded == 0 && facts.stone.is_some();
             lessons.knows(Lesson::Damage)
                 && facts.has_catapult
                 && !facts.catapult_broken
-                && facts.stones > 0
+                && (empty || facts.stones > 0)
         }
         // The second large tool can wait until the first one has been used.
         Lesson::Phone => {
@@ -44,7 +60,6 @@ pub fn is_wanted(lesson: Lesson, facts: &Facts, lessons: &Lessons) -> bool {
                 && !facts.plane
         }
         Lesson::Ask => can_throw && facts.family_key.is_some(),
-        Lesson::Chores => lessons.knows(Lesson::Ask) && facts.family_key.is_some(),
         // One tool has a card of its own.
         Lesson::Tools => lessons.knows(Lesson::Damage) && facts.tools > 1,
         Lesson::Block => can_throw && facts.has_trampoline,
@@ -69,16 +84,14 @@ pub fn is_done(lesson: Lesson, facts: &Facts) -> bool {
         Lesson::Fix => facts.just(Deed::Fixed),
         Lesson::Planks => facts.just(Deed::Nailed),
         Lesson::Pile => facts.just(Deed::TookPlanks),
-        Lesson::Stones => facts.just(Deed::PickedUpStone),
         Lesson::Load => facts.just(Deed::Loaded),
+        Lesson::Sidestep => facts.just(Deed::SteppedAside),
+        Lesson::Block => facts.just(Deed::Blocked),
         Lesson::Phone => facts.just(Deed::Called),
         Lesson::Ask => facts.just(Deed::AskedFamily),
         Lesson::Tools => facts.just(Deed::OpenedTools),
         // News is not done but read.
-        Lesson::Hit
-        | Lesson::Damage
-        | Lesson::Chores
-        | Lesson::Block
+        Lesson::Damage
         | Lesson::Catch
         | Lesson::Pull
         | Lesson::Combo
@@ -100,8 +113,7 @@ pub fn still_wanted(lesson: Lesson, facts: &Facts) -> bool {
         Lesson::Prop => facts.cracking.is_some(),
         Lesson::Fix => facts.catapult_broken,
         Lesson::Planks => facts.hole.is_some() && facts.planks > 0,
-        Lesson::Stones => facts.stone.is_some(),
-        Lesson::Load => facts.stones > 0 && !facts.catapult_broken,
+        Lesson::Load => !facts.catapult_broken && (facts.stones > 0 || facts.stone.is_some()),
         Lesson::Phone => facts.coins >= facts.plane_price,
         _ => true,
     }
@@ -111,7 +123,7 @@ pub fn still_wanted(lesson: Lesson, facts: &Facts) -> bool {
 pub fn urgency(lesson: Lesson) -> u8 {
     match lesson {
         Lesson::Dodge => 4,
-        Lesson::Hit | Lesson::Stuck => 3,
+        Lesson::Stuck => 3,
         Lesson::Prop => 2,
         Lesson::Pile => 1,
         _ => 0,
@@ -127,8 +139,9 @@ pub fn can_wait(lesson: Lesson) -> bool {
             | Lesson::Fix
             | Lesson::Planks
             | Lesson::Pile
-            | Lesson::Stones
             | Lesson::Load
+            | Lesson::Sidestep
+            | Lesson::Block
             | Lesson::Phone
             | Lesson::Ask
             | Lesson::Tools
@@ -139,18 +152,18 @@ pub fn can_wait(lesson: Lesson) -> bool {
 pub fn goal(lesson: Lesson, facts: &Facts) -> Option<Vector> {
     match lesson {
         Lesson::Throw | Lesson::Phone | Lesson::Ask => Some(facts.their_house),
+        // First to a stone, and then with it to the catapult.
+        Lesson::Load if facts.stones == 0 => facts.stone,
         Lesson::Load | Lesson::Fix => Some(facts.catapult),
-        Lesson::Stones => facts.stone,
         Lesson::Pile => Some(facts.pile),
         Lesson::Planks => facts.hole,
         Lesson::Prop => facts.cracking,
         // An arrow would point at the danger, and people run where arrows point.
         Lesson::Dodge
-        | Lesson::Hit
         | Lesson::Stuck
         | Lesson::Walk
         | Lesson::Damage
-        | Lesson::Chores
+        | Lesson::Sidestep
         | Lesson::Block
         | Lesson::Catch
         | Lesson::Pull
@@ -179,5 +192,18 @@ mod tests {
             .find(|lesson| is_wanted(*lesson, &facts, &lessons));
         assert_eq!(first, Some(Lesson::Stuck));
         assert!(urgency(Lesson::Stuck) > urgency(Lesson::Prop));
+    }
+
+    #[test]
+    fn a_teaching_fight_keeps_the_cards_of_later_fights_away() {
+        let waits = |lesson, topic| is_for_later(lesson, Some(topic));
+        assert!(!waits(Lesson::Sidestep, Topic::Dodging));
+        assert!(waits(Lesson::Planks, Topic::Dodging));
+        assert!(!waits(Lesson::Planks, Topic::Repairing));
+        assert!(waits(Lesson::Block, Topic::Repairing));
+        assert!(!waits(Lesson::Planks, Topic::Blocking), "nobody misses it");
+        assert!(waits(Lesson::Tools, Topic::Blocking));
+        let all = Lesson::ALL.into_iter();
+        assert_eq!(all.filter(|one| is_for_later(*one, None)).count(), 0);
     }
 }

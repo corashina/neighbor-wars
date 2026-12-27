@@ -11,8 +11,6 @@ use wars_gear::save::SaveDocument;
 pub enum Lesson {
     /// Something heavy is about to land on the player.
     Dodge,
-    /// The player was knocked over.
-    Hit,
     /// Rubble holds the player.
     Stuck,
     /// A room of the player's house is about to fall.
@@ -21,20 +19,18 @@ pub enum Lesson {
     Throw,
     /// What the damage numbers mean.
     Damage,
+    /// How to get out of the way of a rock.
+    Sidestep,
     /// The player's own catapult is broken.
     Fix,
     Planks,
     /// Where new planks come from.
     Pile,
-    /// Where the catapult gets its stones from.
-    Stones,
-    /// The player carries stones, and the catapult needs them.
+    /// Where the catapult gets its stones from, and how to load it.
     Load,
     Phone,
-    /// How to ask one of the family for help.
+    /// How to ask one of the family for help, and what they do.
     Ask,
-    /// What else they do.
-    Chores,
     /// How to use the trampoline.
     Block,
     /// The same for the butterfly net and the rug.
@@ -50,22 +46,20 @@ pub enum Lesson {
 }
 
 impl Lesson {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 20] = [
         Self::Dodge,
-        Self::Hit,
         Self::Stuck,
         Self::Prop,
         Self::Walk,
         Self::Throw,
         Self::Damage,
+        Self::Sidestep,
         Self::Fix,
         Self::Planks,
         Self::Pile,
-        Self::Stones,
         Self::Load,
         Self::Phone,
         Self::Ask,
-        Self::Chores,
         Self::Block,
         Self::Catch,
         Self::Pull,
@@ -79,20 +73,18 @@ impl Lesson {
     fn save_name(self) -> &'static str {
         match self {
             Self::Dodge => "dodge",
-            Self::Hit => "hit",
             Self::Stuck => "stuck",
             Self::Prop => "prop",
             Self::Walk => "walk",
             Self::Throw => "throw",
             Self::Damage => "damage",
+            Self::Sidestep => "sidestep",
             Self::Fix => "fix",
             Self::Planks => "planks",
             Self::Pile => "pile",
-            Self::Stones => "stones",
             Self::Load => "load",
             Self::Phone => "phone",
             Self::Ask => "ask",
-            Self::Chores => "chores",
             Self::Tools => "tools",
             Self::Block => "block",
             Self::Catch => "catch",

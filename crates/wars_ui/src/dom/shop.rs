@@ -108,6 +108,12 @@ fn close_up(
         pips(&line, offer)?;
         add_text(&line, "span", "", &text::level(offer))?;
     }
+    let (shop, progress) = (&content.shop, content.progress());
+    let comes = shop.packed(progress).any(|one| one.id == goods.id);
+    let locked = matches!(offer.state, OfferState::Locked(_));
+    if shop.needs_place(goods) && !locked && !comes && !shop.has_room(progress, goods) {
+        add_text(&words, "p", "", text::arsenal::WAITS)?;
+    }
     let next = usize::from(offer.level).checked_sub(1);
     if let Some(next) = next.and_then(|next| goods.improvements.get(next)) {
         let now = content.shop.improvement(content.progress(), &goods.id);

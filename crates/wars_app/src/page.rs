@@ -369,6 +369,7 @@ impl Page {
             kits: self.menus.kits(number),
             family: self.menus.family(),
             seed: self.steps_run,
+            topic: self.menus.topic(number),
             lessons: self.menus.lessons(),
         });
         self.loading = Some(loading);

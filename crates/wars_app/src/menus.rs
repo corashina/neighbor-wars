@@ -6,7 +6,7 @@ use wars_gear::save::SaveDocument;
 use wars_gear::save::{self, Loaded};
 use wars_gear::{FreePlay, Progress, Shop};
 use wars_guide::Lessons;
-use wars_levels::{Campaign, House, Rules};
+use wars_levels::{Campaign, House, Rules, Topic};
 use wars_tools::{Item, Kit};
 use wars_ui::dom::{LocalStore, Ui};
 use wars_ui::fight::{FightView, left};
@@ -61,7 +61,8 @@ impl Menus {
         ui.fill_shop(shop.clone());
         let free_shop = shop.clone().for_free_play();
         let progress = ui.load::<Progress>();
-        let progress = progress.unwrap_or_else(|| Progress::new(campaign.stock.start_coins));
+        let mut progress = progress.unwrap_or_else(|| Progress::new(campaign.stock.start_coins));
+        shop.settle(&mut progress);
         ui.show_progress(&progress, career::house_cards(&campaign, &progress));
         let free: FreePlay = load_quietly();
         let menus = Self {
@@ -303,6 +304,13 @@ impl Menus {
         }
     }
 
+    /// What the fight at this house teaches. Free play teaches nothing on purpose.
+    pub fn topic(&self, number: usize) -> Option<Topic> {
+        let street = self.mode == Mode::Street;
+        let house = self.campaign.houses.get(number).filter(|_| street)?;
+        self.campaign.neighbour(&house.id)?.teaches
+    }
+
     /// What the player has learnt so far.
     pub fn lessons(&self) -> Lessons {
         self.lessons.clone()
@@ -340,6 +348,7 @@ impl Menus {
             kept: 0,
             prize: 0,
             last: false,
+            place: false,
             news: Vec::new(),
         };
         if self.mode == Mode::Free {
@@ -361,6 +370,7 @@ impl Menus {
         report.prize = pay.prize;
         report.last = career::beat_everybody(&self.campaign, &self.progress)
             && !career::beat_everybody(&self.campaign, &before);
+        report.place = self.shop.places(&self.progress) > self.shop.places(&before);
         report.news = news.map(|one| [one.id.clone(), one.name.clone()]).collect();
         self.progress_changed();
         self.ui.show_result(report);

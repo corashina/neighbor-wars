@@ -505,6 +505,8 @@ pub struct HouseCard {
     pub says: String,
     /// Id and name of the tool they like best.
     pub favourite: Option<(String, String)>,
+    /// Id of a tool that the player gets for this fight only.
+    pub lent: Option<String>,
     /// Coins for beating them now.
     pub prize: u32,
     /// Whether it can't be played yet.
@@ -532,6 +534,8 @@ pub struct HouseReport {
     pub prize: u32,
     /// This was the last neighbour who was still unbeaten.
     pub last: bool,
+    /// This win brought one more place for a tool.
+    pub place: bool,
     /// The id and the name of everything that this win brought into the shop.
     pub news: Vec<[String; 2]>,
 }

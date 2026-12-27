@@ -7,15 +7,14 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+wars_core = { path = "../wars_core" }
 wars_gear = { path = "../wars_gear" }
+wars_levels = { path = "../wars_levels" }
 wars_sim = { path = "../wars_sim" }
 wars_tools = { path = "../wars_tools" }
 wars_ui = { path = "../wars_ui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-[dev-dependencies]
-wars_levels = { path = "../wars_levels" }
 
 [lints]
 workspace = true

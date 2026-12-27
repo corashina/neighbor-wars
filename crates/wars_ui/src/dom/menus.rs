@@ -385,6 +385,16 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
             add_text(&sum, "span", "", &coins.to_string())?;
         }
     }
+    if report.place {
+        let news = add(&page, "div", "news")?;
+        add_text(&news, "b", "", heading::NEW_PLACE)?;
+        add_text(
+            &news,
+            "span",
+            "",
+            &text::new_place(content.shop().places(content.progress())),
+        )?;
+    }
     if !report.news.is_empty() {
         let news = add(&page, "div", "news")?;
         add_text(&news, "b", "", heading::NEWS)?;
@@ -396,7 +406,8 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     }
 
     // Another choice of tools may help, but only somebody with many of them has a choice.
-    let choice = content.shop().tools(content.progress()).count() > content.shop().places();
+    let choice = content.shop().tools(content.progress()).count()
+        > content.shop().places(content.progress());
     let again = if choice {
         Command::MeetAgain
     } else {
