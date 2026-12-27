@@ -10,11 +10,12 @@ use crate::{Event, Item, Load, Order, STEP, auto, over};
 /// Coins for the second, the third and every later tool.
 const COINS: [u32; 3] = [10, 15, 25];
 /// A side gets no more than this in one fight, or whoever leads would call one plane after another.
-pub const MOST_COINS: u32 = 100;
+const MOST_COINS: u32 = 100;
 /// Seconds for the next tool.
-pub const LASTS: f32 = 10.0;
-/// From the first hit, in metres. A room is about 4 m wide.
-pub const NEAR: f32 = 2.5;
+const LASTS: f32 = 10.0;
+/// To the side and up or down from the first hit, in metres. A room is about 4 m wide. How deep in the
+/// house it was does not count: what flies through a fresh hole hits the same place for the player.
+const NEAR: [f32; 2] = [2.5, 3.0];
 
 /// What hits a house. Things that come from the same tool are the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,15 +79,16 @@ impl Combos {
             Order::Undermine { corner, .. } => corner.with_y(1.0),
             _ => return None,
         };
-        self.hit(owner, With::Item(item), at)
+        // The lawn before the house is not a part of it.
+        auto::in_house(at, owner.other()).then(|| self.hit(owner, With::Item(item), at))?
     }
 
     fn hit(&mut self, owner: Owner, with: With, at: Vec3) -> Option<Event> {
-        if !auto::stands(at, owner.other()) {
-            return None;
-        }
         let open = &mut self.open[owner.index()];
-        let near = |one: &&mut Combo| one.at.distance(at) < NEAR;
+        let near = |one: &&mut Combo| {
+            let away = (one.at - at).abs();
+            away.x < NEAR[0] && away.y < NEAR[1]
+        };
         let Some(combo) = open.iter_mut().find(near) else {
             if with.begins() {
                 open.push(Combo {

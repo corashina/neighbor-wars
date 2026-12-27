@@ -34,7 +34,7 @@ fn every_new_tool_at_one_place_pays_more() {
     assert_eq!(paid(MissileKind::Rock, 3.0), 0, "once in each combo");
     assert_eq!(paid(MissileKind::Potato, 3.0), 15);
     // Not only what flies counts.
-    fight.look(YOU, Vec3::new(3.0, 2.0, -8.0));
+    fight.look(YOU, Vec3::new(3.0, 6.0, -8.0));
     fight.people[0].intent.tool = Tool::Item(Item::Hose);
     fight.fire(YOU, 2.0);
     assert_eq!(fight.tools.earned(YOU), 50);

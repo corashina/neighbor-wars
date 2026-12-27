@@ -4,7 +4,7 @@
 //! Every kind of message has a lane of its own, and the lanes are cells of one grid. So messages
 //! push each other away instead of lying on top of each other, at every window and text size.
 
-use super::build::{add, add_html, add_shape, add_svg, add_text, kick};
+use super::build::{add, add_html, add_shape, add_svg, kick};
 use super::family::FamilyPanel;
 use super::goods::{icon as tool_icon, sign};
 use super::guide::turn;

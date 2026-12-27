@@ -180,7 +180,7 @@ The design of all eight: `docs/superpowers/specs/2026-12-26-one-tool-family-desi
 ## 6. Money and the shop
 
 - Damage to their house earns coins at once **[T]**.
-- **Combos [C].** Hit one place of their house with a second, different tool within 10 seconds, and it pays 10 coins. A third tool pays 15, and each one after that 25. The same place means within 2.5 m of the first hit. A rock can go on with a combo but not begin one. Combos pay at most 100 coins in a fight, for both sides. The rules are in `crates/wars_tools/src/combo.rs`.
+- **Combos [C].** Hit one place of their house with a second, different tool within 10 seconds, and it pays 10 coins. A third tool pays 15, and each one after that 25. The same place means within 2.5 m to the side and 3 m up or down of the first hit, however deep in the house. A rock can go on with a combo but not begin one. Combos pay at most 100 coins in a fight, for both sides. The rules are in `crates/wars_tools/src/combo.rs`.
 - Phone calls cost coins during the fight. So you choose between a big attack now and more money for the shop **[T]**.
 - Between fights you buy and improve tools. They stay yours **[T]**.
 - If you lose, you keep your tools and the coins you have left **[T]**.
