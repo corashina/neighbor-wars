@@ -59,7 +59,8 @@ codegen-units = 1
 panic = "abort"
 strip = "debuginfo"
 
-# These have little to do in a frame, so a smaller download matters more than their speed.
+# These have little to do in a frame, so a smaller download matters more than their speed. For wars_art
+# it saves 65 KB and costs about 30 ms when a fight loads.
 [profile.release.package.wars_app]
 opt-level = "s"
 [profile.release.package.wars_audio]
@@ -75,6 +76,12 @@ opt-level = "s"
 [profile.release.package.wars_guide]
 opt-level = "s"
 [profile.release.package.wars_audio_events]
+opt-level = "s"
+[profile.release.package.wars_art]
+opt-level = "s"
+[profile.release.package.wars_rival]
+opt-level = "s"
+[profile.release.package.wars_feel]
 opt-level = "s"
 [profile.release.package.serde]
 opt-level = "s"

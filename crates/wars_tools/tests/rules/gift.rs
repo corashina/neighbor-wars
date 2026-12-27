@@ -147,7 +147,7 @@ fn each_help_does_what_it_says() {
     pick(&mut fight, Help::Call);
     assert!(fight.tools.calls_free(YOU) && !fight.tools.calls_free(THEM));
     fight.people[0].coins = 0;
-    fight.call(YOU, Item::Plane, Vec3::new(0.5, 7.0, -10.5));
+    fight.call(YOU, Item::Plane, Vec3::new(0.5, 2.5, -10.0));
     assert!(fight.tools.plane(YOU).is_some());
     assert_eq!(
         fight.tools.price(YOU, Item::Plane),
