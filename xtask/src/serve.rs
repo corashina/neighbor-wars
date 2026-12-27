@@ -59,7 +59,7 @@ fn answer(stream: TcpStream, folder: &Path) -> std::io::Result<()> {
 }
 
 /// Finds the requested file, and refuses any path that leaves the folder.
-fn file_for(request: &str, folder: &Path) -> Option<PathBuf> {
+pub fn file_for(request: &str, folder: &Path) -> Option<PathBuf> {
     let path = request.strip_prefix("GET /")?.split([' ', '?']).next()?;
     let path = Path::new(if path.is_empty() { "index.html" } else { path });
     path.components()
@@ -67,7 +67,7 @@ fn file_for(request: &str, folder: &Path) -> Option<PathBuf> {
         .then(|| folder.join(path))
 }
 
-fn content_type(path: &Path) -> &'static str {
+pub fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|extension| extension.to_str()) {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript",
@@ -75,6 +75,8 @@ fn content_type(path: &Path) -> &'static str {
         Some("wasm") => "application/wasm",
         Some("json") => "application/json",
         Some("png") => "image/png",
+        Some("avif") => "image/avif",
+        Some("woff2") => "font/woff2",
         Some("svg") => "image/svg+xml",
         _ => "application/octet-stream",
     }

@@ -17,6 +17,8 @@ pub mod phone;
 pub mod plane;
 pub mod repair;
 pub mod rock;
+#[cfg(feature = "pictures")]
+pub mod signs;
 pub mod storm;
 pub mod support;
 pub mod toys;

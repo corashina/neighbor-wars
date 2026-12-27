@@ -1,6 +1,7 @@
 //! A tool on a menu: small, as a tile, or close up, with everything there is to know about it. The
 //! shop and the screen before a fight show them the same way.
 
+use super::album::{Kind, photo};
 use super::build::{add, add_text};
 use super::pictures::{self, Icon};
 use crate::arsenal::PLANKS;
@@ -17,6 +18,14 @@ pub(super) fn icon(id: &str) -> Icon {
     }
 }
 
+/// The same, drawn by the game. Without its pictures the old sign has to do.
+pub(super) fn picture(parent: &Element, id: &str, photos: bool) -> Result<(), JsValue> {
+    if photos {
+        return photo(parent, "icon", Kind::Tool, id);
+    }
+    pictures::icon(parent, "icon", icon(id)).map(|_| ())
+}
+
 /// The sign that says what a tool is for.
 pub(super) fn sign(parent: &Element, role: Role) -> Result<Element, JsValue> {
     pictures::icon(parent, "icon role", pictures::role(role))
@@ -28,14 +37,27 @@ pub(super) fn tile(
     id: &str,
     name: &str,
     role: Option<Role>,
+    photos: bool,
 ) -> Result<Element, JsValue> {
     let tile = add(parent, "button", "tile")?;
     tile.set_attribute("type", "button")?;
     tile.set_attribute("data-id", id)?;
-    pictures::icon(&tile, "icon", icon(id))?;
-    role.map(|role| sign(&tile, role)).transpose()?;
+    picture(&tile, id, photos)?;
+    if let Some(role) = role {
+        sign(&tile, role)?;
+        tile.set_attribute("data-role", role_name(role))?;
+    }
     add_text(&tile, "span", "name", name)?;
     Ok(tile)
+}
+
+/// What the stylesheet calls a role.
+fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Attack => "attack",
+        Role::Defence => "defence",
+        Role::Support => "support",
+    }
 }
 
 /// The signs with their words, once for the whole screen.
@@ -61,12 +83,17 @@ pub(super) fn close_up(
     id: &str,
     name: &str,
     kind: Option<(Role, GoodsKind)>,
+    photos: bool,
 ) -> Result<CloseUp, JsValue> {
     let card = add(parent, "article", "close-up")?;
     let ground = add(&card, "div", "ground")?;
-    pictures::icon(&ground, "icon", icon(id))?;
-    add_text(&card, "h2", "", name)?;
-    let words = add(&card, "div", "words")?;
+    picture(&ground, id, photos)?;
+    if let Some((role, _)) = kind {
+        card.set_attribute("data-role", role_name(role))?;
+    }
+    let board = add(&card, "div", "paper board")?;
+    add_text(&board, "h2", "", name)?;
+    let words = add(&board, "div", "words")?;
     if let Some((role, kind)) = kind {
         let line = add(&words, "p", "what-for")?;
         sign(&line, role)?;
@@ -77,7 +104,7 @@ pub(super) fn close_up(
 
 /// The button at the bottom of a [`CloseUp`]. The focus stays on it when the screen is drawn again.
 pub(super) fn go(card: &Element, class: &str) -> Result<Element, JsValue> {
-    let button = add(card, "button", &format!("sign go {class}"))?;
+    let button = add(card, "button", &format!("button go {class}"))?;
     button.set_attribute("type", "button")?;
     button.set_attribute("data-id", "go")?;
     Ok(button)

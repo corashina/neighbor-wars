@@ -1,4 +1,4 @@
-import { FIRST, PROGRESS, drawNothing, expect, state, test } from "./fixtures.js";
+import { FIRST, PROGRESS, drawNothing, expect, pickHouse, state, test } from "./fixtures.js";
 
 const button = (page, name) => page.locator(".layer:not(.behind)").getByRole("button", { name });
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key).slice(9)).data, PROGRESS);
@@ -10,7 +10,7 @@ test("a new player chooses the plane, keeps it after a reload and has it in the 
   });
   await page.goto("./");
   await button(page, "Pick a house").click();
-  await button(page, FIRST).click();
+  await pickHouse(page, FIRST);
   await expect(button(page, "Choose your tools")).toBeFocused();
   await button(page, "Choose your tools").click();
   await page.locator(".tile[data-id=plane]").click();
@@ -23,7 +23,7 @@ test("a new player chooses the plane, keeps it after a reload and has it in the 
 
   await page.reload();
   await button(page, "Pick a house").click();
-  await button(page, FIRST).click();
+  await pickHouse(page, FIRST);
   await expect(page.locator(".tile[data-id=plane]")).toHaveAttribute("aria-pressed", "true");
   await button(page, "Start the fight").click();
   await expect.poll(() => state(page)).toMatchObject({ house: true });
