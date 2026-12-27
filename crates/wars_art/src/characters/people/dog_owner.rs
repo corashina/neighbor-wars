@@ -5,7 +5,7 @@ use super::*;
 pub const DOG_OWNER: Rig = Rig {
     waist: vec3(0.0, 0.66, 0.0),
     neck: vec3(0.0, 1.17, 0.03),
-    eyes: vec3(0.092, 1.425, 0.175),
+    eyes: vec3(0.076, 1.415, 0.165),
     shoulder: vec3(0.215, 1.05, 0.0),
     arm: (0.27, 0.28),
     hip: vec3(0.125, 0.62, 0.0),
@@ -15,12 +15,14 @@ pub const DOG_OWNER: Rig = Rig {
     tool: vec3(-0.215, 0.50, 0.0),
     sway: ("ponytail", HEAD, vec3(0.03, 1.62, -0.03)),
     extra: ("thrower", BODY, vec3(0.27, 0.70, -0.06)),
-    mouth: vec3(0.0, 1.265, 0.21),
+    mouth: vec3(0.0, 1.285, 0.21),
     ear: vec3(0.205, 1.385, 0.02),
     crown: vec3(0.13, 1.60, 0.08),
     clear: 0.0,
     belly: 0.36,
     back: 0.23,
+    shut: 1.7,
+    jaw: 0.55,
 };
 
 pub fn dog_owner() -> Mesh {
@@ -42,7 +44,7 @@ pub fn dog_owner() -> Mesh {
         ],
         9,
     );
-    m.loft(&trunk, 14, cloth(suit).joint(BODY), &|r, q| match r {
+    m.loft(&trunk, 14, shiny(suit).joint(BODY), &|r, q| match r {
         3 => trim,
         _ if r > 3 && (3..4).contains(&q) => trim,
         0..=2 => suit.shade(0.88),
@@ -52,13 +54,13 @@ pub fn dog_owner() -> Mesh {
         &mut m,
         [0.76, 0.283, 0.265, 0.0, 0.01],
         0.07,
-        cloth(suit.shade(0.8)).joint(BODY),
+        felt(suit.shade(0.8)).joint(BODY),
     );
     band(
         &mut m,
         [1.12, 0.130, 0.118, 0.0, 0.01],
         0.09,
-        cloth(suit.shade(0.8)).joint(BODY),
+        felt(suit.shade(0.8)).joint(BODY),
     );
     // The lead: a loop around the neck with the hook in front.
     let lead = paint(pal::PIPE_WATER).joint(BODY);
@@ -125,22 +127,34 @@ pub fn dog_owner() -> Mesh {
         &mut m,
         rig,
         Face {
-            middle: vec3(0.0, 1.39, 0.035),
-            r: vec3(0.175, 0.200, 0.175),
-            jowl: 0.16,
-            skew: -0.03,
+            middle: vec3(0.0, 1.385, 0.035),
+            r: vec3(0.172, 0.185, 0.170),
+            skull: Skull {
+                jaw: -0.10,
+                chin: 0.05,
+                ..Skull::BALL
+            },
             skin,
-            blush: 0.55,
+            blush: 0.6,
             nose: &[
-                (vec3(0.0, 1.38, 0.19), 0.030),
-                (vec3(0.0, 1.345, 0.245), 0.043),
+                (vec3(0.0, 1.360, 0.19), 0.018),
+                (vec3(0.0, 1.345, 0.228), 0.026),
             ],
+            flat: 1.0,
+            ears: 0.85,
+            beard: None,
             mouth: Mouth {
-                half: 0.075,
-                tall: 0.030,
-                smile: 0.016,
-                lip: pal::DOOR_RED,
-                teeth: &[(-0.18, 0.030, 0.024, true), (0.18, 0.030, 0.024, true)],
+                half: 0.098,
+                tall: 0.032,
+                smile: 0.034,
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
+                teeth: &[
+                    (-0.46, 0.029, 0.020, true),
+                    (-0.155, 0.029, 0.023, true),
+                    (0.155, 0.029, 0.023, true),
+                    (0.46, 0.029, 0.020, true),
+                ],
             },
         },
     );
@@ -148,22 +162,23 @@ pub fn dog_owner() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.080, 0.074],
-            pupil: 0.44,
-            look: vec2(0.0, 0.04),
-            cross: 0.10,
-            lid: pal::WALL_TEAL,
-            open: 0.62,
-            bags: false,
+            r: [0.076; 2],
+            wide: 0.80,
+            pupil: 0.52,
+            look: vec2(0.14, 0.12),
+            cross: 0.05,
+            lid: skin.shade(0.9),
+            open: [1.0; 2],
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::HAIR_GINGER);
     brows(
         &mut m,
-        vec3(0.095, 1.530, 0.195),
-        0.055,
-        0.015,
-        [0.25, -0.1],
+        vec3(0.088, 1.522, 0.208),
+        0.046,
+        0.012,
+        [-0.10, 0.10],
         hair.joint(HEAD),
     );
     m.ball(
@@ -186,7 +201,7 @@ pub fn dog_owner() -> Mesh {
         &mut m,
         [1.525, 0.186, 0.196, 0.0, 0.015],
         0.055,
-        cloth(pal::WALL_MINT).joint(HEAD),
+        felt(pal::WALL_MINT).joint(HEAD),
     );
     m.bend_from(from, |p| p + Vec3::Y * (0.15 * (p.z - 0.10)));
     // Hair shoots up and falls down on one side.
@@ -194,7 +209,7 @@ pub fn dog_owner() -> Mesh {
         &mut m,
         [1.645, 0.062, 0.062, 0.03, -0.03],
         0.05,
-        cloth(pal::WALL_MINT).joint(SWAY),
+        felt(pal::WALL_MINT).joint(SWAY),
     );
     let gush = |x: f32, y: f32, z: f32, r: f32| (vec3(x, y, z), r);
     m.limb(
@@ -227,15 +242,16 @@ pub fn dog_owner() -> Mesh {
             sleeve: Sleeve {
                 r: (0.080, 0.070, 0.078),
                 long: 0.58,
-                cloth: cloth(suit),
+                cloth: shiny(suit),
                 cuff: suit.shade(0.8),
                 skin: paint(skin),
                 wrist: 0.038,
             },
             stripe: suit,
-            hand: 0.98,
+            hand: 0.90,
+            curl: 0.1,
             leg: (0.125, 0.075),
-            trousers: cloth(suit.shade(0.88)),
+            trousers: shiny(suit.shade(0.88)),
             bands: [suit.shade(0.88); 4],
             shoe: paint(pal::EYE_WHITE),
             sole: &[
@@ -254,7 +270,7 @@ pub fn dog_owner() -> Mesh {
         rig,
         LEG,
         &[(0.135, 0.06), (0.13, 0.086), (0.175, 0.090), (0.19, 0.07)],
-        cloth(suit.shade(0.8)),
+        felt(suit.shade(0.8)),
         suit.shade(0.8),
     );
     // Side stripes, and laces.
@@ -267,7 +283,7 @@ pub fn dog_owner() -> Mesh {
                 (f + vec3(0.075 * sx, 0.10, 0.0), 0.016),
             ],
             4,
-            cloth(trim).joint(LEG[i]),
+            paint(trim).joint(LEG[i]),
         );
         for (z, y) in [(0.06f32, 0.150), (0.115, 0.133)] {
             m.limb(

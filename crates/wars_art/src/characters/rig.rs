@@ -61,6 +61,10 @@ pub struct Rig {
     pub belly: f32,
     /// How far the back reaches behind the feet. They lie on it after a fall.
     pub back: f32,
+    /// How far the lids turn to shut the eyes. Wide eyes need more.
+    pub shut: f32,
+    /// How much the mouth moves compared with others. A mouth that is a line needs more.
+    pub jaw: f32,
 }
 
 pub fn sided(p: Vec3, i: usize) -> Vec3 {
@@ -85,6 +89,22 @@ impl Rig {
     }
     pub fn foot(&self, i: usize) -> Vec3 {
         vec3(self.hip.x * side(i), self.ankle, self.hip.z)
+    }
+
+    /// How the lids turn. 0 is as usual, 1 shut, and below 0 they are wide open.
+    pub fn lids(&self, shut: f32) -> Quat {
+        Quat::from_rotation_x(shut.clamp(-0.55, 1.0) * self.shut)
+    }
+    /// How the mouth moves for a scale in which 1 is as usual. A mouth that is
+    /// a line opens far, so it turns with the chin and does not hang in the air.
+    pub fn mouth(&self, scale: Vec3) -> Turn {
+        let open = scale.y - 1.0;
+        let back = if self.jaw > 1.0 { 0.32 } else { 0.0 };
+        Turn {
+            rot: Quat::from_rotation_x(back * open.clamp(0.0, 1.5)),
+            scale: scale.with_y((1.0 + open * self.jaw).max(0.2)),
+            ..Turn::default()
+        }
     }
 
     pub fn joints(&self) -> Vec<Joint> {
@@ -210,8 +230,8 @@ pub fn solve(rig: &Rig, s: &Stance) -> [Turn; MAX_JOINTS] {
         shift: s.head_shift,
         scale: vec3(1.0 / w, h, 1.0 / w),
     };
-    out[LIDS as usize].rot = Quat::from_rotation_x(s.lids.clamp(-0.55, 1.0) * 1.15);
-    out[MOUTH as usize].scale = s.mouth;
+    out[LIDS as usize].rot = rig.lids(s.lids);
+    out[MOUTH as usize] = rig.mouth(s.mouth);
     out[SWAY as usize] = s.sway;
     out[EXTRA as usize] = s.extra;
 

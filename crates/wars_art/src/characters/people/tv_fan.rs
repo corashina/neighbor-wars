@@ -5,7 +5,7 @@ use super::*;
 pub const TV_FAN: Rig = Rig {
     waist: vec3(0.0, 0.50, 0.0),
     neck: vec3(0.0, 1.03, 0.04),
-    eyes: vec3(0.105, 1.270, 0.200),
+    eyes: vec3(0.108, 1.262, 0.170),
     shoulder: vec3(0.235, 0.92, 0.0),
     arm: (0.24, 0.26),
     hip: vec3(0.115, 0.47, 0.0),
@@ -15,12 +15,14 @@ pub const TV_FAN: Rig = Rig {
     tool: vec3(-0.235, 0.42, 0.0),
     sway: ("quilt", BODY, vec3(0.0, 0.98, -0.05)),
     extra: ("brows", HEAD, vec3(0.0, 1.40, 0.18)),
-    mouth: vec3(0.0, 1.125, 0.22),
+    mouth: vec3(0.0, 1.110, 0.22),
     ear: vec3(0.305, 1.25, 0.02),
     crown: vec3(0.14, 1.48, 0.08),
     clear: 0.0,
     belly: 0.36,
     back: 0.44,
+    shut: 1.75,
+    jaw: 1.0,
 };
 
 pub fn tv_fan() -> Mesh {
@@ -41,7 +43,7 @@ pub fn tv_fan() -> Mesh {
         ],
         8,
     );
-    m.loft(&trunk, 20, cloth(b).joint(BODY), &|_, q| stripe(q));
+    m.loft(&trunk, 20, paint(b).joint(BODY), &|_, q| stripe(q));
     // A quilt sewn from everything that was left over.
     let patches = [
         pal::DOOR_RED,
@@ -62,7 +64,7 @@ pub fn tv_fan() -> Mesh {
         open_front(1.12),
         0.04,
         9,
-        cloth(pal::DOOR_RED).joint(SWAY),
+        felt(pal::DOOR_RED).joint(SWAY),
         &|r, q| patches[(r * 3 + q * 2 + q / 4) % patches.len()],
     );
     // Rolled up around the neck.
@@ -72,28 +74,35 @@ pub fn tv_fan() -> Mesh {
             vec3(0.205 * c, 1.02 - 0.055 * s, 0.015 + 0.185 * s)
         })
         .collect();
-    m.hoop(&scarf, 0.055, 6, cloth(pal::DOOR_RED).joint(BODY));
+    m.hoop(&scarf, 0.055, 6, felt(pal::DOOR_RED).joint(BODY));
 
     face(
         &mut m,
         rig,
         Face {
-            middle: vec3(0.0, 1.235, 0.035),
-            r: vec3(0.205, 0.200, 0.190),
-            jowl: 0.16,
-            skew: 0.0,
+            middle: vec3(0.0, 1.235, 0.030),
+            r: vec3(0.232, 0.190, 0.185),
+            // Whoever looks at a screen for long enough becomes one.
+            skull: Skull {
+                square: 0.9,
+                ..Skull::BALL
+            },
             skin,
-            blush: 0.6,
+            blush: 0.4,
             nose: &[
-                (vec3(0.0, 1.215, 0.21), 0.030),
-                (vec3(0.0, 1.190, 0.250), 0.040),
+                (vec3(0.0, 1.200, 0.20), 0.020),
+                (vec3(0.0, 1.190, 0.224), 0.024),
             ],
+            flat: 1.4,
+            ears: 1.0,
+            beard: None,
             mouth: Mouth {
-                half: 0.055,
-                tall: 0.026,
-                smile: -0.006,
-                lip: skin.mix(pal::BLUSH, 0.5),
-                teeth: &[(0.2, 0.030, 0.022, true)],
+                half: 0.030,
+                tall: 0.022,
+                smile: 0.0,
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
+                teeth: &[],
             },
         },
     );
@@ -101,13 +110,13 @@ pub fn tv_fan() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.080, 0.086],
-            pupil: 0.32,
-            look: vec2(0.0, 0.0),
-            cross: 0.20,
+            r: [0.092, 0.096],
+            pupil: 0.20,
+            cross: 0.14,
             lid: skin.mix(pal::ROOF_PLUM, 0.40),
-            open: 0.60,
-            bags: true,
+            open: [1.2; 2],
+            under: Eyes::BAGS,
+            ..Eyes::ROUND
         },
     );
     // Square eyes need square glasses.
@@ -196,17 +205,18 @@ pub fn tv_fan() -> Mesh {
             sleeve: Sleeve {
                 r: (0.078, 0.070, 0.080),
                 long: 0.58,
-                cloth: cloth(b),
+                cloth: paint(b),
                 cuff: a,
                 skin: paint(skin),
                 wrist: 0.038,
             },
             stripe: a,
             hand: 0.98,
+            curl: 0.95,
             leg: (0.110, 0.088),
-            trousers: cloth(b),
+            trousers: paint(b),
             bands: [b, a, b, a],
-            shoe: cloth(pal::ROOF_PLUM),
+            shoe: felt(pal::ROOF_PLUM),
             sole: &[
                 (-0.13, 0.0, 0.03),
                 (-0.12, 0.070, 0.055),

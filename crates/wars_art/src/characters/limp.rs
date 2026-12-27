@@ -105,9 +105,9 @@ impl Character {
         for (joint, pose) in JOINT.into_iter().zip(limp.parts) {
             out[joint as usize] = part(pose);
         }
-        if self.kind == Kind::Dog {
+        let Some(rig) = motion::rig(self.kind) else {
             return out;
-        }
+        };
         for (shin, foot) in SHIN.into_iter().zip(FOOT) {
             if self.high_boots {
                 out[foot as usize] = out[shin as usize];
@@ -128,10 +128,10 @@ impl Character {
             let pivot = self.joints[joint as usize].pivot;
             head * Mat4::from_translation(pivot) * turn * Mat4::from_translation(-pivot)
         };
-        let lids = Quat::from_rotation_x(limp.lids.clamp(-0.55, 1.0) * 1.15);
-        out[LIDS as usize] = around(LIDS, Mat4::from_quat(lids));
-        let open = vec3(1.0, limp.mouth, 1.0);
-        out[MOUTH as usize] = around(MOUTH, Mat4::from_scale(open));
+        out[LIDS as usize] = around(LIDS, Mat4::from_quat(rig.lids(limp.lids)));
+        let open = rig.mouth(vec3(1.0, limp.mouth, 1.0));
+        let open = Mat4::from_scale_rotation_translation(open.scale, open.rot, Vec3::ZERO);
+        out[MOUTH as usize] = around(MOUTH, open);
         out
     }
 
