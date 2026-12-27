@@ -17,7 +17,7 @@ test("the right mouse button explains the tools, and the fight waits", async ({ 
 
   // The card tells what the tool under the mouse does.
   await button(page, /^Piano by plane/).hover();
-  await expect(arsenal.locator(".about-tool")).toContainText("from the sky");
+  await expect(arsenal.locator(".about-tool")).toContainText("bathtub");
   await button(page, /^Piano by plane/).click();
   await expect(arsenal).toHaveCount(0);
   await expect.poll(() => state(page)).toMatchObject({ phone: true, paused: false });

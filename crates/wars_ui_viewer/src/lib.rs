@@ -93,10 +93,10 @@ pub fn start() -> Result<(), JsValue> {
                 id: house.id.clone(),
                 name: house.name.clone(),
                 who: neighbour.who.clone(),
-                hint: neighbour.hint.clone(),
+                quarrel: neighbour.quarrel.clone(),
+                says: neighbour.says.clone(),
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 prize: house.payout,
-                size: number as u8 + 1,
                 locked: number > BEATEN,
             })
         })
@@ -268,7 +268,13 @@ impl Preview {
 
     fn show_result(&self, ending: Ending, theirs: f32, yours: f32) {
         self.ui.show_result(HouseReport {
-            house: HOUSE.to_owned(),
+            id: "bungalow".to_owned(),
+            who: "Sandra".to_owned(),
+            says: match ending {
+                Ending::Won => "Dennis! That's not a stick, that's the banister.",
+                Ending::Lost => "Dennis found the other shoes.",
+            }
+            .to_owned(),
             ending,
             theirs_left: left(theirs, world::TARGET),
             yours_left: left(yours, world::TARGET),

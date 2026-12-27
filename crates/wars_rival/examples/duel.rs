@@ -85,6 +85,14 @@ impl World for Houses<'_> {
         Some(Wall { at, out })
     }
 
+    fn grounds(&self, side: Owner) -> Vec<(Vec3, Vec3)> {
+        self.0.grounds(side)
+    }
+
+    fn edge(&self) -> f32 {
+        self.0.edge()
+    }
+
     fn flying(&self) -> Vec<Flyer> {
         let flying = self.0.flying().iter().filter(|one| one.lies.is_none());
         let flying = flying.map(|one| Flyer {
@@ -390,12 +398,18 @@ fn fight(
     let yard = |owner: Owner| {
         let [x, z] = plot.half;
         let (a, b) = (on_side(owner, -x, 0.5), on_side(owner, x, z));
-        let [west, back, east, front] = houses[owner.index()].outline();
-        let (min, max) = plot.place_box(owner, [west, 0.0, back], [east, 0.0, front]);
+        let wall = |[west, back, east, front]: [f32; 4]| {
+            let (min, max) = plot.place_box(owner, [west, 0.0, back], [east, 0.0, front]);
+            (min.into(), max.into())
+        };
         let [x, z] = plot.start(owner);
         Yard {
             ground: (a.min(b), a.max(b)),
-            walls: vec![(min.into(), max.into())],
+            walls: houses[owner.index()]
+                .footprints()
+                .into_iter()
+                .map(wall)
+                .collect(),
             start: Vec3::new(x, 0.0, z),
         }
     };

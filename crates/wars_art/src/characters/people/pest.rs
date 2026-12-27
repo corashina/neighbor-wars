@@ -21,6 +21,8 @@ pub const PEST: Rig = Rig {
     clear: 0.0,
     belly: 0.50,
     back: 0.57,
+    shut: 1.3,
+    jaw: 1.0,
 };
 
 pub fn pest_controller() -> Mesh {
@@ -149,9 +151,11 @@ pub fn pest_controller() -> Mesh {
     let c = vec3(0.0, 1.21, 0.04);
     let face = skull(
         c,
-        vec3(0.190, 0.19, 0.19),
-        0.10,
-        0.0,
+        vec3(0.205, 0.175, 0.190),
+        Skull {
+            square: 0.4,
+            ..Skull::BALL
+        },
         6,
         paint(skin).joint(HEAD),
     );
@@ -185,59 +189,26 @@ pub fn pest_controller() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.080, 0.072],
-            pupil: 0.36,
-            look: vec2(0.0, 0.02),
-            cross: 0.24,
+            r: [0.066, 0.078],
+            pupil: 0.42,
+            // Never at the one he talks to.
+            look: vec2(0.42, 0.0),
+            cross: 0.0,
             lid: skin.shade(0.9),
-            open: 0.62,
-            bags: false,
+            open: [0.02, 0.72],
+            under: Some(0.26),
+            ..Eyes::ROUND
         },
     );
-    for i in 0..2 {
-        let (e, r) = (sided(rig.eyes, i), [0.092, 0.084][i]);
-        let ring: Vec<Vec3> = (0..10)
-            .map(|j| {
-                let (s, k) = (TAU * j as f32 / 10.0).sin_cos();
-                e + vec3(k * r, s * r, 0.012 - 0.02 * k * side(i))
-            })
-            .collect();
-        m.hoop(&ring, 0.021, 4, shiny(dark).joint(HEAD));
-        m.limb(
-            &[
-                (e + vec3(r * side(i), 0.0, 0.0), 0.024),
-                (vec3(0.235 * side(i), 1.25, 0.03), 0.024),
-            ],
-            5,
-            paint(dark).joint(HEAD),
-        );
-    }
-    m.limb(
-        &[
-            (vec3(0.03, 1.25, 0.205), 0.018),
-            (vec3(-0.03, 1.25, 0.205), 0.018),
-        ],
-        4,
-        shiny(dark).joint(HEAD),
-    );
-    let hair = fur(pal::HAIR_DARK).joint(EXTRA);
+    // One brow is enough for both eyes.
     brow(
         &mut m,
-        vec3(0.102, 1.352, 0.250),
-        0.070,
-        0.021,
-        0.25,
-        0.012,
-        hair,
-    );
-    brow(
-        &mut m,
-        vec3(-0.097, 1.343, 0.250),
-        0.068,
-        0.022,
-        -0.12,
-        0.012,
-        hair,
+        vec3(0.0, 1.318, 0.235),
+        0.165,
+        0.027,
+        -0.13,
+        0.010,
+        fur(pal::HAIR_DARK).joint(EXTRA),
     );
     // A bendy concertina nose with a round filter: more anteater than menace.
     let mut t = Mesh::new();
@@ -310,6 +281,27 @@ pub fn pest_controller() -> Mesh {
         7,
         glow(pal::SONAR).joint(HEAD),
     );
+    // Goggles that he only pulls down for wasps.
+    for i in 0..2 {
+        let e = vec3(0.082 * side(i), 1.452, 0.205);
+        let d = vec3(0.35 * side(i), 0.25, 1.0);
+        let turn = toward(d);
+        let ring: Vec<Vec3> = (0..9)
+            .map(|j| {
+                let (s, k) = (TAU * j as f32 / 9.0).sin_cos();
+                e + turn * vec3(0.062 * k, 0.0, 0.062 * s)
+            })
+            .collect();
+        m.hoop(&ring, 0.018, 4, paint(dark).joint(HEAD));
+        m.dome(
+            e,
+            vec3(0.058, 0.026, 0.058),
+            turn,
+            HALF,
+            (2, 9),
+            shiny(pal::WINDOW_GLASS).joint(HEAD),
+        );
+    }
     m.bend_from(from, |p| {
         p + vec3((p.y - 1.36) * -0.14, 0.0, (p.z.max(0.0)) * 0.10)
     });
@@ -336,7 +328,7 @@ pub fn pest_controller() -> Mesh {
             rig.grip(i),
             i,
             1.02,
-            if i == 0 { 0.6 } else { 1.0 },
+            if i == 0 { 0.1 } else { 1.0 },
             paint(dark).joint(FORE[i]),
         );
         leg(&mut m, rig, i, (0.155, 0.12), paint(suit), &|r| {

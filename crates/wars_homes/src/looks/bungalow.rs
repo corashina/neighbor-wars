@@ -18,6 +18,8 @@ pub fn bungalow(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Wire,
+        way: Way::Slabs,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.02, 0.0), 0.006, 0.03, 0.16), grounds);
@@ -74,10 +76,10 @@ pub fn bungalow(house: &House) -> Home {
                 "main.s0.lounge",
                 (p::WALL_CORAL.mix(p::CLOUD, 0.5), PLAIN),
                 |d| {
-                    d.wall(North, -1.62, television())
+                    d.wall(North, -1.59, shoe_shelf())
+                        .wall(North, -1.78, dog_basket())
                         .wall(South, -2.76, sofa(1.8, p::WALL_BUTTER))
                         .wall(West, 1.35, armchair(p::WALL_TEAL))
-                        .wall(North, -4.4, lamp(p::BLOSSOM))
                         .stand(-2.8, 1.8, 0.0, rug(2.2, 1.7, p::WALL_TEAL))
                         .stand(-2.8, 2.05, 0.0, coffee_table(p::CLOUD))
                         .ceiling(-2.8, 1.8, pendant(p::WALL_TEAL))
@@ -200,11 +202,26 @@ pub fn bungalow(house: &House) -> Home {
         s.put(flamingo(), x, z, yaw);
     }
     s.put(paddling_pool(), -8.8, 3.4, 0.0);
-    s.put(barbecue(), 9.6, 3.6, -0.8);
+    s.put(barbecue(), 10.6, 2.6, -0.8);
     s.put(parasol(p::WALL_CORAL), 8.6, 7.2, 0.0);
     s.put(deck_chair(p::WALL_TEAL), 9.4, 9.4, 0.3);
     s.put(deck_chair(p::WALL_BUTTER), 7.8, 9.5, -0.3);
     s.put(driveway(2.9, 1.7), 3.3, 5.05, 0.0);
+    let port = Coat {
+        wall: (p::CLOUD, PLAIN),
+        roof: (p::WALL_CORAL, PLAIN),
+        trim: p::WALL_CORAL,
+        ..Coat::default()
+    };
+    s.annex("carport", 0.2, port);
+    s.put(driveway(2.9, 1.7), 7.2, 5.05, 0.0);
+    s.dens(
+        0.1,
+        vec![("carport.s0.parking", (p::CLOUD, PLAIN), |d| {
+            d.stand(7.6, 1.6, 0.0, car(p::WALL_BUTTER))
+                .wall(West, -0.3, crates())
+        })],
+    );
     s.home
 }
 

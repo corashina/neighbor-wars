@@ -467,10 +467,7 @@ impl Collapse {
         };
         let weight = sum(|p| p.mass);
         let area = sum(|p| p.foot_area);
-        let counted = sum(|p| match p.kind {
-            PartKind::Footing => 0.0,
-            _ => p.mass,
-        });
+        let counted = sum(Piece::worth);
         // How hard each house presses on its soil.
         let pressure = [0, 1].map(|i| weight[i] * GRAVITY / area[i]);
         let bonds: Vec<BondState> = structure
@@ -1299,9 +1296,9 @@ impl Collapse {
                 continue;
             }
             if self.pieces[i].patched {
-                down[piece.owner.index()] += piece.mass;
+                down[piece.owner.index()] += piece.worth();
                 if self.standing(i) && !self.pieces[i].patched_again {
-                    won_back[piece.owner.index()] += piece.mass * repair::WON_BACK;
+                    won_back[piece.owner.index()] += piece.worth() * repair::WON_BACK;
                 }
                 continue;
             }
@@ -1311,9 +1308,9 @@ impl Collapse {
             let body = self.world.bodies[self.pieces[i].body].position();
             let moved = (piece.centre() - body.transform_point(piece.centre())).length();
             let upright = (body.rotation * Vector::Y).y;
-            // Ground floors have nowhere to fall, so breaking them up counts too.
+            // Ground floors have nowhere to fall, so breaking them up counts a little.
             if moved > 0.35 || upright < 0.85 || self.pieces[i].group < 4 {
-                down[piece.owner.index()] += piece.mass;
+                down[piece.owner.index()] += piece.worth();
             }
         }
         for (i, lost) in self.lost.iter_mut().enumerate() {

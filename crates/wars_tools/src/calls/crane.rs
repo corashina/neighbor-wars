@@ -35,8 +35,8 @@ const JOINT: f32 = 2.4;
 const OVER_CAB: f32 = 4.0;
 /// The ball stops at this angle when it met nothing, in radians.
 const THROUGH: f32 = 0.5;
-/// It also stops this far from the middle of the plot along x, before it hits its own cab, in metres.
-const GARDEN: f32 = 11.0;
+/// It also stops this far inside the plot along x, before it hits its own cab, in metres.
+const GARDEN: f32 = 1.0;
 
 /// Swings a heavy ball at the same place three times.
 #[derive(Clone, Copy, Debug)]
@@ -125,7 +125,8 @@ impl Crane {
             cx.happens(Item::Crane, Moment::Works, at);
             self.spin *= -BOUNCES;
         }
-        let outside = self.ball_at(self.angle).x.abs() > GARDEN && self.spin > 0.0;
+        let garden = cx.world.edge() - GARDEN;
+        let outside = self.ball_at(self.angle).x.abs() > garden && self.spin > 0.0;
         if self.spin < 0.0 || self.angle > THROUGH || outside {
             self.swings -= 1;
             self.spin = 0.0;
@@ -142,7 +143,7 @@ impl Visit for Crane {
 
     fn new(caller: &Person, mark: Vec3, cx: &mut Context) -> Self {
         let at = mark.with_y(mark.y.clamp(HEIGHTS[0], HEIGHTS[1]));
-        let lane = Lane::new(cx.owner, mark, cx.traffic);
+        let lane = Lane::new(cx.owner, mark, cx);
         Self {
             owner: cx.owner,
             vehicle: lane.send(lane.stand(mark.z), COMES),

@@ -17,6 +17,7 @@ pub mod navigation;
 pub mod screens;
 pub mod settings;
 pub mod shelves;
+pub mod street;
 pub mod text;
 
 #[cfg(target_arch = "wasm32")]

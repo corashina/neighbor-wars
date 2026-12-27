@@ -92,6 +92,9 @@ pub const SHADOW_SIZE: u32 = 1024;
 /// which a clear sky has stripes.
 pub(crate) const GRADE: &str = "vec3 grade(vec3 c) {
     c = max(mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 1.14), 0.0);
+    // Bright places come close to white slowly, so a white fence in the sun keeps its boards.
+    vec3 t = max(c - 0.45, 0.0) / 0.55;
+    c = mix(c, min(c, 0.45) + 0.55 * t * (1.0 + t / 16.0) / (1.0 + t), 0.7);
     c = sqrt(min(c, 1.0));
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.42);
     return c + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0;
@@ -290,10 +293,10 @@ const vec3 SKY_LIGHT = vec3(0.66, 0.72, 0.80);
 const float DARKEST = 0.06;
 // Of the light that things throw back. The texture holds twice as much.
 const float BOUNCED = 0.28;
-// Of the colour of the lawn.
-const float LAWN = 0.62;
+// Of the colour of the lawn: less green than its paint, or it looks like neon in the sun.
+const vec3 LAWN = vec3(0.70, 0.56, 0.90);
 // Of the haze.
-const float HAZE = 0.7;
+const float HAZE = 0.6;
 // Depth in the shadow map from which a shadow has soft edges.
 const float FAR_THING = 0.07;";
 
@@ -538,7 +541,7 @@ void main() {
         // The sun shines through leaves and grass.
         if (kind == LEAVES || kind == GRASS || kind == SOFT) {
             float through = max(dot(-v, u_sun_dir), 0.0);
-            light += u_sun * vec3(0.34, 0.36, 0.10) * through * through * through * mix(0.25, 1.0, lit) * open;
+            light += u_sun * vec3(0.22, 0.26, 0.10) * through * through * through * mix(0.25, 1.0, lit) * open;
         }
 
         // The lamp of the room. Its shade keeps the light off the ceiling.

@@ -113,14 +113,19 @@ pub struct Built {
 
 impl Scenery {
     pub fn build(self, around: &Around) -> Built {
+        // Every scenery is laid out for a plot of the usual width.
+        let mut usual = *around;
+        usual.half.x = usual.half.x.min(PLOT);
         let mut set = Set {
-            around: *around,
+            around: usual,
+            wider: around.half.x - usual.half.x,
             rng: Rng::new(
                 self.seed
                     .wrapping_mul(31)
                     .wrapping_add(self.kind as u32 + 7),
             ),
             still: Mesh::new(),
+            stand: Mesh::new(),
             small: Mesh::new(),
             moving: Mesh::new(),
             motions: Vec::new(),
@@ -139,11 +144,19 @@ impl Scenery {
     }
 }
 
+/// Half the width of the usual plot.
+const PLOT: f32 = 12.0;
+
 /// Scenery that is being put together.
 struct Set {
     around: Around,
+    /// How much farther out the sides of this plot are than [`PLOT`].
+    wider: f32,
     rng: Rng,
+    /// The ground with its roads. It is stretched behind a wide plot.
     still: Mesh,
+    /// What stands on the ground. It moves aside and keeps its shape.
+    stand: Mesh,
     small: Mesh,
     moving: Mesh,
     motions: Vec<Motion>,
@@ -152,29 +165,36 @@ struct Set {
 }
 
 impl Set {
+    /// Where a place is once a wide plot has pushed everything beside it outwards.
+    fn apart(&self, at: Vec3) -> Vec3 {
+        let share = (at.x / PLOT).clamp(-1.0, 1.0);
+        at + Vec3::X * (share * self.wider)
+    }
+
     /// Puts a thing with its foot at the origin on the ground, `size` times as large.
     fn put(&mut self, thing: &Mesh, at: Vec3, yaw: f32, size: f32) {
-        let first = self.still.vertices.len();
+        let at = self.apart(at);
+        let first = self.stand.vertices.len();
         let place = Affine3A::from_scale_rotation_translation(
             Vec3::splat(size),
             Quat::from_rotation_y(yaw),
             at,
         );
-        self.still.append_at(thing, place);
+        self.stand.append_at(thing, place);
         // It is darker near the ground.
-        for v in &mut self.still.vertices[first..] {
+        for v in &mut self.stand.vertices[first..] {
             let up = (v.pos[1] - at.y).max(0.0);
             v.color[3] = (255.0 * (1.0 - 0.45 * (-1.3 * up).exp())) as u8;
         }
         // What is fine moves over to the other mesh.
-        let from = self.still.indices.len() - thing.indices.len();
-        let all = self.still.indices.split_off(from);
+        let from = self.stand.indices.len() - thing.indices.len();
+        let all = self.stand.indices.split_off(from);
         let mut moved = FxHashMap::default();
         for t in all.chunks_exact(3) {
-            let corners = [t[0], t[1], t[2]].map(|i| self.still.vertices[i as usize]);
+            let corners = [t[0], t[1], t[2]].map(|i| self.stand.vertices[i as usize]);
             if corners[0].info[3] != kit::FINE {
                 self.shade.cast(corners.map(|v| v.position()), at.y);
-                self.still.indices.extend(t);
+                self.stand.indices.extend(t);
                 continue;
             }
             for (&i, mut v) in t.iter().zip(corners) {
@@ -191,6 +211,7 @@ impl Set {
     /// The same for something that only fast PCs draw. It throws no shadow.
     fn put_small(&mut self, thing: &Mesh, at: Vec3, yaw: f32, size: f32) {
         let turn = Quat::from_rotation_y(yaw);
+        let at = self.apart(at);
         let place = Affine3A::from_scale_rotation_translation(Vec3::splat(size), turn, at);
         let first = self.small.vertices.len();
         self.small.append_at(thing, place);
@@ -200,9 +221,19 @@ impl Set {
     }
 
     /// Adds something that moves. Too many of them are left out.
-    fn put_moving(&mut self, thing: &Mesh, motion: Motion) {
+    fn put_moving(&mut self, thing: &Mesh, mut motion: Motion) {
         if self.motions.len() + 1 >= MAX_JOINTS {
             return;
+        }
+        match &mut motion {
+            Motion::Spin { at, .. } => *at = self.apart(*at),
+            Motion::Drive { from, to, .. } => {
+                *from = self.apart(*from);
+                *to = self.apart(*to);
+            }
+            Motion::Fly { middle, .. } | Motion::Float { middle, .. } => {
+                *middle = self.apart(*middle);
+            }
         }
         self.motions.push(motion);
         let first = self.moving.vertices.len();
@@ -213,8 +244,12 @@ impl Set {
         }
     }
 
-    fn finish(self) -> Built {
-        let mut mesh = self.still;
+    fn finish(mut self) -> Built {
+        let mut mesh = std::mem::take(&mut self.still);
+        for v in &mut mesh.vertices {
+            v.pos = self.apart(v.position()).into();
+        }
+        mesh.append(&self.stand);
         let mut parts = [mesh.triangle_count() as u32; 2];
         mesh.append(&self.small);
         parts[1] = mesh.triangle_count() as u32;
@@ -264,9 +299,9 @@ mod tests {
     #[test]
     fn sceneries_are_sound_and_leave_room_beside_the_plot() {
         let grounds = Grounds::default();
-        let half = Vec2::new(12.0, 21.5);
-        let around = Around {
-            half,
+        let deep = 21.5;
+        let around = |wide: f32| Around {
+            half: Vec2::new(wide, deep),
             land: grounds.land,
             trees: grounds.trees,
             sun: Vec3::new(0.4, 0.6, 0.5).normalize(),
@@ -274,7 +309,9 @@ mod tests {
         };
         for kind in Kind::ALL {
             for seed in 0..8 {
-                let built = Scenery { kind, seed }.build(&around);
+                // The widest plot has houses with three parts more.
+                let wide = if seed % 2 == 0 { 12.0 } else { 19.0 };
+                let built = Scenery { kind, seed }.build(&around(wide));
                 let [still, small] = built.parts;
                 println!("{kind:?} {seed}: {still} triangles, {} fine", small - still);
                 assert!(still <= 15_000, "{kind:?} {seed}: {still}");
@@ -282,8 +319,13 @@ mod tests {
                 // Trucks and cranes drive here.
                 for v in &built.mesh.vertices {
                     let p = v.position();
-                    let lane = p.x.abs() < 19.0 && p.z.abs() < half.y;
+                    let lane = p.x.abs() < wide + 7.0 && p.z.abs() < deep;
                     assert!(v.info[1] > 0 || !lane || p.y < 0.5, "{kind:?} {seed}: {p}");
+                    let garden = p.x.abs() < wide - 0.5 && p.z.abs() < deep - 0.5;
+                    assert!(
+                        v.info[1] > 0 || !garden,
+                        "{kind:?} {seed}: {p} in the garden"
+                    );
                 }
             }
         }

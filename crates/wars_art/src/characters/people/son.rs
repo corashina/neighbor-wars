@@ -21,6 +21,8 @@ pub const SON: Rig = Rig {
     clear: 0.0,
     belly: 0.27,
     back: 0.20,
+    shut: 1.15,
+    jaw: 1.0,
 };
 
 pub fn son() -> Mesh {
@@ -69,19 +71,26 @@ pub fn son() -> Mesh {
         Face {
             middle: vec3(0.0, 1.025, 0.02),
             r: vec3(0.162, 0.175, 0.160),
-            jowl: 0.10,
-            skew: 0.03,
+            skull: Skull {
+                jowl: 0.10,
+                skew: 0.03,
+                ..Skull::BALL
+            },
             skin,
             blush: 0.8,
             nose: &[
                 (vec3(0.0, 1.015, 0.17), 0.024),
                 (vec3(0.0, 0.995, 0.215), 0.034),
             ],
+            flat: 1.0,
+            ears: 1.0,
+            beard: None,
             mouth: Mouth {
                 half: 0.082,
                 tall: 0.034,
                 smile: 0.030,
-                lip: skin.mix(pal::BLUSH, 0.5),
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
                 teeth: &[(-0.24, 0.034, 0.030, true), (0.24, 0.034, 0.030, true)],
             },
         },
@@ -95,8 +104,8 @@ pub fn son() -> Mesh {
             look: vec2(0.0, 0.03),
             cross: 0.06,
             lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.85,
-            bags: false,
+            open: [0.85; 2],
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::WOOD_DARK);
@@ -173,6 +182,7 @@ pub fn son() -> Mesh {
             },
             stripe: pal::WALL_TEAL,
             hand: 0.80,
+            curl: 0.65,
             leg: (0.050, 0.036),
             trousers: paint(skin),
             bands: [skin; 4],

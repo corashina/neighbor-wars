@@ -30,3 +30,16 @@ fn both_houses_are_equal_and_face_each_other_across_the_fence() {
         }
     }
 }
+
+#[test]
+fn houses_grow_on_the_way() {
+    let campaign = load();
+    let parts = |houses: &[wars_levels::House]| -> Vec<usize> {
+        houses.iter().map(|h| h.blocks.len()).collect()
+    };
+    for all in [parts(&campaign.houses), parts(&campaign.own)] {
+        assert_eq!(all[..3], [1, 1, 1], "the first houses are simple");
+        assert!(all.is_sorted(), "{all:?}");
+        assert_eq!(all[9], 4, "the last ones have three annexes");
+    }
+}

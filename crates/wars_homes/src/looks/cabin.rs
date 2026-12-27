@@ -18,6 +18,8 @@ pub fn holiday_cabin(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Logs,
+        way: Way::Slices,
         ..Grounds::default()
     };
     let mut s = Site::new(
@@ -64,36 +66,33 @@ pub fn holiday_cabin(house: &House) -> Home {
     }
     // Log ends that cross at the corners.
     for (i, k) in [(1.0f32, 1.0f32), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] {
-        for storey in 0..2 {
-            let low = 0.38 + 2.7 * storey as f32;
-            let mut logs = Shape::new();
-            for j in 0..6 {
-                let y = low + j as f32 * 0.42;
-                let (x, z) = (i * 5.0, k * 4.0);
-                let (a, b) = if j % 2 == 0 {
-                    (
-                        v(x - i * 0.08, y, z - k * 0.1),
-                        v(x - i * 0.08, y, z + k * 0.34),
-                    )
-                } else {
-                    (
-                        v(x - i * 0.1, y, z - k * 0.08),
-                        v(x + i * 0.34, y, z - k * 0.08),
-                    )
-                };
-                logs = logs.stick(
-                    a,
-                    b,
-                    0.32,
-                    1.0,
-                    wood(log.shade(0.94 + 0.04 * (j % 4) as f32)),
-                );
-            }
-            s.fit([fitting(logs.done(), v(i * 4.95, low + 1.0, k * 3.95))]);
+        let low = 0.38;
+        let mut logs = Shape::new();
+        for j in 0..6 {
+            let y = low + j as f32 * 0.42;
+            let (x, z) = (i * 5.0, k * 4.0);
+            let (a, b) = if j % 2 == 0 {
+                (
+                    v(x - i * 0.08, y, z - k * 0.1),
+                    v(x - i * 0.08, y, z + k * 0.34),
+                )
+            } else {
+                (
+                    v(x - i * 0.1, y, z - k * 0.08),
+                    v(x + i * 0.34, y, z - k * 0.08),
+                )
+            };
+            logs = logs.stick(
+                a,
+                b,
+                0.32,
+                1.0,
+                wood(log.shade(0.94 + 0.04 * (j % 4) as f32)),
+            );
         }
+        s.fit([fitting(logs.done(), v(i * 4.95, low + 1.0, k * 3.95))]);
     }
     s.fit([antlers(), paddles(v(1.0, 1.55, 4.0)), stovepipe(&w)]);
-    s.fit(railing(house, p::WOOD_LIGHT));
     let honey = (p::WALL_HONEY.shade(1.12), BOARDS);
     let butter = (p::WALL_BUTTER.mix(p::PAPER, 0.35), BOARDS);
     s.dens(
@@ -102,10 +101,10 @@ pub fn holiday_cabin(house: &House) -> Home {
             ("cabin.s0.living", honey, |d| {
                 d.wall(North, -1.55, fireplace())
                     .wall(West, 1.95, sofa(1.8, p::DOOR_RED))
-                    .wall(South, -3.15, armchair(p::HEDGE))
+                    .wall(East, 2.5, armchair(p::HEDGE))
                     .wall(North, -4.25, lamp(p::WALL_BUTTER))
                     .stand(-2.6, 2.1, 0.0, rug(2.4, 1.6, p::DOOR_RED))
-                    .stand(-3.1, 2.1, FRAC_PI_2, coffee_table(p::WALL_NAVY))
+                    .stand(-2.35, 1.72, 0.0, indoor_tent())
                     .ceiling(-2.2, 2.0, pendant(p::MONEY))
             }),
             ("cabin.s0.kitchen", butter, |d| {
@@ -123,13 +122,14 @@ pub fn holiday_cabin(house: &House) -> Home {
                     .stand(0.2, -2.0, FRAC_PI_2, rug(2.2, 1.1, p::HEDGE))
                     .ceiling(0.2, -2.0, pendant(p::MONEY))
             }),
-            ("cabin.s0.tackle", honey, |d| {
-                d.wall(West, 2.4, workbench(1.7))
+            ("cabin.s0.bunks", butter, |d| {
+                d.wall(East, 1.7, bunk(p::DOOR_RED, p::WALL_NAVY))
+                    .wall(West, 1.0, dresser(p::HEDGE))
+                    .wall(South, 3.2, toys())
+                    .wall(West, 2.6, shelf(1.1, false))
                     .wall(North, 2.05, rods())
-                    .wall(East, 2.0, crates())
-                    .wall(South, 4.45, barrel())
-                    .stand(3.2, 2.0, FRAC_PI_2, rug(1.9, 1.2, p::WALL_NAVY))
-                    .ceiling(3.1, 2.0, pendant(p::WALL_TEAL))
+                    .stand(2.7, 2.2, FRAC_PI_2, rug(1.8, 1.2, p::WALL_BUTTER))
+                    .ceiling(2.6, 2.0, pendant(p::WALL_NAVY))
             }),
             (
                 "cabin.s0.washroom",
@@ -143,58 +143,14 @@ pub fn holiday_cabin(house: &House) -> Home {
                         .ceiling(3.1, -2.0, pendant(p::CLOUD))
                 },
             ),
-            ("cabin.s1.loft", butter, |d| {
-                d.wall(North, -3.1, hammock(p::DOOR_RED))
-                    .wall(West, 1.95, armchair(p::WALL_NAVY))
-                    .wall(South, -4.35, shelf(0.9, false))
-                    .wall(South, -1.6, plant(0.9))
-                    .stand(-2.9, 2.1, 0.0, rug(2.0, 1.4, p::HEDGE))
-                    .ceiling(-3.0, 2.0, pendant(p::DOOR_RED))
-            }),
-            (
-                "cabin.s1.bathroom",
-                (p::WALL_SKY.mix(p::PAPER, 0.35), BOARDS),
-                |d| {
-                    d.wall(South, -3.6, bath())
-                        .wall(West, -2.2, toilet())
-                        .wall(North, -1.62, washstand())
-                        .stand(-3.0, -2.0, 0.0, rug(1.4, 0.9, p::HEDGE))
-                        .ceiling(-3.0, -2.0, pendant(p::CLOUD))
-                },
-            ),
-            ("cabin.s1.landing", honey, |d| {
-                d.wall(West, 0.3, picture(p::DOOR_RED))
-                    .wall(West, -3.3, lamp(p::HEDGE))
-                    .wall(East, -0.95, nightstand(p::HEDGE))
-                    .wall(West, 3.35, plant(0.7))
-                    .ceiling(-0.2, -1.9, pendant(p::MONEY))
-            }),
-            ("cabin.s1.bunks", butter, |d| {
-                d.wall(East, 1.7, bunk(p::DOOR_RED, p::WALL_NAVY))
-                    .wall(West, 1.0, dresser(p::HEDGE))
-                    .wall(South, 3.2, toys())
-                    .wall(West, 2.6, shelf(1.1, false))
-                    .stand(2.7, 2.2, FRAC_PI_2, rug(1.8, 1.2, p::WALL_BUTTER))
-                    .ceiling(2.6, 2.0, pendant(p::WALL_NAVY))
-            }),
-            ("cabin.s1.bedroom", honey, |d| {
-                d.wall(North, 3.3, bed(1.5, p::HEDGE).scale(0.94))
-                    .wall(West, -0.67, wardrobe(p::HEDGE))
-                    .wall(North, 2.1, nightstand(p::DOOR_RED))
-                    .wall(North, 4.42, nightstand(p::DOOR_RED))
-                    .wall(South, 4.32, plant(0.8))
-                    .stand(3.1, -1.1, 0.0, rug(2.0, 1.1, p::DOOR_RED))
-                    .ceiling(3.1, -1.9, pendant(p::WALL_BUTTER))
-            }),
         ],
     );
     s.finish(|room| {
         let windows = match room {
-            "cabin.s0.living" | "cabin.s1.bedroom" => Hanging::Curtains(p::DOOR_RED),
+            "cabin.s0.living" => Hanging::Curtains(p::DOOR_RED),
             "cabin.s0.kitchen" => Hanging::Curtains(p::HEDGE),
-            "cabin.s1.bunks" => Hanging::Curtains(p::WALL_NAVY),
-            "cabin.s0.washroom" | "cabin.s1.bathroom" => Hanging::Blind(p::WALL_CORAL),
-            "cabin.s1.loft" => Hanging::Blind(p::HEDGE),
+            "cabin.s0.bunks" => Hanging::Curtains(p::WALL_NAVY),
+            "cabin.s0.washroom" => Hanging::Blind(p::WALL_CORAL),
             _ => Hanging::Nothing,
         };
         Finish {
@@ -214,7 +170,7 @@ pub fn holiday_cabin(house: &House) -> Home {
 /// Antlers in the gable: twigs, nobody was hurt for them.
 fn antlers() -> Fitting {
     let twig = wood(p::ROOT);
-    let at = v(0.55, 6.15, 4.08);
+    let at = v(0.55, 3.45, 4.08);
     let mut s = Shape::new().slab(at, v(0.36, 0.42, 0.08), wood(p::WOOD_DARK));
     for x in [-1.0, 1.0] {
         let q = |a: f32, b: f32, c: f32| at + v(a * x, b, c);

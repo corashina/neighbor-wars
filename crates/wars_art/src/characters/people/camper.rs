@@ -5,7 +5,7 @@ use super::*;
 pub const CAMPER: Rig = Rig {
     waist: vec3(0.0, 0.56, 0.0),
     neck: vec3(0.0, 1.10, 0.03),
-    eyes: vec3(0.092, 1.335, 0.185),
+    eyes: vec3(0.102, 1.325, 0.190),
     shoulder: vec3(0.265, 0.98, 0.0),
     arm: (0.25, 0.28),
     hip: vec3(0.125, 0.53, 0.0),
@@ -15,19 +15,22 @@ pub const CAMPER: Rig = Rig {
     tool: vec3(-0.265, 0.45, 0.0),
     sway: ("rucksack", BODY, vec3(0.0, 0.95, -0.22)),
     extra: ("pan", SWAY, vec3(0.35, 0.88, -0.40)),
-    mouth: vec3(0.0, 1.195, 0.22),
+    mouth: vec3(0.0, 1.190, 0.25),
     ear: vec3(0.215, 1.30, 0.02),
     crown: vec3(0.16, 1.52, 0.10),
     clear: 0.52,
     belly: 0.37,
     back: 0.58,
+    shut: 1.5,
+    jaw: 1.0,
 };
 
 pub fn camper() -> Mesh {
     let rig = &CAMPER;
     let mut m = Mesh::new();
     let skin = pal::SKIN_PEACH.mix(pal::BLUSH, 0.12);
-    let shirt = pal::WALL_CORAL;
+    // Dark enough that nobody takes it for skin.
+    let shirt = pal::WALL_CORAL.shade(0.74);
     let sand = pal::SOIL_SAND;
     let trunk = refine(
         &[
@@ -41,25 +44,17 @@ pub fn camper() -> Mesh {
         ],
         9,
     );
-    m.loft(&trunk, 14, cloth(shirt).joint(BODY), &|r, q| match r {
+    m.loft(&trunk, 14, felt(shirt).joint(BODY), &|r, q| match r {
         0..=2 => sand,
         _ if q % 3 == 0 => shirt.shade(0.85),
         _ => shirt,
     });
-    // Neckerchief with a knot.
+    // Neckerchief.
     band(
         &mut m,
         [1.06, 0.135, 0.13, 0.0, 0.02],
         0.06,
-        cloth(pal::PIPE_GAS).joint(BODY),
-    );
-    m.limb(
-        &[
-            (vec3(0.0, 1.05, 0.15), 0.035),
-            (vec3(0.03, 0.93, 0.22), 0.012),
-        ],
-        4,
-        cloth(pal::PIPE_GAS).joint(BODY),
+        paint(pal::PIPE_GAS).joint(BODY),
     );
 
     face(
@@ -67,21 +62,33 @@ pub fn camper() -> Mesh {
         rig,
         Face {
             middle: vec3(0.0, 1.30, 0.035),
-            r: vec3(0.185, 0.195, 0.180),
-            jowl: 0.20,
-            skew: 0.0,
+            r: vec3(0.180, 0.195, 0.180),
+            skull: Skull {
+                square: 0.35,
+                jaw: 0.10,
+                ..Skull::BALL
+            },
             skin,
-            blush: 0.8,
+            blush: 1.0,
             nose: &[
-                (vec3(0.0, 1.30, 0.19), 0.036),
-                (vec3(0.0, 1.265, 0.255), 0.052),
+                (vec3(0.0, 1.315, 0.19), 0.030),
+                (vec3(0.0, 1.268, 0.245), 0.044),
             ],
+            flat: 1.55,
+            ears: 1.0,
+            // Four summers without a mirror.
+            beard: Some((
+                vec3(0.0, 1.150, 0.095),
+                vec3(0.205, 0.150, 0.165),
+                fur(pal::HAIR_DARK).joint(HEAD),
+            )),
             mouth: Mouth {
-                half: 0.070,
-                tall: 0.026,
-                smile: 0.014,
-                lip: skin.mix(pal::BLUSH, 0.5),
-                teeth: &[(0.0, 0.040, 0.024, true)],
+                half: 0.045,
+                tall: 0.012,
+                smile: 0.004,
+                slant: 0.0,
+                lip: Some(skin.mix(pal::BLUSH, 0.5)),
+                teeth: &[],
             },
         },
     );
@@ -89,22 +96,20 @@ pub fn camper() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.070, 0.076],
-            pupil: 0.42,
-            look: vec2(0.0, 0.06),
-            cross: 0.10,
+            r: [0.034; 2],
+            ball: pal::EYE_DARK,
             lid: skin.mix(pal::BLUSH, 0.2),
-            open: 0.62,
-            bags: false,
+            open: [0.9; 2],
+            ..Eyes::ROUND
         },
     );
     let hair = fur(pal::HAIR_DARK).joint(HEAD);
     brows(
         &mut m,
-        vec3(0.092, 1.425, 0.205),
-        0.055,
-        0.017,
-        [-0.25, 0.3],
+        vec3(0.105, 1.392, 0.205),
+        0.056,
+        0.020,
+        [-0.22, 0.22],
         hair,
     );
     m.ball(
@@ -115,7 +120,7 @@ pub fn camper() -> Mesh {
         hair,
     );
     // Wide hat with a pinched top.
-    let felt = pal::ROOF_MOSS;
+    let green = pal::ROOF_MOSS;
     let from = m.vertices.len();
     let rim = |y: f32, r: f32| disc(y, r, 0.0, 0.03);
     m.loft(
@@ -132,11 +137,11 @@ pub fn camper() -> Mesh {
             rim(1.67, 0.0),
         ],
         14,
-        cloth(felt).joint(HEAD),
+        felt(green).joint(HEAD),
         &|r, _| match r {
             5 => pal::WOOD_DARK,
-            2 | 3 => felt.shade(0.8),
-            _ => felt,
+            2 | 3 => green.shade(0.8),
+            _ => green,
         },
     );
     m.bend_from(from, |p| {
@@ -169,7 +174,7 @@ pub fn camper() -> Mesh {
         cloth(canvas.shade(1.15)).joint(SWAY),
     );
     // The mat, with a spiral at each end.
-    let mat = cloth(pal::WALL_BUTTER).joint(SWAY);
+    let mat = paint(pal::WALL_BUTTER).joint(SWAY);
     let roll = |x: f32, r: f32| (vec3(x, 1.41, -0.42), r);
     m.limb(&[roll(-0.43, 0.105), roll(0.43, 0.105)], 10, mat);
     for sx in [-1.0f32, 1.0] {
@@ -190,7 +195,7 @@ pub fn camper() -> Mesh {
         m.limb(
             &[roll(sx * 0.24, 0.113), roll(sx * 0.29, 0.113)],
             9,
-            cloth(pal::WOOD_DARK).joint(SWAY),
+            paint(pal::WOOD_DARK).joint(SWAY),
         );
         // Straps over the shoulders.
         m.limb(
@@ -198,11 +203,11 @@ pub fn camper() -> Mesh {
                 (vec3(sx * 0.16, 0.98, -0.23), 0.030),
                 (vec3(sx * 0.165, 1.075, -0.06), 0.034),
                 (vec3(sx * 0.17, 1.00, 0.16), 0.034),
-                (vec3(sx * 0.18, 0.80, 0.27), 0.032),
-                (vec3(sx * 0.27, 0.62, 0.10), 0.028),
+                (vec3(sx * 0.185, 0.80, 0.245), 0.032),
+                (vec3(sx * 0.255, 0.63, 0.06), 0.028),
             ],
             4,
-            cloth(pal::WOOD_DARK).joint(BODY),
+            paint(pal::WOOD_DARK).joint(BODY),
         );
     }
     // Frying pan on a string.
@@ -227,17 +232,18 @@ pub fn camper() -> Mesh {
             sleeve: Sleeve {
                 r: (0.088, 0.078, 0.082),
                 long: 0.16,
-                cloth: cloth(shirt),
+                cloth: felt(shirt),
                 cuff: shirt.shade(0.8),
                 skin: paint(skin),
                 wrist: 0.046,
             },
             stripe: shirt,
             hand: 1.02,
+            curl: 0.9,
             leg: (0.070, 0.062),
             trousers: paint(skin),
             bands: [skin, skin, pal::DOOR_RED, sock],
-            shoe: cloth(sock),
+            shoe: felt(sock),
             sole: &[
                 (-0.10, 0.0, 0.05),
                 (-0.095, 0.050, 0.10),
@@ -253,7 +259,7 @@ pub fn camper() -> Mesh {
         rig,
         LEG,
         &[(0.345, 0.08), (0.34, 0.135), (0.37, 0.137), (0.56, 0.09)],
-        cloth(sand),
+        paint(sand),
         sand.shade(0.8),
     );
     // Sandals over the socks.

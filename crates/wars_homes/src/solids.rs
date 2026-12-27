@@ -37,12 +37,14 @@ pub struct Solid {
 #[must_use]
 pub fn solids(home: &Home, house: &House, plot: &Plot, owner: Owner) -> Vec<Solid> {
     let place = |at: Vec3| Vec3::from(plot.place(owner, at.to_array()));
-    let [west, back, east, front] = house.outline();
+    let ground = house.footprints();
     // Sills, frames and lamps stay so close to the wall that they are in nobody's way.
     let sticks_out = |s: &Solid| {
         let (lo, hi) = (s.middle - s.half, s.middle + s.half);
-        let out = (west - lo.x).max(hi.x - east).max(back - lo.z);
-        out.max(hi.z - front) > OUTSIDE
+        ground.iter().all(|[west, back, east, front]| {
+            let out = (west - lo.x).max(hi.x - east).max(back - lo.z);
+            out.max(hi.z - front) > OUTSIDE
+        })
     };
     let mut all = Vec::new();
     for f in &home.fittings {

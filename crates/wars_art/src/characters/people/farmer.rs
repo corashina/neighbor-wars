@@ -5,7 +5,7 @@ use super::*;
 pub const FARMER: Rig = Rig {
     waist: vec3(0.0, 0.66, 0.0),
     neck: vec3(0.0, 1.24, 0.04),
-    eyes: vec3(0.095, 1.480, 0.200),
+    eyes: vec3(0.066, 1.478, 0.194),
     shoulder: vec3(0.335, 1.11, 0.0),
     arm: (0.28, 0.30),
     hip: vec3(0.165, 0.62, 0.0),
@@ -15,12 +15,14 @@ pub const FARMER: Rig = Rig {
     tool: vec3(-0.335, 0.53, 0.0),
     sway: ("hen", HEAD, vec3(0.02, 1.76, 0.02)),
     extra: ("brows", HEAD, vec3(0.0, 1.565, 0.2)),
-    mouth: vec3(0.0, 1.290, 0.24),
+    mouth: vec3(0.0, 1.290, 0.211),
     ear: vec3(0.235, 1.43, 0.02),
     crown: vec3(0.20, 1.64, 0.12),
     clear: 0.50,
     belly: 0.44,
     back: 0.29,
+    shut: 1.6,
+    jaw: SHUT_JAW,
 };
 
 pub fn farmer() -> Mesh {
@@ -82,7 +84,7 @@ pub fn farmer() -> Mesh {
         Vec3::NEG_Z,
         (1, 4),
         (0.010, 0.0),
-        cloth(pal::HAY).joint(BODY),
+        felt(pal::HAY).joint(BODY),
         &|p| vec2(p.x + 0.8 * p.y, p.y - 0.7 * p.x) * 0.055,
     );
 
@@ -90,22 +92,27 @@ pub fn farmer() -> Mesh {
         &mut m,
         rig,
         Face {
-            middle: vec3(0.0, 1.44, 0.035),
-            r: vec3(0.195, 0.210, 0.190),
-            jowl: 0.28,
-            skew: 0.0,
+            middle: vec3(0.0, 1.43, 0.035),
+            r: vec3(0.192, 0.210, 0.185),
+            // A bucket upside down.
+            skull: Skull {
+                square: 0.55,
+                crown: -0.12,
+                jaw: 0.26,
+                ..Skull::BALL
+            },
             skin,
             blush: 1.0,
             nose: &[
-                (vec3(0.0, 1.44, 0.21), 0.046),
-                (vec3(0.0, 1.395, 0.275), 0.066),
+                (vec3(0.0, 1.43, 0.22), 0.050),
+                (vec3(0.0, 1.395, 0.285), 0.068),
             ],
+            flat: 1.2,
+            ears: 1.35,
+            beard: None,
             mouth: Mouth {
                 half: 0.060,
-                tall: 0.024,
-                smile: 0.0,
-                lip: skin.mix(pal::BLUSH, 0.6),
-                teeth: &[],
+                ..Mouth::LINE
             },
         },
     );
@@ -113,22 +120,22 @@ pub fn farmer() -> Mesh {
         &mut m,
         rig,
         Eyes {
-            r: [0.064, 0.070],
-            pupil: 0.48,
-            look: vec2(0.0, 0.02),
-            cross: 0.10,
+            r: [0.046, 0.050],
+            pupil: 0.46,
+            look: vec2(0.0, 0.05),
+            cross: 0.12,
             lid: skin.mix(pal::BLUSH, 0.25),
-            open: 0.50,
-            bags: true,
+            open: [1.05; 2],
+            ..Eyes::ROUND
         },
     );
     let grey = fur(pal::HAIR_GREY);
     brows(
         &mut m,
-        vec3(0.10, 1.568, 0.215),
-        0.070,
+        vec3(0.088, 1.548, 0.212),
+        0.066,
         0.026,
-        [0.15, -0.3],
+        [-0.38, 0.38],
         grey.joint(EXTRA),
     );
     m.ball(
@@ -193,13 +200,14 @@ pub fn farmer() -> Mesh {
             sleeve: Sleeve {
                 r: (0.112, 0.100, 0.108),
                 long: 0.20,
-                cloth: cloth(shirt),
+                cloth: felt(shirt),
                 cuff: shirt.shade(0.78),
                 skin: paint(skin),
                 wrist: 0.062,
             },
             stripe: shirt,
-            hand: 1.18,
+            hand: 1.25,
+            curl: 0.45,
             leg: (0.145, 0.110),
             trousers: cloth(denim),
             bands: [denim; 4],

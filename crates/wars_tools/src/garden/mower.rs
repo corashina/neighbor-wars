@@ -34,9 +34,10 @@ const BACKS: f32 = 0.8;
 const BLOWS: u32 = 3;
 /// It weaves this far to each side, in radians.
 const WEAVES: f32 = 0.05;
-/// Longest drive in seconds, and how far from the middle of the plot it gets, as x and z in metres.
+/// Longest drive in seconds, how far from the side of the plot it turns off, and how far from the fence
+/// it gets, in metres.
 const LONGEST: f32 = 18.0;
-const EDGE: [f32; 2] = [10.5, 20.5];
+const EDGE: [f32; 2] = [1.5, 20.5];
 /// It does not run into its owner in this time, in seconds.
 const LEAVES: f32 = 1.5;
 /// How far the warning looks ahead, in metres, and in every how many steps.
@@ -168,7 +169,7 @@ impl Drive {
             return true;
         }
         self.at += ahead * self.speed * STEP;
-        self.at.x.abs() < EDGE[0] && self.at.z.abs() < EDGE[1]
+        self.at.x.abs() < cx.world.edge() - EDGE[0] && self.at.z.abs() < EDGE[1]
     }
 
     /// A machine of the side that it drives against, if it runs into one now.

@@ -1,7 +1,7 @@
 //! Turns the short house descriptions into the boxes the game builds.
 
 use crate::{
-    model::{Axis, Chimney, House, Rules},
+    model::{Axis, Block, Chimney, House, Rules},
     plan,
 };
 
@@ -119,24 +119,64 @@ impl House {
         blocks.chain(chimneys).collect()
     }
 
-    /// The box around all of [`House::footprints`].
+    /// The house as it stands in this fight, counted from 1.
+    pub(crate) fn at_fight(&self, fight: usize) -> Self {
+        let mut house = self.clone();
+        house.blocks.retain(|b| b.since <= fight);
+        house
+    }
+
+    /// The house itself, without its annexes.
+    #[must_use]
+    pub fn main(&self) -> &Block {
+        &self.blocks[0]
+    }
+
+    /// The block that a room or a part belongs to. A chimney belongs to the house itself.
+    #[must_use]
+    pub fn block_of(&self, id: &str) -> &Block {
+        let block = id.split('.').next();
+        let found = self.blocks.iter().find(|b| Some(b.id.as_str()) == block);
+        found.unwrap_or(self.main())
+    }
+
+    /// The box around the house itself and its chimneys, without the annexes.
     #[must_use]
     pub fn outline(&self) -> [f32; 4] {
-        let start = [
-            f32::INFINITY,
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-        ];
-        self.footprints().iter().fold(start, |all, one| {
-            [
-                all[0].min(one[0]),
-                all[1].min(one[1]),
-                all[2].max(one[2]),
-                all[3].max(one[3]),
-            ]
-        })
+        around(
+            self.footprints()
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, one)| {
+                    let annex = (1..self.blocks.len()).contains(&i);
+                    (!annex).then_some(one)
+                }),
+        )
     }
+
+    /// The box around all of [`House::footprints`].
+    #[must_use]
+    pub fn whole_outline(&self) -> [f32; 4] {
+        around(self.footprints())
+    }
+}
+
+/// The box around some rectangles.
+fn around(all: impl IntoIterator<Item = [f32; 4]>) -> [f32; 4] {
+    let start = [
+        f32::INFINITY,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+        f32::NEG_INFINITY,
+    ];
+    all.into_iter().fold(start, |all, one| {
+        [
+            all[0].min(one[0]),
+            all[1].min(one[1]),
+            all[2].max(one[2]),
+            all[3].max(one[3]),
+        ]
+    })
 }
 
 pub(crate) fn snap(value: f32) -> f32 {

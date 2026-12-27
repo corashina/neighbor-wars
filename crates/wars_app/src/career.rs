@@ -22,22 +22,23 @@ pub fn shop(campaign: &Campaign) -> Shop {
 #[must_use]
 pub fn house_cards(campaign: &Campaign, progress: &Progress) -> Vec<HouseCard> {
     let mut open = true;
-    (1..)
-        .zip(&campaign.houses)
-        .map(|(size, house)| {
+    let houses = campaign.houses.iter();
+    houses
+        .map(|house| {
             let neighbour = campaign.neighbour(&house.id).cloned();
-            let (who, hint, favourite) =
-                neighbour.map_or_else(Default::default, |n| (n.who, n.hint, n.favourite));
+            let (who, quarrel, says, favourite) = neighbour.map_or_else(Default::default, |n| {
+                (n.who, n.quarrel, n.says, n.favourite)
+            });
             let goods = campaign.stock.goods.iter().find(|one| one.id == favourite);
             let share = campaign.rules.win_share;
             let card = HouseCard {
                 id: house.id.clone(),
                 name: house.name.clone(),
                 who,
-                hint,
+                quarrel,
+                says,
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 prize: pay(campaign, progress, house, share, 0, true).prize,
-                size,
                 locked: !open,
             };
             open = progress.house(&house.id).is_some_and(|past| past.completed);

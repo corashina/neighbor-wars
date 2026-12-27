@@ -1,6 +1,5 @@
 //! Shoots holes in the wall of a house and nails planks over them.
 
-use wars_levels::PartKind;
 use wars_sim::{Hole, Intent, Owner, Sim, Vector};
 
 fn cottage() -> Sim {
@@ -76,10 +75,10 @@ fn planks_close_a_hole_and_hold() {
     assert!(patched(&sim) < before);
     let (mut lost, mut all) = (0.0, 0.0);
     for (i, piece) in sim.pieces().iter().enumerate() {
-        if piece.owner == Owner::Neighbour && piece.kind != PartKind::Footing {
-            all += piece.mass;
+        if piece.owner == Owner::Neighbour {
+            all += piece.worth();
             if planks[i] || !sim.piece_stands(i) {
-                lost += piece.mass;
+                lost += piece.worth();
             }
         }
     }

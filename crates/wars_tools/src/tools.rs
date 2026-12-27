@@ -72,6 +72,26 @@ pub trait World {
         None
     }
 
+    /// The ground below the buildings on this side, as the lowest and highest corner of each room.
+    fn grounds(&self, side: Owner) -> Vec<(Vec3, Vec3)> {
+        let (low, high) = (Vec3::new(-5.0, 0.0, 8.0), Vec3::new(5.0, 0.0, 16.0));
+        vec![match side {
+            Owner::You => (low, high),
+            Owner::Neighbour => (-high, -low),
+        }]
+    }
+
+    /// From the middle of the plot to its sides, in metres.
+    fn edge(&self) -> f32 {
+        12.0
+    }
+
+    /// How far the buildings on this side reach from the middle of the plot along x, in metres.
+    fn width(&self, side: Owner) -> f32 {
+        let grounds = self.grounds(side).into_iter();
+        grounds.fold(0.0, |far, (low, high)| far.max(-low.x).max(high.x))
+    }
+
     /// Everything in the air now. What has come to rest does not count.
     fn flying(&self) -> Vec<Flyer> {
         Vec::new()

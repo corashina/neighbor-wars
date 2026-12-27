@@ -1,65 +1,13 @@
-/* Tools on the menus: tiles, one tool close up at the right, and the row of what comes along at the
-   bottom, in the same order as in the fight. */
-.wars-ui .with-close-up { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 20em; gap: 1.2em; }
-.wars-ui .with-close-up > .scroller { margin-bottom: 0; padding-bottom: .5em; }
-.wars-ui .legend { display: flex; flex-wrap: wrap; gap: .2em 1.1em; font-size: .9em; color: var(--on-panel-quiet); }
-.wars-ui .legend span { display: flex; align-items: center; gap: .35em; }
-.wars-ui .legend .role { width: 1.2em; height: 1.2em; }
+/* What a tool is for, on the menus and during a fight */
 .wars-ui .role .attack { fill: var(--accent); }
 .wars-ui .role .defence { fill: var(--water); }
 .wars-ui .role .support { fill: var(--theirs); }
-
-.wars-ui .tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .6em; }
-.wars-ui .tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15em; min-width: 0; min-height: 6.4em; padding: .5em .3em .45em; background: var(--paper); color: var(--ink); border: 0; border-radius: var(--radius); line-height: 1.12; }
-.wars-ui .tile > .icon { width: 2.8em; height: 2.8em; }
-.wars-ui .tile > .role { position: absolute; top: .3em; right: .3em; width: 1.15em; height: 1.15em; }
-.wars-ui .tile .name { display: grid; place-content: center; flex: 1; min-height: 2.24em; font-size: .84em; font-weight: 600; overflow-wrap: anywhere; hyphens: manual; }
-.wars-ui .tile .foot { display: flex; align-items: center; gap: .3em; min-height: 1.35em; font-size: .88em; font-weight: 700; }
-.wars-ui .tile .foot .icon { width: 1.15em; height: 1.15em; }
-.wars-ui .tile kbd { position: absolute; top: .1em; left: .35em; font: inherit; font-size: .85em; font-weight: 700; }
-.wars-ui .tile[data-state=poor] .foot { color: var(--quiet); font-weight: 600; }
-.wars-ui .tile:is([data-state=locked], [data-state=no-room]) { background: var(--locked); }
-.wars-ui .tile:is([data-state=locked], [data-state=no-room]) > .icon { opacity: .45; }
-.wars-ui .tile[aria-current] { box-shadow: 0 0 0 .22em var(--yellow); }
-.wars-ui .tile[aria-current]:focus { box-shadow: 0 0 0 .22em var(--yellow); outline-offset: .28em; }
-/* The tool itself and each improvement. The filled ones are the player's. */
-.wars-ui .pips { display: flex; gap: .25em; }
-.wars-ui .pip { width: 1em; height: .45em; border: .08em solid var(--quiet); border-radius: .2em; }
-.wars-ui .pip.on { background: var(--hand-line); border-color: var(--hand-line); }
-
-.wars-ui .close-up { display: flex; flex-direction: column; gap: .5em; min-height: 0; margin-block: .5em; padding: .7em .7em .8em; background: var(--paper); color: var(--ink); border-radius: var(--radius); overflow: hidden; }
-.wars-ui .close-up .words { flex: 1 1 auto; min-height: 2.6em; margin-inline: .4em; }
 .wars-ui .words { display: flex; flex-direction: column; align-items: flex-start; gap: .5em; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .wars-ui .words > * { flex: none; }
-.wars-ui .ground { display: grid; place-items: center; background: var(--hand); border-radius: var(--radius-small); }
-.wars-ui .close-up .ground { flex: 1 1 5em; min-height: 5em; max-height: 15em; }
-.wars-ui .close-up .ground { position: relative; }
-.wars-ui .close-up .ground .icon { position: absolute; inset: 9%; width: 82%; height: 82%; }
-.wars-ui .close-up h2 { font-size: 1.35em; margin: .2em .3em 0; }
 .wars-ui .what-for { display: flex; align-items: center; gap: .4em; color: var(--quiet); font-weight: 600; }
 .wars-ui .what-for:empty { display: none; }
 .wars-ui .what-for .role { width: 1.2em; height: 1.2em; }
 .wars-ui .how { font-weight: 600; }
-.wars-ui .close-up .level { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .6em; color: var(--quiet); }
-.wars-ui .close-up .improves { padding: .35em .7em .4em; background: var(--hand); border-radius: var(--radius-small); font-weight: 600; }
-.wars-ui .go { flex: none; display: flex; align-items: center; justify-content: center; gap: .5em; margin-top: auto; padding: .55em .8em .6em; font-size: 1.05em; }
-.wars-ui .go .icon { width: 1.4em; height: 1.4em; }
-.wars-ui .go[aria-disabled] { background: none; color: var(--quiet); border-color: transparent; box-shadow: inset 0 0 0 .07em var(--rule); }
-.wars-ui .bought .ground { animation: pop-a .3s ease-out; }
-
-/* Before a fight: the neighbour, and below what stays at home */
-.wars-ui .camp { min-height: 100%; display: flex; flex-direction: column; gap: .6em; }
-.wars-ui .neighbour { flex: 1 1 12em; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.6em; padding: .7em; background: var(--paper); color: var(--ink); border-radius: var(--radius); }
-.wars-ui .neighbour .picture { position: relative; min-height: 9em; background: linear-gradient(var(--sky) 80%, var(--grass) 0); border-radius: var(--radius-small); overflow: hidden; }
-.wars-ui .neighbour .scene { position: absolute; inset: auto 0 9%; width: 100%; height: 86%; }
-.wars-ui .neighbour .says { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: .5em; padding-right: .6em; }
-.wars-ui .neighbour h2 { font-size: 1.7em; }
-.wars-ui .neighbour .quiet { margin-top: -.4em; color: var(--quiet); }
-.wars-ui .neighbour :is(.loves, .win) { display: flex; align-items: center; gap: .5em; font-weight: 600; }
-.wars-ui .neighbour .loves { padding: .2em .8em .25em .5em; background: var(--chosen); border-radius: var(--radius-small); }
-.wars-ui .neighbour .loves .icon { width: 1.7em; height: 1.7em; }
-.wars-ui .neighbour .win .icon { width: 1.4em; height: 1.4em; }
-
 /* The sky and the place in free play. Each button is a small picture of what it chooses. */
 .wars-ui .pictures { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
 .wars-ui .pictures + .pictures { margin-top: .15em; }
@@ -89,17 +37,6 @@
 .wars-ui .one[data-place=town] { background: radial-gradient(circle at 50% 32%, #fbefd5 .13em, transparent .17em), conic-gradient(from 160deg at 50% 0, #2e8c93 40deg, transparent 0) 50% 0 / 100% 22% no-repeat, linear-gradient(#e9b950, #e9b950) 50% 100% / 17% 80% no-repeat, linear-gradient(#b9593f, #b9593f) 0 100% / 30% 62% no-repeat, linear-gradient(#c9819a, #c9819a) 100% 100% / 32% 70% no-repeat, linear-gradient(#8cc4e6, #dbe9ee); }
 .wars-ui .one[data-place=lake] { background: radial-gradient(ellipse at 50% 100%, #3f9fd0 58%, #d9c48e 60% 66%, transparent 67%) 0 100% / 100% 52% no-repeat, radial-gradient(circle at 22% 42%, #3f8f4c .34em, transparent .38em), radial-gradient(circle at 80% 38%, #57a84c .4em, transparent .44em), linear-gradient(#7fc0ea, #d8ecf0 46%, #7fb455 47%); }
 
-/* What comes along: ten places, the family, and the way into the fight */
-.wars-ui .luggage { flex: none; display: grid; grid-template: "head head" auto "packed start" auto / minmax(0, 1fr) auto; align-items: center; gap: .45em 1.2em; }
-.wars-ui .luggage .head { grid-area: head; display: flex; align-items: baseline; gap: .7em; }
-.wars-ui .luggage .taken { color: var(--on-panel-quiet); }
-.wars-ui .packed { grid-area: packed; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 6.2em); gap: .4em; }
-.wars-ui .packed .tile { background: var(--hand); min-height: 6em; }
-.wars-ui .packed .relative { background: var(--family); }
-.wars-ui .packed :not(.relative) + .relative { margin-left: .5em; }
-.wars-ui .slot { border: .09em dashed var(--on-panel-quiet); border-radius: var(--radius); opacity: .6; min-height: 6em; }
-.wars-ui .ways { grid-area: start; display: flex; align-items: center; gap: .7em; }
-.wars-ui .ways > .main { padding: .75em 1.5em .8em; font-size: 1.1em; }
 
 /* During a fight: the row stays where it is, and a card above it explains one tool. */
 .wars-ui.tools-open .fight :is(.lower, .hints, .prompt, .aim, .bearing, .praise) { visibility: hidden; }
@@ -119,68 +56,33 @@
 .wars-ui .about-tool .sign { white-space: nowrap; }
 .wars-ui .about-tool .state[data-trouble] { color: var(--accent); }
 /* In free play the tools without a key stand beside the card. */
-.wars-ui .sheet-of-tools:has(.tiles) .about-tool { flex: none; width: 17em; grid-template: minmax(0, 9em) minmax(0, auto) / 100%; }
+.wars-ui .sheet-of-tools:has(.things) .about-tool { flex: none; width: 17em; grid-template: minmax(0, 9em) minmax(0, auto) / 100%; }
 .wars-ui .sheet-of-tools .scroller { flex: 0 1 auto; margin: 0; }
-.wars-ui .sheet-of-tools .tiles { grid-template-columns: repeat(6, minmax(0, 6em)); gap: .4em; }
-.wars-ui .sheet-of-tools .tile { min-height: 5.2em; padding: .4em .1em .3em; }
+.wars-ui .sheet-of-tools .things { grid-template-columns: repeat(6, minmax(0, 6em)); gap: .4em; }
+.wars-ui .sheet-of-tools .thing { min-height: 5.2em; padding: .4em .1em .3em; }
 .wars-ui .sheet-of-tools .name { font-size: .8em; }
-.wars-ui .sheet-of-tools .tile > .icon:not(.role) { width: 2.3em; height: 2.3em; }
-.wars-ui .sheet-of-tools .tile > .role { width: 1.05em; height: 1.05em; }
-.wars-ui .sheet-of-tools .tile[data-trouble] > .icon { opacity: .45; }
-.wars-ui .sheet-of-tools .tile[data-in-use] { background: var(--yellow); }
+.wars-ui .sheet-of-tools .thing > .icon:not(.role) { width: 2.3em; height: 2.3em; }
+.wars-ui .sheet-of-tools .thing > .role { width: 1.05em; height: 1.05em; }
+.wars-ui .sheet-of-tools .thing[data-trouble] > .icon { opacity: .45; }
+.wars-ui .sheet-of-tools .thing[data-in-use] { background: var(--yellow); }
+.wars-ui .about-tool .ground { display: grid; place-items: center; background: var(--hand); border-radius: var(--radius-small); }
+.wars-ui .things { display: grid; }
+.wars-ui .thing { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15em; min-width: 0; background: var(--paper); color: var(--ink); border: 0; border-radius: var(--radius); line-height: 1.12; }
+.wars-ui .thing > .role { position: absolute; top: .3em; right: .3em; }
+.wars-ui .thing .name { display: grid; place-content: center; flex: 1; min-height: 2.24em; font-weight: 600; overflow-wrap: anywhere; hyphens: manual; }
 
 /* The corners of the display stand above the row here. */
 @container (max-width: 66em) {
   .wars-ui .tools-window .lower { grid-template-rows: auto minmax(0, 1fr); }
 }
-/* Narrower: the goods get smaller, then the close-up goes below them. */
-@container (max-width: 72em) {
-  .wars-ui .with-close-up { grid-template-columns: minmax(0, 1fr) 17em; gap: .9em; }
-  .wars-ui .with-close-up .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .wars-ui .luggage { grid-template: "head start" auto "packed packed" auto / minmax(0, 1fr) auto; }
-  .wars-ui .tile { padding-inline: .1em; }
-  .wars-ui .tile .name { font-size: .78em; }
-  .wars-ui .packed .tile .name { font-size: .74em; }
-  .wars-ui .ways > .main { padding: .45em 1.2em .5em; }
-}
 @container (max-width: 56em) {
-  .wars-ui .with-close-up .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .wars-ui .neighbour { gap: 1em; }
-  .wars-ui .packed .tile .name { display: none; }
-  .wars-ui .packed :is(.tile, .slot) { min-height: 3.6em; }
-  .wars-ui .packed .tile > .icon:not(.role) { width: min(2.6em, 70%); height: auto; aspect-ratio: 1; }
-  .wars-ui .packed .tile > .role { width: 1em; top: .2em; right: .2em; }
-  .wars-ui .sheet-of-tools .tiles { grid-template-columns: repeat(4, minmax(0, 6em)); }
+  .wars-ui .sheet-of-tools .things { grid-template-columns: repeat(4, minmax(0, 6em)); }
   .wars-ui .sheet-of-tools .name { font-size: .7em; }
 }
-/* Lower: pictures shrink before words do. */
-@container (max-height: 40em) {
-  .wars-ui .close-up .ground { flex-basis: 3em; min-height: 3em; }
-  .wars-ui .tile { min-height: 5.4em; }
-  .wars-ui .with-close-up .tile > .icon:not(.role) { width: 2.3em; height: 2.3em; }
+@container (max-height: 30em) {
+  .wars-ui .about-tool, .wars-ui .sheet-of-tools:has(.things) .about-tool { min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .wars-ui .about-tool .ground { display: none; }
 }
 @container (max-height: 27em) {
   .wars-ui .tools-window { padding: 2.6em .5em .5em; }
-  /* Before a fight, everything about the tool and the neighbour scrolls together. */
-  .wars-ui .meet .with-close-up { overflow: auto; grid-template-rows: max-content; align-items: start; scrollbar-width: thin; }
-  .wars-ui .meet :is(.scroller, .close-up, .words) { overflow: visible; }
-  .wars-ui .meet .words { order: 1; }
-}
-@container (max-height: 30em) {
-  .wars-ui .close-up .ground { display: none; }
-  .wars-ui .neighbour .hint, .wars-ui .neighbour .win { display: none; }
-  .wars-ui .neighbour { flex-basis: 6em; }
-  .wars-ui .neighbour .picture { min-height: 5em; }
-  .wars-ui .luggage { gap: .3em 1em; }
-  .wars-ui .packed .tile .name { display: none; }
-  .wars-ui .packed :is(.tile, .slot) { min-height: 3.4em; }
-  .wars-ui .packed .tile > .icon:not(.role) { width: min(2.3em, 66%); height: auto; aspect-ratio: 1; }
-  .wars-ui .about-tool, .wars-ui .sheet-of-tools:has(.tiles) .about-tool { min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-  .wars-ui .about-tool .ground { display: none; }
-}
-@container (max-width: 44em) {
-  .wars-ui .with-close-up { grid-template-columns: minmax(0, 1fr) 14em; }
-  .wars-ui .with-close-up .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .wars-ui .packed { gap: .25em; }
-  .wars-ui .packed .tile > .role { display: none; }
 }

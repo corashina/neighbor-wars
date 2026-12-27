@@ -37,6 +37,7 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 | Limit | Value |
 |---|---|
 | Download, compressed | 3,000 KB |
+| Of that, pictures and letters of the menus | 1,150 KB |
 | First frame at 25 Mbit/s | 3 s |
 | Loading the largest house | 3 s |
 | Starting the next house of the street, after a moment in the menu | 0.3 s |
@@ -49,6 +50,17 @@ The rule tests of a large crate are one program, `tests/rules`, because 41 small
 `npx playwright install firefox webkit`. On Linux without a screen, put `xvfb-run` in front.
 
 The speed tests run without a graphics card, so they do not measure drawing speed. The work per frame is processor time, without the time that other programs take. The average is the strict limit: a fight needs about 1.35 ms. GitHub's machines differ a lot in speed, so the test times a small calculation of its own beside the fight and corrects the average by it. In 56 runs on GitHub the corrected average was at most 1.78 ms. If it goes over the limit, make the change cheaper, or save the time elsewhere. Check the real speed on a real PC.
+
+## Pictures in the menus
+
+The scenes, houses, people, tools and wooden boards in the menus are pictures that the game draws itself. They are stored in `crates/wars_app/web/pictures`. Draw them again after a change to how something looks:
+
+```sh
+cargo xtask pictures                  # all of them, in a few minutes
+cargo xtask pictures bungalow,laser   # only what has these names
+```
+
+This needs Chrome or Chromium. What each picture shows is in `crates/wars_art_viewer/src/pictures.rs`, and size and quality are in `xtask/avif`.
 
 ## Layout
 
@@ -67,7 +79,7 @@ The speed tests run without a graphics card, so they do not measure drawing spee
 | `crates/*_viewer` | Pages to look at or listen to one part. Not in the game |
 | `xtask` | The `cargo xtask` commands |
 | `tests/web` | Browser and speed tests |
-| `.claude` | Twelve Claude subagents, one per role, and the ready-made skills they load |
+| `.claude` | Claude subagents, one per role, and the ready-made skills they load |
 
 ## Add a crate
 
@@ -91,3 +103,7 @@ workspace = true
   `cargo xtask web wars_<name>`.
 - Unsafe code is refused by default. A module that needs it, for example for WebGL, starts with
   `#![expect(unsafe_code, reason = "...")]`.
+
+## Rights
+
+All rights reserved. You may read the code here, but not copy, change or publish it without permission. This does not cover what others made: the skills in `.claude/skills` (see `.claude/third-party/README.md`), the fonts in `crates/wars_app/web/fonts` and the Rust libraries keep their own licences.

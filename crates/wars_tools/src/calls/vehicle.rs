@@ -6,11 +6,11 @@
 use glam::Vec3;
 use wars_core::Owner;
 
-use crate::{Item, Load, STEP, Solid, over};
+use crate::{Item, Load, STEP, Solid, gadget::Context, over};
 
-/// The lanes are this far from the middle of the plot along x, by [`Owner::index`]. The inner one
-/// is just outside the side fence. The neighbour's vehicles use it, where you can hit them easily.
-const LANES: [f32; 2] = [16.8, 14.0];
+/// The lanes are this far outside the plot, by [`Owner::index`]. The inner one is just outside the
+/// side fence. The neighbour's vehicles use it, where you can hit them easily.
+const LANES: [f32; 2] = [4.8, 2.0];
 /// They come from this far away, and leave as far, in metres.
 const FAR: f32 = 45.0;
 const LEAVES: f32 = 6.0;
@@ -64,13 +64,13 @@ pub(super) struct Lane {
 
 impl Lane {
     /// The one on the side of the marked place.
-    pub(super) fn new(caller: Owner, mark: Vec3, traffic: &[Vehicle]) -> Self {
+    pub(super) fn new(caller: Owner, mark: Vec3, cx: &Context) -> Self {
         let side = if mark.x < 0.0 { -1.0 } else { 1.0 };
-        let x = side * LANES[caller.index()];
+        let x = side * (cx.world.edge() + LANES[caller.index()]);
         Self {
             x,
             way: -caller.sign(),
-            ahead: traffic.iter().copied().find(|other| other.is_in(x)),
+            ahead: cx.traffic.iter().copied().find(|other| other.is_in(x)),
         }
     }
 

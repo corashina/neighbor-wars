@@ -1,10 +1,11 @@
 //! What the player takes along before a fight, and the window that explains the tools during one. In
 //! both, the tools stand in one row at the bottom, in the order of their keys.
 
+use super::album::{self, Kind, photo};
 use super::build::{Control, Controls, add, add_text, mark_chosen};
 use super::fight::Place;
 use super::goods::{self, CloseUp};
-use super::menus::{Content, Drawn, panel, scroller, top_row};
+use super::menus::{Content, Drawn, panel, prize, scroller, top_row};
 use super::pictures;
 use crate::arsenal::{Arsenal, Cell, CellState};
 use crate::controls::GameAction;
@@ -13,7 +14,10 @@ use crate::text::{self, arsenal as words, button, family as family_words};
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 
-/// Before a fight: who lives there, and the choice of tools.
+/// So many tools at home still have room for their names.
+const FEW: usize = 8;
+
+/// Before a fight: you stand on your lawn with your tools, and the neighbour waits behind the fence.
 pub(super) fn meet(
     parent: &Element,
     number: usize,
@@ -23,7 +27,10 @@ pub(super) fn meet(
     let Some(house) = content.player().houses.get(number) else {
         return Ok(());
     };
-    let page = panel(parent, "board meet", words::READY)?;
+    let page = panel(parent, "page ready", words::READY)?;
+    album::view(&page, Kind::House, &house.id)?;
+    album::view(&page, Kind::Scene, album::LAWN)?;
+    photo(&page, "you", Kind::Person, album::YOU_READY)?;
     top_row(&page, words::READY, "", content, controls)?;
 
     let (progress, shop) = (content.progress(), content.shop());
@@ -36,33 +43,38 @@ pub(super) fn meet(
         .unwrap_or(0);
     let is_chosen = |cell: &Cell| arsenal.before().nth(chosen) == Some(cell);
 
-    let body = add(&page, "div", "with-close-up")?;
-    let left = scroller(&body, "camp")?;
-    neighbour(&left, house, content)?;
-    if content.is_free() {
-        surroundings(&left, &house.id, content, controls)?;
-    }
+    let body = add(&page, "div", "scroller stage")?;
+    neighbour(&body, house, content, controls)?;
     let first = controls.list.len();
-    if !(arsenal.others.is_empty() && arsenal.home.is_empty()) {
+    let at_home = arsenal.others.len() + arsenal.home.len();
+    if at_home > 0 {
         let title = if content.is_free() {
             words::ALSO
         } else {
             words::AT_HOME
         };
-        add_text(&left, "h2", "", title)?;
-        let tiles = add(&left, "div", "tiles")?;
+        let many = at_home > FEW;
+        if many {
+            page.class_list().add_1("many")?;
+        }
+        let home = add(&body, "div", "at-home")?;
+        add_text(&home, "h2", "", title)?;
+        let tiles = add(&home, "div", "tiles")?;
         for cell in arsenal.others.iter().chain(&arsenal.home) {
-            tile(&tiles, cell, is_chosen(cell), content, controls)?;
+            let tile = tile(&tiles, cell, is_chosen(cell), content, controls)?;
+            if many {
+                tile.set_attribute("title", &cell.name)?;
+            }
         }
     }
 
-    let bottom = add(&page, "footer", "luggage")?;
-    let head = add(&bottom, "div", "head")?;
+    let along = add(&body, "div", "along")?;
+    let head = add(&along, "div", "head")?;
     add_text(&head, "h2", "", words::ALONG)?;
     let taken = shop.packed(progress).count();
     let taken = words::places(taken, shop.places(), content.is_free());
     add_text(&head, "p", "taken", &taken)?.set_attribute("role", "status")?;
-    let row = add(&bottom, "div", "packed")?;
+    let row = add(&along, "div", "packed")?;
     for cell in &arsenal.row {
         tile(&row, cell, is_chosen(cell), content, controls)?;
     }
@@ -81,15 +93,24 @@ pub(super) fn meet(
         Some(cell) => chosen_tool(&body, cell, content, controls)?,
         None => no_tools(&body, content)?,
     }
-    let ways = add(&bottom, "div", "ways")?;
+    let ways = add(&page, "footer", "ways")?;
     let start = Command::Start(house.id.clone());
-    if shop.first_choice(progress) {
-        controls.button(&ways, "sign", button::FIGHT, start)?;
-        controls.first = controls.list.len();
-        controls.button(&ways, "sign main", words::CHOOSE, Command::OpenShop)?;
+    let choice = shop.first_choice(progress);
+    if choice {
+        page.class_list().add_1("choice")?;
     } else {
         controls.first = controls.list.len();
-        controls.button(&ways, "sign main", button::FIGHT, start)?;
+    }
+    let class = if choice { "button" } else { "button main" };
+    let start = controls.button(&ways, class, "", start)?;
+    add_text(&start, "b", "", button::FIGHT)?;
+    if !content.is_free() {
+        prize(&start, house)?;
+    }
+    if choice {
+        controls.first = controls.list.len();
+        let choose = controls.button(&ways, "button main", "", Command::OpenShop)?;
+        add_text(&choose, "b", "", words::CHOOSE)?;
     }
     Ok(())
 }
@@ -161,23 +182,23 @@ fn surroundings(
     places.draw(parent, controls)
 }
 
-fn neighbour(parent: &Element, house: &HouseCard, content: &Content) -> Drawn {
-    let card = add(parent, "div", "neighbour")?;
-    let picture = add(&card, "div", "picture")?;
-    pictures::house(&picture, "scene", house.size)?;
-    let says = add(&card, "div", "says")?;
+/// Who waits behind the fence. In free play you also choose the sky and the place there.
+fn neighbour(
+    parent: &Element,
+    house: &HouseCard,
+    content: &Content,
+    controls: &mut Controls,
+) -> Drawn {
+    let says = add(parent, "div", "paper who")?;
     add_text(&says, "h2", "", &house.who)?;
-    add_text(&says, "p", "quiet", &house.name)?;
-    add_text(&says, "p", "hint", &text::hint(&house.hint))?;
+    add_text(&says, "p", "quote", &text::says(&house.says))?;
     if let Some((id, name)) = &house.favourite {
         let line = add(&says, "p", "loves")?;
-        pictures::icon(&line, "icon", goods::icon(id))?;
+        goods::picture(&line, id, content.photos)?;
         add_text(&line, "span", "", &text::favourite(name))?;
     }
-    if !content.is_free() {
-        let line = add(&says, "p", "win")?;
-        pictures::icon(&line, "icon", pictures::COIN)?;
-        add_text(&line, "span", "", &text::win(house.prize))?;
+    if content.is_free() {
+        surroundings(&says, &house.id, content, controls)?;
     }
     Ok(())
 }
@@ -191,7 +212,7 @@ fn tile(
     content: &Content,
     controls: &mut Controls,
 ) -> Result<Element, JsValue> {
-    let tile = goods::tile(parent, &cell.id, &cell.name, cell.role)?;
+    let tile = goods::tile(parent, &cell.id, &cell.name, cell.role, content.photos)?;
     tile.set_attribute("aria-label", &words::cell(cell))?;
     mark_chosen(&tile, chosen)?;
     let state = match cell.state {
@@ -218,8 +239,9 @@ fn tile(
 }
 
 fn chosen_tool(parent: &Element, cell: &Cell, content: &Content, controls: &mut Controls) -> Drawn {
+    let kind = cell.role.zip(cell.kind);
     let CloseUp { card, words } =
-        goods::close_up(parent, &cell.id, &cell.name, cell.role.zip(cell.kind))?;
+        goods::close_up(parent, &cell.id, &cell.name, kind, content.photos)?;
     add_text(&words, "p", "", &cell.about)?;
     add_text(&words, "p", "how", &content.with_keys(&cell.how))?;
     let label = match &cell.state {
@@ -236,7 +258,8 @@ fn chosen_tool(parent: &Element, cell: &Cell, content: &Content, controls: &mut 
 
 /// Instead of a tool, for a player who has none.
 fn no_tools(parent: &Element, content: &Content) -> Drawn {
-    let CloseUp { words, .. } = goods::close_up(parent, "rocks", words::NO_TOOLS, None)?;
+    let CloseUp { words, .. } =
+        goods::close_up(parent, "rocks", words::NO_TOOLS, None, content.photos)?;
     let progress = content.progress();
     let advice = if content.shop().first_choice(progress) {
         words::first_choice(progress.money)
@@ -245,6 +268,18 @@ fn no_tools(parent: &Element, content: &Content) -> Drawn {
     };
     add_text(&words, "p", "", &advice)?;
     Ok(())
+}
+
+/// A tool in the window over a fight. It looks like the display of the fight, not like the menus.
+fn thing(parent: &Element, cell: &Cell) -> Result<Element, JsValue> {
+    let thing = add(parent, "button", "thing")?;
+    thing.set_attribute("type", "button")?;
+    pictures::icon(&thing, "icon", goods::icon(&cell.id))?;
+    cell.role
+        .map(|role| goods::sign(&thing, role))
+        .transpose()?;
+    add_text(&thing, "span", "name", &cell.name)?;
+    Ok(thing)
 }
 
 /// The card of the window over a fight, and what it says about each thing.
@@ -333,9 +368,9 @@ pub(super) fn during_a_fight(
     let control = |cell: &Cell| cell.command().map_or(Control::Blocked, Control::Press);
 
     if !arsenal.others.is_empty() {
-        let others = scroller(&sheet, "tiles")?;
+        let others = scroller(&sheet, "things")?;
         for cell in &arsenal.others {
-            let tile = goods::tile(&others, &cell.id, &cell.name, cell.role)?;
+            let tile = thing(&others, cell)?;
             tile.set_attribute("aria-label", &words::cell(cell))?;
             tile.toggle_attribute_with_force("data-in-use", cell.in_use())?;
             tile.toggle_attribute_with_force("data-trouble", words::is_trouble(&cell.state))?;

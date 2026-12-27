@@ -1,4 +1,4 @@
-//! The two houses of the first fight: equal in size, and a person can walk through all of it.
+//! A person can walk through all rooms of every house, and those of its annexes.
 
 use wars_levels::{House, Opening, Part, PartKind, Room, Rules, campaign};
 
@@ -10,6 +10,7 @@ const GRID: f32 = 0.1;
 fn planned() -> (Vec<House>, Rules) {
     let campaign = campaign().expect("the built-in data loads");
     let mut houses = campaign.houses;
+    houses.extend(campaign.own.last().cloned());
     houses.retain(|h| h.blocks.iter().all(|b| !b.plan.is_empty()));
     assert!(houses.len() >= 2);
     (houses, campaign.rules)
@@ -40,8 +41,9 @@ fn solid(parts: &[Part]) -> Vec<([f32; 3], [f32; 3])> {
 }
 
 /// Everywhere a person can get to from the lawn, as feet positions.
-fn walk(parts: &[Part]) -> Vec<[f32; 3]> {
-    let solid = solid(parts);
+fn walk(house: &House, rules: &Rules) -> Vec<[f32; 3]> {
+    let solid = solid(&house.parts(rules));
+    let [west, north, east, south] = house.whole_outline();
     let ground = |x: f32, z: f32, feet: f32| -> Option<f32> {
         let near: Vec<_> = solid
             .iter()
@@ -67,7 +69,7 @@ fn walk(parts: &[Part]) -> Vec<[f32; 3]> {
     let mut all = Vec::new();
     while let Some((i, k, feet)) = open.pop() {
         let (x, z) = (i as f32 * GRID, k as f32 * GRID);
-        if x.abs() > 7.5 || z.abs() > 7.5 {
+        if x < west - 1.5 || x > east + 1.5 || z < north - 1.5 || z > south + 4.0 {
             continue;
         }
         let Some(floor) = ground(x, z, feet) else {
@@ -96,7 +98,7 @@ fn holds(room: &Room, p: [f32; 3]) -> bool {
 fn a_person_can_walk_from_the_lawn_into_every_room() {
     let (houses, rules) = planned();
     for house in houses {
-        let places = walk(&house.parts(&rules));
+        let places = walk(&house, &rules);
         for room in real_rooms(&house) {
             let area = places.iter().filter(|p| holds(&room, **p)).count() as f32 * GRID * GRID;
             println!("{} {}: {area:.1} m2 to walk in", house.id, room.id);

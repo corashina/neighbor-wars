@@ -18,36 +18,55 @@ const AT_CORNER: f32 = 0.3;
 const BITE: f32 = 450.0;
 /// Goats reach pieces with a middle lower than this, in metres.
 const NECK: f32 = 1.9;
+/// Rooms with less than this share of a house are not worth a tunnel.
+const SMALL: f32 = 0.06;
 
 impl Sim {
     /// The corner of a house that is closest to a point, at the height of the lawn. Corners whose
-    /// room has fallen don't count.
+    /// room has fallen don't count, and a patio or a small shed only once nothing larger stands.
     #[must_use]
     pub fn corner(&self, owner: Owner, near: Vector) -> Option<Vector> {
-        let rooms = || {
-            let own = self.rooms().iter().filter(move |room| room.owner == owner);
-            // A chimney stands outside the walls, where it would hide the corners on its side.
-            own.filter(|room| room.min.y < 1.0 && !room.id.ends_with(".stack"))
+        // A chimney stands outside the walls, where it would hide the corners on its side.
+        let all = self.rooms().iter().enumerate();
+        let own = || all.clone().filter(|(_, room)| room.owner == owner);
+        let low = || own().filter(|(_, room)| room.min.y < 1.0 && !room.id.ends_with(".stack"));
+        // At an outer corner of a building, only one of the four places around it is in a room.
+        let outer = |at: &Vector| {
+            let ways = [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)];
+            let taken = ways.iter().filter(|(x, z)| {
+                let (x, z) = (at.x + x, at.z + z);
+                low().any(|(_, room)| {
+                    (room.min.x..room.max.x).contains(&x) && (room.min.z..room.max.z).contains(&z)
+                })
+            });
+            taken.count() == 1
         };
-        let low = rooms().map(|room| room.min).reduce(Vector::min)?;
-        let high = rooms().map(|room| room.max).reduce(Vector::max)?;
-        let far = |at: &Vector| (*at - near).with_y(0.0).length();
-        rooms()
-            .filter(|room| room.status != RoomStatus::Fallen)
-            .flat_map(|room| {
-                let corners = [
-                    (room.min.x, room.min.z),
-                    (room.min.x, room.max.z),
-                    (room.max.x, room.min.z),
-                    (room.max.x, room.max.z),
-                ];
-                corners.map(|(x, z)| Vector::new(x, 0.0, z))
-            })
-            .filter(|at| {
-                let on = |x: f32, a: f32, b: f32| (x - a).abs().min((x - b).abs()) < 0.3;
-                on(at.x, low.x, high.x) && on(at.z, low.z, high.z)
-            })
-            .min_by(|a, b| far(a).total_cmp(&far(b)))
+        // What falls with a room: itself and what lies above it.
+        let weight = |r: usize| {
+            let falls = own().filter(|(i, room)| *i == r || room.above == Some(r));
+            falls.map(|(_, room)| room.mass).sum::<f32>()
+        };
+        let worth = own().map(|(_, room)| room.mass).sum::<f32>() * SMALL;
+        let closest = |least: f32| {
+            low()
+                .filter(|(r, room)| room.status != RoomStatus::Fallen && weight(*r) >= least)
+                .flat_map(|(_, room)| {
+                    let (min, max) = (room.min, room.max);
+                    [
+                        (min.x, min.z),
+                        (min.x, max.z),
+                        (max.x, min.z),
+                        (max.x, max.z),
+                    ]
+                    .map(|(x, z)| Vector::new(x, 0.0, z))
+                })
+                .filter(outer)
+                .min_by(|a, b| {
+                    let far = |at: &Vector| (*at - near).with_y(0.0).length();
+                    far(a).total_cmp(&far(b))
+                })
+        };
+        closest(worth).or_else(|| closest(0.0))
     }
 
     /// Digs the ground away below the footings that are between `from` and `to` metres from
