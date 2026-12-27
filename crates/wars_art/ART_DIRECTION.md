@@ -93,6 +93,7 @@ The dog cannot fight. It has fewer moves.
 | `Operate` | cranks the catapult |
 | `Repair` | hammers at a wall |
 | `Hide`, `Gloat` | crouches with both hands over the head; dances after a good hit |
+| `GiveUp` | waves a white tea towel on a wooden spoon slowly from side to side, the other hand up; the towel comes by itself |
 | `Carry` | holds the net, the rug, its cord, the folded cardboard or barbecue, the remote control, or the speaker on a shoulder, also on the run; `held_at` says where it is |
 | `Dance` | hips to one side and an arm up on every beat, 100 beats a minute (`BEAT_SECONDS`); second 0 is a beat |
 | `Fall` | topples over and gets up again, 3 s in all |
@@ -171,6 +172,8 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - A `Grip` in `tools/hands.rs` says how far each finger closes. Look at a new one from the front and from the side: no finger may go through the thing.
 - The hands stay in the lower half of the picture. Only a throw and a hammer blow go higher.
 - Each storm is one model with joints (`tools/storm.rs`, `tools/cyclone.rs`). One must tell the four kinds apart from the other garden by outline and by value: funnel, black heap, pale heap with icicles, spiral with a hole. They must stand out from a bright sky and from the night.
+- The parcel (`tools/gift.rs`) means help, so it has a red bow, and nothing on it has the colours of a threat. It has one draw call, and its parachute another. The parachute throws no shadow. It swings by its height, so it needs no clock (`wars_app/src/things.rs`).
+- Thin cloth has two sides a few millimetres apart. The copy for far away merges points in the same place, and both sides would get the light of one.
 - The test `models_stay_small` has a triangle limit for each tool.
 
 ![Hands](../../docs/art/hands.jpg)
@@ -180,6 +183,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - `wars_app/src/blasts.rs` has one table entry for each thing that goes off and for each cloud that lingers. Each has a shape in colours of its own, so that it can be told apart from 12 to 20 m away.
 - An entry is a list of `Spray`s: a `Shape`, colours, sizes and speeds. A new `Shape` needs a branch in `SPRITE_FRAGMENT`.
 - Use few large puffs. A blast has up to 28 sprites, and one that comes in eights up to 12.
+- `gift` in the same file has the moments of a parcel, and `BOUNCE` is what hits a house under shelter.
 - At most one flash in 0.4 s, however much goes off. "Less flashing" leaves all of them out, so nothing may depend on a flash.
 - Fire is orange, then soot. It harms houses and nobody else.
 
@@ -198,6 +202,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 | A sky of its own for each house, with clouds that have depth, see [Skies](#skies) | `sky/`, `wars_render/src/sky.rs` | yes, but the clouds change more slowly |
 | Leaves and blades of grass in the wind | `shader.rs`, vertices | yes |
 | Smoke around the eye: the haze begins at the eye and the sky goes pale, so one still sees dimly out. No sprites, so it is free (`Frame::smoke`) | `shader.rs`, solid and sky | yes |
+| A skin like a soap bubble on a house that nothing can break (`Frame::shelters`). It stays pale enough that one still sees holes and cracks | `shader.rs`, solid | yes |
 | Pollen by day, fireflies by night | `effects.rs` | yes |
 | Tornado, thundercloud, hail cloud and cyclone over one house, only from weapons, each with its shadow on that house. The sky itself never changes in a fight | `weather.rs`, `tools/storm.rs`, `tools/cyclone.rs`, `wars_render/src/weather.rs` | yes |
 | Dark corners where things meet, up to 22 m away | `finish.rs` | no |

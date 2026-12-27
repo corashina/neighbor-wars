@@ -5,7 +5,9 @@ use crate::animals;
 use crate::ao;
 use crate::mesh::Mesh;
 use crate::tools::support::Roast;
-use crate::tools::{arms, calls, drops, garden, guard, house, repair, rock, storm, support, toys};
+use crate::tools::{
+    arms, calls, drops, garden, gift, guard, house, repair, rock, storm, support, toys,
+};
 use glam::Vec3;
 
 /// One line for each kind: middle and radius of a ball around it, and the function that builds it.
@@ -161,6 +163,17 @@ things! {
     /// It stands on its origin and looks along -Z. A stretch lets it hop.
     PartySpeaker: ([0.0, 0.22, 0.0], 0.46), support::party_speaker();
 
+    // ---- For whoever is behind, and for whoever gives up.
+    /// It stands on its origin, and its front is -Z. 0.9 m wide, with a bow on top.
+    Gift: ([0.0, 0.45, 0.0], 0.75), gift::gift();
+    GiftOpen: ([0.0, 0.5, 0.0], 1.0), gift::gift_open();
+    /// 2.5 m wide. The origin is the top of the parcel that hangs on it.
+    Parachute: ([0.0, 1.2, 0.0], 1.8), gift::parachute();
+    /// One metre of its ribbon along +Y, to be stretched.
+    Ribbon: ([0.0, 0.5, 0.0], 0.55), gift::strip();
+    /// On a wooden spoon. The fist is at the origin, and the towel flies to +X.
+    TeaTowel: ([0.3, 0.5, 0.0], 0.8), gift::towel();
+
     // ---- What comes by phone. Vehicles stand on their origin.
     WaterTruck: ([0.0, 1.4, 0.0], 3.6), calls::water_truck();
     /// The thick jet of the truck, one metre along +Y, to be stretched.
@@ -196,6 +209,9 @@ impl ThingKind {
                 | Self::Paint
                 | Self::Rug
                 | Self::Cord
+                | Self::Parachute
+                | Self::Ribbon
+                | Self::TeaTowel
         )
     }
 

@@ -6,7 +6,7 @@ use super::rig::{Hand, Rig, Stance, euler};
 use super::{Action, Carried, Turn};
 use crate::tools::guard::{FOLDED, HANDLE, ROLL};
 use crate::tools::support::{GRILL_GRIP, REMOTE_GRIP, SPEAKER};
-use glam::{Vec3, vec3};
+use glam::{EulerRot, Quat, Vec3, vec3};
 use std::f32::consts::PI;
 
 /// Seconds that [`Action::Fall`] takes, from the hit until they stand again.
@@ -15,6 +15,8 @@ pub const FALL_SECONDS: f32 = 3.0;
 pub const RELEASE_SECONDS: f32 = 0.07;
 /// Seconds between two beats of [`Action::Dance`]. That is 100 beats a minute.
 pub const BEAT_SECONDS: f32 = 0.6;
+/// Seconds in which the tea towel goes to one side and back.
+pub(super) const WAVE_SECONDS: f32 = 2.2;
 /// Seconds from the start of a phone call until the phone is at the ear.
 const DIAL: f32 = 0.9;
 
@@ -161,6 +163,7 @@ pub fn stance(rig: &Rig, action: Action, t: f32) -> Option<(Stance, Turn)> {
             s.feet[0].pitch = 0.35 * (-a).max(0.0);
             s.feet[1].pitch = 0.35 * a.max(0.0);
         }
+        Action::GiveUp => give_up(&mut s, rig, t),
         Action::Dance => dance(&mut s, rig, t),
         Action::Carry { what, runs } => {
             hold(&mut s, rig, what, runs, t);
@@ -289,6 +292,50 @@ fn hold(s: &mut Stance, rig: &Rig, what: Carried, runs: bool, t: f32) {
             [free(0, at, Vec3::Y), hand(below, Vec3::X)]
         }
     };
+}
+
+/// Waves a tea towel over the head, with the free hand up and an awkward smile.
+fn give_up(s: &mut Stance, rig: &Rig, t: f32) {
+    let (x, y, l) = (rig.shoulder.x, rig.shoulder.y, rig.arm.0 + rig.arm.1);
+    let up = ready(t * 1.4);
+    // To the right side of the body first, which is outside.
+    let a = wave(t, WAVE_SECONDS, 0.0);
+    let fast = wave(t, WAVE_SECONDS, -0.25 * WAVE_SECONDS);
+    let rest = vec3(-1.12 * x - 0.03, y - 0.5 * l, 0.30 * l);
+    let clear = (x + 0.10).max(rig.clear);
+    let high = vec3(
+        -clear - 0.10 - 0.16 * a,
+        y + 0.86 * l - 0.06 * l * a,
+        0.30 * l,
+    );
+    // The towel stays behind the hand. At both ends it swings around the spoon, in front of it.
+    let flies = 0.5 * PI * (1.0 + (1.6 * fast).clamp(-1.0, 1.0) * 0.86);
+    let turn = Quat::from_rotation_z(0.42 * a * up) * Quat::from_rotation_y(-flies);
+    let (yaw, pitch, roll) = turn.to_euler(EulerRot::YXZ);
+    carry(s, rest.lerp(high, up), vec3(pitch, yaw, roll), Vec3::Y);
+    s.elbows[1] = vec3(1.0, -0.4, -0.2);
+    // "Don't throw!"
+    let shrug = wave(t, WAVE_SECONDS, 0.3);
+    let open = [clear + 0.02, y + (0.42 + 0.05 * shrug) * l, 0.42 * l];
+    let Hand::Free { at, .. } = s.hands[0] else {
+        return;
+    };
+    s.hands[0] = free(0, at.lerp(Vec3::from(open), up).to_array(), Vec3::X);
+    s.elbows[0] = vec3(1.0, -0.7, -0.2);
+    s.shift = vec3(-0.045 * a, 0.012 * fast.abs(), 0.0) * up;
+    s.lean = vec3(-0.03, 0.05 * a, 0.09 * a) * up;
+    s.head = vec3(0.10, -0.06 * a, -0.16 * a) * up;
+    s.stretch = 1.0 - 0.03 * up + 0.015 * fast.abs();
+    s.lids = 0.05;
+    s.mouth = vec3(
+        1.0 + 0.22 * up,
+        1.0 + 0.35 * up * (0.5 + 0.5 * wave(t, 1.1, 0.0)),
+        1.0,
+    );
+    s.feet[0].at.x = 0.03;
+    s.feet[1].at.x = -0.03;
+    s.feet[0].pitch = 0.22 * (-a).max(0.0) * up;
+    s.feet[1].pitch = 0.22 * a.max(0.0) * up;
 }
 
 /// Hips to one side and an arm up on every beat, and then the other way round.

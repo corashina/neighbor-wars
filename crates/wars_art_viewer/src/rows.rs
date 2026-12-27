@@ -3,7 +3,7 @@
 use crate::scenes::{ARMS, hop};
 use glam::{Quat, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI};
-use wars_art::tools::{arms, garden};
+use wars_art::tools::{arms, garden, gift};
 use wars_render::{Carried, GRILL_SIDE, Kind, Thing, ThingKind, held_at};
 
 fn thing(kind: ThingKind, x: f32, y: f32, z: f32, turn: Quat) -> Thing {
@@ -302,6 +302,22 @@ pub fn support(clock: f32) -> Vec<Thing> {
         all.push(thing(kind, x, grate, 0.6, turn(0.2)));
     }
     all
+}
+
+/// The parcel on the lawn, open, and on its way down.
+pub fn parcel(clock: f32) -> Vec<Thing> {
+    let turn = |a: f32| Quat::from_rotation_y(a);
+    let swing = turn(0.5) * Quat::from_rotation_z(0.10 * (clock * 1.9).sin());
+    // It swings below the middle of the cloth.
+    let top = Vec3::new(-1.9, 4.2, 0.6);
+    let hangs = |down: f32| top - swing * Vec3::Y * down;
+    let (cloth, parcel) = (hangs(gift::CANOPY), hangs(gift::CANOPY + 0.8));
+    vec![
+        thing(ThingKind::Gift, 1.2, 0.0, 0.2, turn(-0.25)),
+        thing(ThingKind::GiftOpen, -0.5, 0.0, -0.4, turn(-0.1)),
+        thing(ThingKind::Gift, parcel.x, parcel.y, parcel.z, swing),
+        thing(ThingKind::Parachute, cloth.x, cloth.y, cloth.z, swing),
+    ]
 }
 
 /// What somebody has in both hands who stands at `feet` and looks along +Z.

@@ -6,7 +6,7 @@ use wars_art::palette::{self, Rgb};
 use wars_core::BurstKind;
 use wars_render::Burst;
 use wars_sim::Vector;
-use wars_tools::CloudKind;
+use wars_tools::{CloudKind, GiftMoment};
 
 const WHITE: Rgb = palette::EYE_WHITE;
 const BLACK: Rgb = palette::INK;
@@ -441,6 +441,154 @@ pub fn blast(kind: BurstKind, at: Vector) -> impl Iterator<Item = Burst> {
     };
     std::iter::once(Burst::Blast(sprays)).chain(flash)
 }
+
+/// What a moment of a parcel looks like, and how high above its bottom, in metres.
+pub fn gift(moment: GiftMoment) -> Option<(Burst, f32)> {
+    let (sprays, up) = match moment {
+        GiftMoment::Lands => (LANDS, 0.05),
+        GiftMoment::Opens => (CONFETTI, 0.8),
+        GiftMoment::Smashed => (SCRAPS, 0.4),
+        GiftMoment::Picked(_) => (PICKED, 0.6),
+        GiftMoment::Comes | GiftMoment::ShelterEnds => return None,
+    };
+    Some((Burst::Blast(sprays), up))
+}
+
+const LANDS: &[Spray] = &[
+    Spray {
+        colors: &[palette::TRIM_CREAM],
+        size: [0.5, 1.5],
+        life: 0.6,
+        ..GROUND_RING
+    },
+    Spray {
+        shape: Shape::Dust,
+        count: 8,
+        colors: &[palette::TRIM_CREAM, palette::DUST],
+        size: [0.16, 0.40],
+        out: 2.4,
+        flat: true,
+        life: 0.8,
+        cover: 0.8,
+        ..SMOKE
+    },
+];
+
+const CONFETTI: &[Spray] = &[
+    Spray {
+        shape: Shape::Petal,
+        count: 14,
+        colors: &[
+            palette::DOOR_RED,
+            palette::MONEY,
+            palette::PIPE_WATER,
+            palette::BLOSSOM,
+            palette::GRASS_TIP,
+        ],
+        size: [0.09, 0.09],
+        out: 1.8,
+        up: 4.4,
+        falls: 4.5,
+        drag: 1.0,
+        life: 1.9,
+        ..Spray::STILL
+    },
+    Spray {
+        shape: Shape::Star,
+        count: 6,
+        colors: &[palette::MONEY, WHITE],
+        size: [0.13, 0.08],
+        out: 1.6,
+        up: 3.0,
+        falls: 3.5,
+        life: 1.1,
+        ..Spray::STILL
+    },
+];
+
+/// Cardboard and ribbon all over the lawn, and dust where the box stood.
+const SCRAPS: &[Spray] = &[
+    Spray {
+        count: 6,
+        colors: &[palette::DUST, palette::INTERIOR_PAPER],
+        size: [0.40, 1.1],
+        life: 1.2,
+        ..SMOKE
+    },
+    Spray {
+        count: 11,
+        colors: &[palette::PATH_STONE, palette::ROOT, palette::WOOD_LIGHT],
+        size: [0.26, 0.22],
+        out: 4.0,
+        up: 4.2,
+        life: 1.4,
+        ..BITS
+    },
+    Spray {
+        shape: Shape::Slab,
+        count: 7,
+        colors: &[palette::DOOR_RED, palette::ROOT, palette::DOOR_RED, WHITE],
+        size: [0.24, 0.20],
+        out: 3.0,
+        up: 5.0,
+        falls: 7.0,
+        life: 1.5,
+        ..BITS
+    },
+];
+
+const PICKED: &[Spray] = &[
+    Spray {
+        shape: Shape::Star,
+        count: 8,
+        colors: &[palette::MONEY, WHITE],
+        size: [0.16, 0.08],
+        out: 1.6,
+        up: 2.4,
+        falls: 1.0,
+        life: 0.9,
+        ..Spray::STILL
+    },
+    Spray {
+        count: 3,
+        colors: &[palette::DUST],
+        size: [0.3, 0.7],
+        life: 0.7,
+        ..SMOKE
+    },
+];
+
+/// Something hits a house under shelter: the skin around it rings, and nothing breaks.
+pub const BOUNCE: Burst = Burst::Blast(&[
+    Spray {
+        count: 2,
+        colors: &[WHITE],
+        size: [0.3, 1.7],
+        life: 0.6,
+        apart: 0.12,
+        cover: 1.0,
+        ..RING
+    },
+    Spray {
+        shape: Shape::Spark,
+        count: 6,
+        colors: &[WHITE, palette::MONEY],
+        size: [0.34, 0.16],
+        out: 4.0,
+        up: 1.0,
+        falls: 5.0,
+        life: 0.6,
+        ..Spray::STILL
+    },
+    Spray {
+        count: 4,
+        colors: &[WHITE, palette::WATER_LIGHT, palette::BLOSSOM],
+        size: [0.16, 0.26],
+        out: 1.8,
+        up: 0.8,
+        ..BUBBLE
+    },
+]);
 
 fn color(at: Vector) -> usize {
     let mix = (at.x * 3.1 + at.y * 4.3 + at.z * 5.7).abs();

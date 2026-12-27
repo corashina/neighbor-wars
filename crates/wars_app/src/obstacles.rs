@@ -20,7 +20,7 @@ pub fn solid(of: &wars_homes::Solid) -> Solid {
     }
 }
 
-/// Your machines and shields. You walk through the one that you hold, or you could not get behind it.
+/// Your machines, shields and parcel. You walk through the one that you hold, or you could not get behind it.
 pub fn machines(tools: &Tools) -> impl Iterator<Item = Solid> + '_ {
     let you = Owner::You;
     let held = tools.holds(you);
@@ -44,7 +44,18 @@ pub fn machines(tools: &Tools) -> impl Iterator<Item = Solid> + '_ {
             hold: Hold::Ground,
         })
     });
-    catapult.into_iter().chain(others).chain(shields)
+    let gift = tools.gift(you).map(|gift| Solid {
+        middle: gift.middle(),
+        half: Vector::new(0.45, 0.4, 0.37),
+        yaw: 0.0,
+        edge: 0.1,
+        hold: Hold::Ground,
+    });
+    catapult
+        .into_iter()
+        .chain(others)
+        .chain(shields)
+        .chain(gift)
 }
 
 /// `yaw` is a turn to the right, as for everything that people aim.
