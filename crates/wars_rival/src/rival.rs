@@ -5,7 +5,8 @@ use std::f32::consts::{PI, TAU};
 use wars_core::Owner;
 use wars_tools::{
     Aim, Control, Intent, Item, Job, JobKind, MOST_CARRIED, Person, Readiness, STEP, Supply,
-    Threat, Tool, Use, Vec3, Way, Weapon, Who, World, aim::aim,
+    Threat, Tool, Use, Vec3, Way, Weapon, Who, World,
+    aim::{aim, aim_slower},
 };
 
 use crate::animals::{ANIMALS, Outing, can_scare};
@@ -1329,7 +1330,8 @@ impl Rival {
                 let body = machine.and_then(|item| scene.tools.body(self.owner, item));
                 let from = body.map_or(self.at + EYES, |body| weapon.muzzle(body.at));
                 let target = low(weapon, target);
-                let Some(aim) = aim(weapon, from, target) else {
+                let pace = machine.map_or(1.0, |item| scene.tools.load_pace(self.owner, item));
+                let Some(aim) = aim_slower(weapon, from, target, pace) else {
                     // Out of reach, so aim somewhere else next time.
                     self.house_practice.shots = self.who.stubborn;
                     return false;

@@ -68,6 +68,12 @@ pub struct Aim {
 /// [`Weapon::muzzle`]. What stands in the way does not count: ask [`landing`].
 #[must_use]
 pub fn aim(weapon: Weapon, from: Vec3, target: Vec3) -> Option<Aim> {
+    aim_slower(weapon, from, target, 1.0)
+}
+
+/// The same for a load that flies at this share of the usual speed, see [`crate::Tools::load_pace`].
+#[must_use]
+pub fn aim_slower(weapon: Weapon, from: Vec3, target: Vec3, pace: f32) -> Option<Aim> {
     let way = target - from;
     let far = libm::hypotf(way.x, way.z);
     let yaw = libm::atan2f(way.x, -way.z);
@@ -76,11 +82,12 @@ pub fn aim(weapon: Weapon, from: Vec3, target: Vec3) -> Option<Aim> {
         pitch: libm::atan2f(way.y, far),
         hold,
     };
-    let thrown = |speed, hold| flat_throw(from, target, speed).map(|aim| Aim { hold, ..aim });
+    let thrown =
+        |speed, hold| flat_throw(from, target, speed * pace).map(|aim| Aim { hold, ..aim });
     match weapon {
         Weapon::Gnomes => thrown(garden::GNOMES.speed[1], garden::GNOMES.fill),
         Weapon::PaintBalloon => thrown(garden::PAINT.speed[1], garden::PAINT.fill),
-        Weapon::Slingshot => thrown(garden::SLINGSHOT_SPEED[1], garden::SLINGSHOT_FILL),
+        Weapon::Slingshot => thrown(garden::SLINGSHOT_SPEED[1], garden::SLINGSHOT_PULL),
         Weapon::Hose => thrown(garden::WATER_SPEED, WATERS),
         Weapon::BowlingBall => (way.y < LOW).then_some(Aim {
             yaw,

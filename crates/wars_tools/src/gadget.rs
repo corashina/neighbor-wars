@@ -58,6 +58,11 @@ pub trait Gadget: Debug + Send + Sync {
         None
     }
 
+    /// The share of its full speed at which its load flies. Heavy things fly slower.
+    fn pace(&self, _body: &Body) -> f32 {
+        1.0
+    }
+
     /// What will roll over the other lawn if this person lets go at full power, and in how many
     /// seconds they can.
     fn swings(&self, _owner: Owner, _person: &Person) -> Option<(Flyer, f32)> {

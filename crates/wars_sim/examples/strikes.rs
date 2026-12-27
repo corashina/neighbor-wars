@@ -11,7 +11,7 @@ const THEM: Owner = Owner::Neighbour;
 const TOOLS: [(&str, MissileKind, f32, f32, usize); 8] = [
     ("rock", MissileKind::Rock, 15.0, 0.1, 1),
     ("potato", MissileKind::Potato, 28.0, 0.0, 3),
-    ("flower pot", MissileKind::FlowerPot, 17.0, 0.3, 1),
+    ("flower pot", MissileKind::FlowerPot, 25.0, 0.2, 1),
     ("bowling ball", MissileKind::BowlingBall, 10.0, 0.3, 1),
     ("stone", MissileKind::Stone, 15.0, 0.7, 1),
     ("mower", MissileKind::Mower, 6.0, 0.0, 1),
