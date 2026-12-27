@@ -2,7 +2,7 @@
   "id": "grand_mansion",
   "name": "Grand mansion",
   "payout": 2990,
-  "toughness": 2.7,
+  "toughness": 1.6,
   "blocks": [
     { "id": "mansion", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "brick", "floors": "wood", "span": "z",
@@ -22,6 +22,7 @@
             { "room": "kitchen", "side": "east", "at": -2.4 },
             { "room": "dining", "side": "north", "at": -3.3 },
             { "room": "salon", "side": "west", "at": 2.4 },
+            { "room": "salon", "side": "east", "at": 1.9 },
             { "room": "library", "side": "west", "at": -2.4 } ],
           "stairs": { "x": [-0.5, 0.5], "foot": 1.6, "top": -1.4, "steps": 13 } },
         { "rooms": [
@@ -34,7 +35,33 @@
             { "room": "bedroom", "side": "east", "at": 2 },
             { "room": "bathroom", "side": "east", "at": -2 },
             { "room": "trophies", "side": "west", "at": 2 },
-            { "room": "study", "side": "west", "at": -2 } ] } ] }
+            { "room": "study", "side": "west", "at": -2 } ] } ] },
+    { "id": "orangery", "joins": "west", "at": [7.6, 1.95], "size": [5.2, 2.7], "storeys": 1, "storey_height": 2.7,
+      "walls": "glass", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.25, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "trees", "area": [-2.6, -1.35, 2.6, 1.35] } ],
+          "doors": [
+            { "room": "trees", "side": "south", "at": 0 } ] } ] },
+    { "id": "coach_house", "at": [-10.6, -0.4], "size": [5.2, 6.0], "storeys": 1, "storey_height": 2.8,
+      "walls": "brick", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 2.2, "material": "roof_tile" },
+      "plan": [
+        { "rooms": [
+            { "id": "car", "area": [-2.6, -3.0, 2.6, 3.0], "windows": ["north", "west", "east"] } ],
+          "doors": [
+            { "room": "car", "side": "south", "at": 0 } ] } ] },
+    { "id": "pavilion", "open": true, "at": [13.6, -0.4], "size": [4.4, 4.4], "storeys": 1, "storey_height": 2.8,
+      "walls": "wood", "floors": "stone", "span": "z",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 1.5, "material": "roof_tile" },
+      "plan": [
+        { "rooms": [
+            { "id": "music", "area": [-2.2, -2.2, 2.2, 2.2] } ],
+          "doors": [] } ] }
   ],
   "chimneys": [
     { "id": "west_chimney", "at": [-5.5, 0], "size": [1.0, 1.0], "height": 9.6, "depth": 0.6, "material": "brick" },

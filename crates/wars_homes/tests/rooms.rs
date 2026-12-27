@@ -23,7 +23,9 @@ impl Box3 {
 }
 
 fn planned() -> (Vec<(House, Home)>, Rules) {
-    let campaign = wars_levels::campaign().expect("the levels load");
+    let mut campaign = wars_levels::campaign().expect("the levels load");
+    // Your own house with everything that you won.
+    campaign.houses.extend(campaign.own.pop());
     let houses = campaign.houses.into_iter();
     let planned = houses.filter(|h| h.blocks.iter().all(|b| !b.plan.is_empty()));
     let all: Vec<_> = planned.map(|h| (h.clone(), wars_homes::home(&h))).collect();
@@ -108,7 +110,15 @@ fn a_person_gets_through_every_room_from_door_to_door() {
                 (in_room || door) && blocks.iter().all(|b| b.away(p) > RADIUS)
             };
             let cell = |p: Vec2| (p / GRID).round().as_ivec2();
-            let mut open = vec![cell(doors[0])];
+            // Under a patio roof you walk in from the garden, wherever there is room.
+            let mut open: Vec<_> = if doors.is_empty() {
+                let z = room.max[2] - 0.2 - RADIUS;
+                let steps = 0..((room.max[0] - room.min[0]) / GRID) as i32;
+                let along = steps.map(|i| cell(Vec2::new(room.min[0] + i as f32 * GRID, z)));
+                along.filter(|c| free(c.as_vec2() * GRID)).collect()
+            } else {
+                vec![cell(doors[0])]
+            };
             let mut seen = std::collections::BTreeSet::new();
             while let Some(c) = open.pop() {
                 if !free(c.as_vec2() * GRID) || !seen.insert((c.x, c.y)) {
@@ -121,7 +131,7 @@ fn a_person_gets_through_every_room_from_door_to_door() {
             if area < 2.0 {
                 wrong.push(format!("{}: only {area:.1} m2 free", room.id));
             }
-            for d in &doors[1..] {
+            for d in doors.iter().skip(1) {
                 let c = cell(*d);
                 if !seen.contains(&(c.x, c.y)) {
                     wrong.push(format!("{}: no way to the door at {d}", room.id));
@@ -136,19 +146,26 @@ fn a_person_gets_through_every_room_from_door_to_door() {
 fn looks_with_rooms_stay_cheap() {
     let (all, _) = planned();
     for (house, home) in &all {
-        let count = |inside| {
+        let main = house.main();
+        let edge = [0, 1].map(|i| main.size[i] * 0.5 + 0.02);
+        let count = |inside, annex| {
             let some = home.fittings.iter().filter(|f| f.inside == inside);
-            some.map(|f| f.mesh.triangle_count()).sum::<usize>()
+            some.filter(|f| annex == (f.hold.x.abs() > edge[0] || f.hold.z.abs() > edge[1]))
+                .map(|f| f.mesh.triangle_count())
+                .sum::<usize>()
         };
         let garden: usize = home.things.iter().map(|t| t.mesh.triangle_count()).sum();
-        let (shell, rooms) = (count(false), count(true));
+        let shell = count(false, false) + count(false, true);
+        let (rooms, annexes) = (count(true, false), count(true, true));
         println!(
-            "{:14} shell {shell} rooms {rooms} garden {garden}",
+            "{:14} shell {shell} rooms {rooms} annexes {annexes} garden {garden}",
             house.id
         );
         // The whole screen has 150,000 triangles. In your own house every room can be near enough to
-        // show in full. The house across the fence shows its simpler copies.
+        // show in full. The house across the fence and what stands beside a house show their simpler
+        // copies.
         assert!(shell + garden < 8_000, "{}", house.id);
         assert!(rooms < 40_000, "{}", house.id);
+        assert!(annexes < 8_000, "{}", house.id);
     }
 }

@@ -921,13 +921,7 @@ fn balusters(a: Vec3, b: Vec3, h: f32, trap: Option<f32>) -> Mesh {
     let (p, q) = (a + v(0.16, 0.0, 0.0), b - v(0.16, 0.0, 0.0));
     for i in 0..COUNT {
         let at = p.lerp(q, (i as f32 + 0.5) / COUNT as f32);
-        let profile = [
-            (0.05, 0.08),
-            (0.3, 0.11),
-            (0.62, 0.05),
-            (0.96, 0.05),
-            (h - 0.14, 0.085),
-        ];
+        let profile = [(0.05, 0.08), (0.3, 0.11), (0.78, 0.045), (h - 0.14, 0.085)];
         for w in profile.windows(2) {
             let [(y0, r0), (y1, r1)] = [w[0], w[1]];
             let sides = |y: f32, r: f32| {

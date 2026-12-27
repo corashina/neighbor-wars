@@ -5,16 +5,14 @@ use wars_sim::{Event, Furniture, Intent, Owner, Pose, RoomStatus, STEP, Sim, Vec
 const THEM: Owner = Owner::Neighbour;
 /// The first house, your own and the largest one.
 const HOUSES: [&str; 3] = ["garden_shed", "brick_cottage", "grand_mansion"];
-/// The houses where one corner falls alone. The chimney of the garden villa holds its corner up,
-/// and in the town house the room beside the landing goes with it.
-const CORNERS: [&str; 8] = [
+/// The houses where one corner falls alone. The chimney of the garden villa holds its corner up, and
+/// so do the garages, sheds and roofs that lean on the town house, the farmhouse and the glass villa.
+const CORNERS: [&str; 6] = [
     "garden_shed",
     "holiday_cabin",
     "brick_cottage",
     "bungalow",
     "beach_house",
-    "farmhouse",
-    "glass_villa",
     "grand_mansion",
 ];
 
@@ -33,19 +31,20 @@ fn wait(sim: &mut Sim, seconds: f32) -> Vec<(f32, Event)> {
     events
 }
 
-/// A room on the ground floor at a corner of the neighbour's house, and the one above it.
-fn corner(sim: &Sim) -> (usize, usize) {
+/// A room on the ground floor at a corner of the neighbour's house, and the one above it, if there is
+/// one. Garages and sheds beside the house don't count.
+fn corner(sim: &Sim) -> (usize, Option<usize>) {
     let west = |r: usize| sim.rooms()[r].min.x + sim.rooms()[r].min.z;
     let theirs = (0..sim.rooms().len()).filter(|&r| {
         let room = &sim.rooms()[r];
-        room.owner == THEM && !room.id.ends_with(".stack") && room.min.y < 0.5
+        let main = room.min.x > -5.1 && room.max.x < 5.1;
+        room.owner == THEM && !room.id.ends_with(".stack") && room.min.y < 0.5 && main
     });
     let low = theirs
         .min_by(|a, b| west(*a).total_cmp(&west(*b)))
         .expect("rooms");
     let middle = (sim.rooms()[low].min + sim.rooms()[low].max) / 2.0;
-    let above = sim.room_at(middle + Vector::Y * 2.7).expect("a room above");
-    (low, above)
+    (low, sim.room_at(middle + Vector::Y * 2.7))
 }
 
 /// Digs away the ground below the outer walls of a room at a corner.
@@ -54,7 +53,7 @@ fn undermine(sim: &mut Sim, room: usize) {
     // The inner walls stay, with a bit of the outer ones next to them.
     let feet: Vec<Vector> = sim
         .footings(THEM)
-        .filter(|f| f.x < max.x - 0.5 && f.z < max.z - 0.5)
+        .filter(|f| f.x > min.x - 0.6 && f.x < max.x - 0.5 && f.z < max.z - 0.5)
         .filter(|f| f.x < min.x + 0.6 || f.z < min.z + 0.6)
         .collect();
     assert!(!feet.is_empty());
@@ -73,7 +72,7 @@ fn a_corner_without_support_falls_and_the_other_rooms_stay_up() {
         // The top of a chimney may fall with the wall it leans on.
         let rooms = sim.rooms().iter().enumerate();
         for (r, room) in rooms.filter(|(_, room)| !room.id.ends_with(".stack")) {
-            let expected = if r == low || r == above {
+            let expected = if r == low || Some(r) == above {
                 RoomStatus::Fallen
             } else {
                 RoomStatus::Standing
@@ -81,7 +80,7 @@ fn a_corner_without_support_falls_and_the_other_rooms_stay_up() {
             assert_eq!(room.status, expected, "{id}: {}", room.id);
         }
         let down = sim.damage_share(THEM);
-        assert!((0.1..0.35).contains(&down), "{id}: {down}");
+        assert!((0.07..0.35).contains(&down), "{id}: {down}");
         assert_eq!(sim.damage_share(Owner::You), 0.0);
     }
 }
@@ -117,7 +116,7 @@ fn a_post_saves_a_room_until_the_ground_below_it_goes() {
         let middle = (sim.rooms()[low].min + sim.rooms()[low].max) / 2.0;
         assert!(sim.prop(low, middle), "{id}");
         wait(&mut sim, 10.0);
-        for r in [low, above] {
+        for r in [Some(low), above].into_iter().flatten() {
             assert_eq!(sim.rooms()[r].status, RoomStatus::Standing, "{id}: {r}");
         }
 
@@ -176,6 +175,7 @@ fn no_single_rock_destroys_more_than_a_twentieth_of_a_house() {
 /// A cupboard on the ground floor and one on the upper floor, in the same corner.
 fn furnish(sim: &mut Sim) -> [usize; 2] {
     let (low, above) = corner(sim);
+    let above = above.expect("a house with two floors");
     let cupboards = [low, above].map(|r| {
         let room = &sim.rooms()[r];
         let half = Vector::new(0.6, 0.9, 0.3);

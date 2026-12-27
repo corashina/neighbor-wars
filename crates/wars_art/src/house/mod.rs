@@ -26,6 +26,9 @@ pub struct Crook {
     pub sag_along_x: bool,
 }
 
+/// The roof hangs over the footprint by less than this.
+const BESIDE: f32 = 1.0;
+
 impl Crook {
     pub fn apply(&self, p: Vec3) -> Vec3 {
         self.level(p.y).apply(p)
@@ -89,6 +92,10 @@ struct Level<'a> {
 impl Level<'_> {
     fn apply(&self, p: Vec3) -> Vec3 {
         let (Crook { half, lean, .. }, up, k) = (self.crook, self.up, self.wider);
+        // What stands beside the building moves as its edge does.
+        let far = Vec3::new(half.0 + BESIDE, f32::INFINITY, half.1 + BESIDE);
+        let near = p.clamp(-far, far);
+        let (p, rest) = (near, p - near);
         let (s, c) = self.turn;
         let (x, z) = (k * (p.x * c + p.z * s), k * (p.z * c - p.x * s));
         let t = if self.crook.sag_along_x {
@@ -103,7 +110,7 @@ impl Level<'_> {
             x + lean.0 * up + self.sway,
             p.y - dip - tilt,
             z + lean.1 * up,
-        )
+        ) + rest
     }
 }
 

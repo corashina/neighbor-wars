@@ -10,7 +10,7 @@ use wars_tools::{Cargo, Event, Item, Person, Readiness, Refusal, STEP, Tool, Use
 fn before_fridge(fight: &mut Fight, who: wars_core::Owner) {
     let fridge = fight.sim.furniture_pose(who.index()).translation;
     let person = &mut fight.people[who.index()];
-    person.eye = (fridge + Vec3::new(1.6, 0.0, 0.0)).with_y(1.8);
+    person.eye = (fridge - Vec3::new(1.5, 0.0, 0.0)).with_y(1.8);
     person.intent.lifts = true;
     fight.look(who, fridge);
     fight.run(STEP);

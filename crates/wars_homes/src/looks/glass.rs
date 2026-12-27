@@ -168,16 +168,65 @@ pub fn glass_villa(house: &House) -> Home {
     s.put(lounger(p::WALL_CORAL), 7.6, 8.6, PI);
     s.put(lounger(p::WALL_BUTTER), 8.8, 8.6, PI);
     s.put(parasol(p::WALL_CORAL), 10.1, 9.4, 0.0);
-    s.put(sculpture(), -8.2, 3.6, 0.5);
+    s.put(sculpture(), -11.4, 2.4, 0.5);
     for (x, z) in [
         (-2.6, 5.2),
         (0.6, 5.2),
         (-7.2, 8.6),
         (6.6, 10.8),
-        (-10.6, 0.4),
+        (-11.0, -1.0),
     ] {
         s.put(globe(), x, z, 0.0);
     }
+    let block = Coat {
+        wall: (p::WALL_WHITE, PLAIN),
+        roof: (p::METAL_DARK, PLAIN),
+        trim: p::METAL_DARK,
+        door: p::WALL_CORAL,
+        hoods: false,
+        ..Coat::default()
+    };
+    s.annex("garage", 0.2, block);
+    s.fit(gate(&s.wing("garage"), 1.6, p::METAL, p::METAL_DARK));
+    s.put(driveway(3.1, 1.7), -7.4, 5.05, 0.0);
+    s.annex(
+        "pool_house",
+        0.2,
+        Coat {
+            trim: p::WALL_WHITE,
+            ..block
+        },
+    );
+    let teak = Coat {
+        wall: (p::WOOD_LIGHT, BOARDS),
+        roof: (p::WALL_WHITE, PLAIN),
+        trim: p::WALL_WHITE,
+        ..block
+    };
+    s.annex("cabana", 0.2, teak);
+    s.fit(bulbs(&s.wing("cabana"), &[p::WINDOW_GLOW, p::WALL_CORAL]));
+    s.dens(
+        0.2,
+        vec![("garage.s0.car", snow, |d| {
+            d.stand(-8.7, 1.0, 0.0, car(p::WALL_CORAL))
+                .wall(North, -6.2, crates())
+        })],
+    );
+    s.dens(
+        0.1,
+        vec![
+            ("cabana.s0.bar", (p::WOOD_LIGHT, BOARDS), |d| {
+                d.wall(North, 7.6, counter(1.8, p::WALL_TEAL))
+                    .wall(North, 9.3, fridge(p::WALL_CORAL))
+                    .wall(West, -3.2, plant(1.2))
+            }),
+            ("pool_house.s0.sauna", snow, |d| {
+                d.stand(14.3, -1.6, 0.0, hot_tub(p::WALL_TEAL))
+                    .wall(East, 0.6, armchair(p::WALL_CORAL))
+                    .wall(North, 12.3, plant(1.1))
+            }),
+        ],
+    );
     s.home
 }
 

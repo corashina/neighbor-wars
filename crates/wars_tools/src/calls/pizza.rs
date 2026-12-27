@@ -16,9 +16,9 @@ const LEAVES: f32 = 6.0;
 /// Metres per second on the scooter.
 const RIDES: f32 = 4.0;
 /// The scooter jumps over the side fence and both lanes of the street in one go, high enough for a
-/// truck that stands there. The middle of the jump along x, half its length and its height, in
-/// metres.
-const STREET: f32 = 15.7;
+/// truck that stands there. How far outside the plot the middle of the jump is, half its length and
+/// its height, in metres.
+const STREET: f32 = 3.7;
 const JUMP: [f32; 2] = [5.4, 6.5];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +38,8 @@ pub(crate) struct Pizza {
     door: Vec3,
     /// The sides from where the courier comes and to where they leave, along x.
     sides: [f32; 2],
+    /// The middle of the jump along x.
+    street: f32,
     courier: Courier,
     id: u32,
 }
@@ -52,7 +54,7 @@ impl Pizza {
         };
         let x = self.door.x + RIDES * aside;
         let [half, high] = JUMP;
-        let off = (x.abs() - STREET) / half;
+        let off = (x.abs() - self.street) / half;
         Vec3::new(x, high * (1.0 - off * off).max(0.0), self.door.z)
     }
 }
@@ -74,6 +76,7 @@ impl Visit for Pizza {
         let from = free_side(-cx.owner.sign(), cx.traffic);
         Self {
             sides: [from, -from],
+            street: cx.world.edge() + STREET,
             door: cx.world.door(cx.owner.other()),
             courier: Courier::Coming { left: COMES },
             id: cx.new_id(),

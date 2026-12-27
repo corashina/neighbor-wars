@@ -35,23 +35,26 @@ const HOUSES: [&str; 10] = [
     include_str!("../data/houses/10_grand_mansion.json"),
 ];
 
+/// The house you live in.
+const YOURS: &str = "brick_cottage";
+
 /// Everything the game needs to know about its fights.
 #[derive(Clone, Debug)]
 pub struct Campaign {
     pub rules: Rules,
     /// In the order the neighbours are fought.
     pub houses: Vec<House>,
+    /// Your own house in each of these fights. It grows on the way.
+    pub own: Vec<House>,
     pub neighbours: Vec<Neighbour>,
     pub stock: Stock,
 }
 
 impl Campaign {
-    /// The houses of a fight: your own, which is the brick cottage every time, and the neighbour's.
+    /// The houses of a fight: your own, which is a brick cottage that grows, and the neighbour's.
     #[must_use]
     pub fn pair(&self, number: usize) -> [&House; 2] {
-        let theirs = &self.houses[number];
-        let own = self.houses.iter().find(|h| h.id == "brick_cottage");
-        [own.unwrap_or(theirs), theirs]
+        [&self.own[number], &self.houses[number]]
     }
 
     /// Who lives in this house.
@@ -74,12 +77,23 @@ pub fn rules() -> Result<Rules, serde_json::Error> {
 /// # Errors
 /// If a data file does not match the format. The tests load every file.
 pub fn campaign() -> Result<Campaign, serde_json::Error> {
+    let mut houses: Vec<House> = HOUSES
+        .iter()
+        .map(|text| serde_json::from_str(text))
+        .collect::<Result<_, _>>()?;
+    let yours = houses.iter().find(|h| h.id == YOURS);
+    let yours = yours.unwrap_or(&houses[0]).clone();
+    let own = (1..=houses.len())
+        .map(|fight| yours.at_fight(fight))
+        .collect();
+    // The neighbour's house is there as it was built.
+    for house in &mut houses {
+        *house = house.at_fight(0);
+    }
     Ok(Campaign {
         rules: rules()?,
-        houses: HOUSES
-            .iter()
-            .map(|text| serde_json::from_str(text))
-            .collect::<Result<_, _>>()?,
+        houses,
+        own,
         neighbours: serde_json::from_str(include_str!("../data/neighbours.json"))?,
         stock: serde_json::from_str(include_str!("../data/shop.json"))?,
     })

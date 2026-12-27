@@ -49,6 +49,7 @@ Each house must be recognisable from its outline and from its main colour alone.
 - The way to the front door is a `Way` (`garden/ways.rs`). It starts at the door that the level has. Your own stones end where you stand at the start.
 - Garden things stay clear of the paths and of the places for the tools. `cargo test -p wars_homes` checks this.
 - A house without a look of its own gets a plain one.
+- Garages, sheds, patios and other parts around a house share its colours but keep an outline of their own. All of them together stay below 8,000 triangles, furniture not counted.
 
 ## Characters
 
@@ -162,6 +163,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - It is only a view. Nobody gets there and nothing there breaks.
 - Everything is one mesh for a look from the gardens. Things have no backs, and what is far away has few corners.
 - Leave the strips beside the plot free up to 19 m from the middle, because trucks and cranes drive there. A test checks it. So each place has a road or a track on both sides.
+- Lay out a scenery for a plot that is 12 m wide on each side. A wider one pushes everything outwards by itself.
 - Take colours from `Land` and `trees` of the house's `Grounds`, so that the place suits its sky.
 - `kit::fine` marks what only fast PCs draw: window bars, eaves, pickets. A place must look complete without it.
 - Movement is slow, small and far away (`Motion`, `smoke`). Nothing may look like something that was thrown.

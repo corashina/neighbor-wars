@@ -67,6 +67,7 @@ fn play_against(who: Character, brings: Kit, seed: u64, pause: f32) -> Ended {
                 (hold, next) = (None, step + steps(pause));
             }
         } else if step >= next {
+            intent.forward = 0.0;
             throws += 1;
             let pieces = fight.sim().pieces();
             let standing: Vec<Vector> = (0..pieces.len())
@@ -85,7 +86,9 @@ fn play_against(who: Character, brings: Kit, seed: u64, pause: f32) -> Ended {
                 intent.fire = true;
                 hold = Some(step + steps(aim.hold).max(2));
             } else {
-                next = step + 5;
+                // Every fall takes them a bit away from the fence, until it is too far.
+                (intent.yaw, intent.pitch, intent.forward) = (0.0, 0.0, 1.0);
+                next = step + steps(0.4);
             }
         }
         fight.step(&intent);
@@ -128,7 +131,7 @@ fn nobody_holds_out_for_ever() {
 #[ignore = "prints the balance"]
 fn balance() {
     std::thread::scope(|scope| {
-        for (seed, pause) in [(1, 0.8), (2, 0.8), (3, 1.6), (4, 1.6)] {
+        for (seed, pause) in [(1, 0.8), (2, 0.8), (3, 1.6), (4, 1.6), (5, 1.6), (6, 1.6)] {
             scope.spawn(move || println!("pause {pause}: {:?}", play(seed, pause)));
         }
     });

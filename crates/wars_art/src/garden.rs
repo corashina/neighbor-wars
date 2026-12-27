@@ -496,7 +496,8 @@ fn planted(p: &Plot, grounds: &Grounds) -> Vec<Planted> {
         Trees::Clipped => clipped(h * 0.75, lollipop),
     };
     // Trees and hedges: behind the house and on its left.
-    put(grow(4.6, 1, false), -w + 0.6, -h + 0.4, 0.4);
+    // Far enough from the fence that a person fits between.
+    put(grow(4.6, 1, false), -w + 0.9, -h + 0.4, 0.4);
     put(grow(3.5, 2, true), w - 0.4, -h + 0.2, 1.0);
     put(grow(3.9, 3, false), -w + 0.2, front * 0.12, 2.0);
     if w > 10.7 {

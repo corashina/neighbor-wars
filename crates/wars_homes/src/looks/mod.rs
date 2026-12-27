@@ -1,6 +1,7 @@
 //! The ten looks. Each file dresses one house of `wars_levels`; read it as a list of what makes
 //! that place different from the others.
 
+mod annexes;
 mod beach;
 mod bungalow;
 mod cabin;
@@ -22,6 +23,7 @@ use wars_art::scenery::Kind;
 use wars_art::sky::{self, Sky};
 use wars_levels::{Axis, House};
 
+use self::annexes::{barn_leaves, bulbs, gate, vine};
 use crate::fine::{self, Cover};
 use crate::furniture::*;
 use crate::rooms::{Den, railing};
@@ -72,7 +74,7 @@ impl<'a> Site<'a> {
     /// Other paint for a part of the house, between two places along x. Call it before
     /// [`Self::coat`]. It must begin beside an inner wall and not on it.
     fn patch(&mut self, x: [f32; 2], coat: Coat) {
-        let b = &self.house.blocks[0];
+        let b = self.house.main();
         let z = [-0.5, 0.5].map(|k| b.at[1] + k * b.size[1]);
         self.home.coats.push(Coat {
             min: [x[0], z[0]],
@@ -109,7 +111,11 @@ impl<'a> Site<'a> {
     fn finish(&mut self, finish: impl Fn(&str) -> Finish) {
         let rules = wars_levels::rules().expect("the rules load");
         let parts = self.house.parts(&rules);
-        self.fit(trimmings(&parts, &self.house.rooms(), finish));
+        // A garage has bare walls.
+        let main = &self.house.main().id;
+        let mut rooms = self.house.rooms();
+        rooms.retain(|r| &self.house.block_of(&r.id).id == main);
+        self.fit(trimmings(&parts, &rooms, finish));
     }
 
     fn put(&mut self, mesh: Mesh, x: f32, z: f32, yaw: f32) {
@@ -131,15 +137,9 @@ type Fill = fn(Den) -> Den;
 
 /// A light bend that suits a small house more than a large one.
 fn crook(house: &House, lean: (f32, f32), twist: f32, flare: f32, sag: f32) -> Crook {
-    let half = |i: usize| {
-        let edges = house.blocks.iter().map(|b| b.at[i].abs() + b.size[i] * 0.5);
-        edges.fold(0.0, f32::max)
-    };
-    let top = house
-        .blocks
-        .iter()
-        .map(|b| Wing::new(house, &b.id).top)
-        .fold(0.0, f32::max);
+    let main = house.main();
+    let half = |i: usize| main.at[i].abs() + main.size[i] * 0.5;
+    let top = Wing::new(house, &main.id).top;
     Crook {
         half: (half(0), half(1)),
         lean,
@@ -149,7 +149,7 @@ fn crook(house: &House, lean: (f32, f32), twist: f32, flare: f32, sag: f32) -> C
         sag_from: top - 0.6,
         sag_to: top + 1.2,
         // The ridge of a house with its gable to the front runs along Z.
-        sag_along_x: house.blocks[0].span == Axis::Z,
+        sag_along_x: main.span == Axis::Z,
     }
 }
 
@@ -231,6 +231,16 @@ pub fn home(house: &House) -> Home {
         "grand_mansion" => mansion::grand_mansion(house),
         _ => Home::default(),
     };
+    let annexes: Vec<_> = house.blocks[1..].iter().map(|b| (b.at, b.size)).collect();
+    // What stood in the garden made room for them.
+    home.things.retain(|t| {
+        let (lo, hi) = t.mesh.bounds().unwrap_or_default();
+        let r = hi.max(-lo);
+        let r = r.x.max(r.z) * 0.8;
+        annexes
+            .iter()
+            .all(|(at, size)| (0..2).any(|i| (t.at[i] - at[i]).abs() > size[i] * 0.5 + r))
+    });
     let clear = &mut home.grounds.clear;
     clear.extend(house.footprints());
     for t in &home.things {

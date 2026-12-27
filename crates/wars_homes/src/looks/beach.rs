@@ -160,14 +160,36 @@ pub fn beach_house(house: &House) -> Home {
     });
     s.put(deck(8.7, 1.5), 0.85, 4.85, 0.0);
     s.put(boat(3.2, p::WALL_CORAL), 9.2, 7.4, 0.6);
-    s.put(parasol(p::DOOR_RED), -8.8, 3.6, 0.0);
-    s.put(deck_chair(p::ROOF_SEA), -9.8, 5.7, 0.2);
-    s.put(deck_chair(p::WALL_BUTTER), -8.0, 5.7, -0.2);
+    s.put(parasol(p::DOOR_RED), -10.4, 4.7, 0.0);
+    s.put(deck_chair(p::ROOF_SEA), -11.2, 6.4, 0.2);
+    s.put(deck_chair(p::WALL_BUTTER), -9.6, 6.4, -0.2);
     s.put(surfboard(p::WALL_BUTTER), 7.0, 2.9, -0.3);
     s.put(surfboard(p::WALL_CORAL), 7.9, 3.2, 0.2);
     s.put(surfboard(p::ROOF_SEA), 8.8, 2.9, 0.0);
     s.put(sandcastle(), -8.4, 9.4, 0.3);
     s.put(life_ring(), 5.6, 10.6, 0.0);
+    let hut = Coat {
+        wall: (p::WALL_CORAL, BOARDS),
+        roof: (p::CLOUD, BOARDS),
+        trim: p::CLOUD,
+        door: p::WALL_BUTTER,
+        ..Coat::default()
+    };
+    s.annex("hut", 0.35, hut);
+    s.dens(
+        0.1,
+        vec![(
+            "hut.s0.boards",
+            (p::WALL_BUTTER.mix(p::CLOUD, 0.45), BOARDS),
+            |d| {
+                d.wall(West, -0.9, surf_rack())
+                    .wall(North, -9.0, crates())
+                    .wall(East, 1.0, shelf(1.1, true))
+                    .wall(West, 1.6, barrel())
+                    .stand(-9.9, 0.6, FRAC_PI_2, rug(1.9, 1.1, p::ROOF_SEA))
+            },
+        )],
+    );
     s.home
 }
 

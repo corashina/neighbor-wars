@@ -203,14 +203,51 @@ pub fn farmhouse(house: &House) -> Home {
             ..Finish::default()
         }
     });
-    s.put(tractor(p::HEDGE), 8.8, 4.0, 0.5);
-    s.put(hay_bale(), 7.0, -1.6, 0.4);
-    s.put(hay_bale(), 7.4, -3.4, 1.3);
+    s.put(tractor(p::HEDGE), 7.9, 6.2, 0.5);
+    s.put(hay_bale(), 14.5, 1.6, 0.4);
+    s.put(hay_bale(), 14.7, -0.4, 1.3);
     s.put(wind_pump(), -10.4, -5.4, 0.4);
     s.put(pumpkins(), -7.6, 8.2, 0.2);
     s.put(pumpkins(), -9.4, 7.4, 1.4);
     s.put(scarecrow(), -8.8, 9.6, 0.2);
     s.put(milk_churns(), 2.45, 4.6, 0.0);
+    let posts = Coat {
+        wall: (p::WOOD_LIGHT, BOARDS),
+        roof: (p::WOOD_DARK, BOARDS),
+        trim: p::WOOD_DARK,
+        ..Coat::default()
+    };
+    s.annex("woodstore", 0.2, posts);
+    let red = Coat {
+        wall: (p::WALL_BARN, BOARDS),
+        roof: (tin.color, tin.material),
+        trim: p::TRIM_CREAM,
+        door: p::WALL_BARN.shade(0.8),
+        ..Coat::default()
+    };
+    s.annex("barn", 0.4, red);
+    let w = s.wing("barn");
+    s.fit(barn_leaves(&w, p::WALL_BARN, p::TRIM_CREAM));
+    s.dens(
+        0.1,
+        vec![
+            ("woodstore.s0.logs", (p::WOOD_LIGHT, BOARDS), |d| {
+                d.wall(East, 2.9, crates()).wall(North, -7.2, barrel())
+            }),
+            ("barn.s0.threshing", plank, |d| {
+                d.wall(West, 0.5, hay())
+                    .wall(West, 2.2, hay())
+                    .wall(East, 0.4, workbench(1.8))
+                    .wall(East, 2.4, sacks(p::HAY))
+                    .wall(North, 12.2, barrel())
+            }),
+            ("barn.s0.byre", plank, |d| {
+                d.wall(North, 9.0, manger())
+                    .wall(North, 11.6, manger())
+                    .wall(East, -2.4, hay())
+            }),
+        ],
+    );
     s.home
 }
 

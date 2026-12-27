@@ -2,7 +2,7 @@
   "id": "glass_villa",
   "name": "Glass villa",
   "payout": 2630,
-  "toughness": 1.6,
+  "toughness": 1.15,
   "blocks": [
     { "id": "villa", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "concrete", "floors": "concrete", "span": "z",
@@ -35,6 +35,33 @@
             { "room": "dressing", "side": "east", "at": 2.8 },
             { "room": "bathroom", "side": "east", "at": -2.8 },
             { "room": "bedroom", "side": "west", "at": 2 },
-            { "room": "studio", "side": "west", "at": -2 } ] } ] }
+            { "room": "studio", "side": "west", "at": -2 } ] } ] },
+    { "id": "garage", "joins": "east", "at": [-7.4, 0.8], "size": [4.8, 5.4], "storeys": 1, "storey_height": 2.5,
+      "walls": "concrete", "floors": "concrete", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.3, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "car", "area": [-2.4, -2.7, 2.4, 2.7], "windows": ["north", "west"] } ],
+          "doors": [
+            { "room": "car", "side": "south", "at": 0 } ] } ] },
+    { "id": "cabana", "joins": "west", "open": true, "at": [7.5, -2.6], "size": [5.0, 2.8], "storeys": 1, "storey_height": 2.5,
+      "walls": "wood", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.2, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "bar", "area": [-2.5, -1.4, 2.5, 1.4] } ],
+          "doors": [] } ] },
+    { "id": "pool_house", "at": [13.6, -0.4], "size": [3.8, 5.0], "storeys": 1, "storey_height": 2.5,
+      "walls": "glass", "floors": "concrete", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.3, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "sauna", "area": [-1.9, -2.5, 1.9, 2.5] } ],
+          "doors": [
+            { "room": "sauna", "side": "south", "at": 0 },
+            { "room": "sauna", "side": "west", "at": -1.2 } ] } ] }
   ]
 }

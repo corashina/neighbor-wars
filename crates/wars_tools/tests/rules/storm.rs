@@ -8,7 +8,7 @@ use wars_tools::{Event, Item, Moment, Order, Readiness, Refusal, STEP, Storm, To
 const ALL: [Item; 4] = [Item::Storm, Item::Thundercloud, Item::Hail, Item::Cyclone];
 
 fn over_the_house() -> Vec3 {
-    Vec3::new(1.0, 7.0, -10.5)
+    Vec3::new(1.0, 3.6, -10.5)
 }
 
 /// Runs a step at a time and hands over what is there after each.
