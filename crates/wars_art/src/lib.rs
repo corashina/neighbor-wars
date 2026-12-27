@@ -21,6 +21,7 @@ pub mod home;
 pub mod house;
 pub mod mesh;
 pub mod palette;
+pub mod scenery;
 pub mod shader;
 pub mod sky;
 pub mod soil;

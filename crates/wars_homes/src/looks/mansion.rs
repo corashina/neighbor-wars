@@ -16,8 +16,7 @@ pub fn grand_mansion(house: &House) -> Home {
         land: Land {
             near: hex(0x47705F),
             far: hex(0x2F4A6E),
-            hills: 1.2,
-            neighbours: 0.0,
+            houses: 1.0,
         },
         clutter: false,
         ..Grounds::default()

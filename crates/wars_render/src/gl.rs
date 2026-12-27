@@ -15,6 +15,8 @@ use wars_art::{detail, texture, yard};
 pub const YARD: u32 = 4;
 /// Texture slot for the colour and height of the grass.
 pub const TURF: u32 = 12;
+/// Texture slot for the shadows of the scenery.
+pub const SHADE: u32 = 13;
 /// The part of the depth that belongs to the hands. The world only gets there closer than 7 cm.
 const HANDS: f32 = 0.1;
 /// Texture slot for clouds and cracks. Nothing else uses it, so it stays bound.
@@ -824,6 +826,57 @@ pub fn describe_vertices(gl: &glow::Context) {
         for i in 0..4 {
             gl.enable_vertex_attrib_array(i);
         }
+    }
+}
+
+/// The shadows that the scenery throws on its own ground.
+pub struct Shade(glow::Texture);
+
+impl Shade {
+    /// Takes the shade from [`wars_art::scenery::Scenery::build`].
+    pub fn new(gl: &glow::Context, texels: &[u8]) -> Result<Self, String> {
+        let n = wars_art::scenery::SHADE;
+        assert_eq!(texels.len(), n * n);
+        // SAFETY: the context is alive, and the length was just checked against the size.
+        unsafe {
+            use glow::*;
+            let shade = Self(gl.create_texture()?);
+            shade.bind(gl);
+            let n = n as i32;
+            gl.tex_image_2d(
+                TEXTURE_2D,
+                0,
+                R8 as i32,
+                n,
+                n,
+                0,
+                RED,
+                UNSIGNED_BYTE,
+                PixelUnpackData::Slice(Some(texels)),
+            );
+            gl.generate_mipmap(TEXTURE_2D);
+            for (key, value) in [
+                (TEXTURE_MIN_FILTER, LINEAR_MIPMAP_LINEAR),
+                (TEXTURE_WRAP_S, CLAMP_TO_EDGE),
+                (TEXTURE_WRAP_T, CLAMP_TO_EDGE),
+            ] {
+                gl.tex_parameter_i32(TEXTURE_2D, key, value as i32);
+            }
+            Ok(shade)
+        }
+    }
+
+    pub fn bind(&self, gl: &glow::Context) {
+        // SAFETY: the texture belongs to this context.
+        unsafe {
+            gl.active_texture(glow::TEXTURE0 + SHADE);
+            gl.bind_texture(glow::TEXTURE_2D, Some(self.0));
+        }
+    }
+
+    pub fn free(self, gl: &glow::Context) {
+        // SAFETY: the texture belongs to this context and is not used again.
+        unsafe { gl.delete_texture(self.0) };
     }
 }
 

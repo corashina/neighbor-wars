@@ -9,7 +9,7 @@ use crate::house::kit::{blossom, noise, rail, slab};
 use crate::mesh::{Grain, Material, Mesh, Rng, Surface, box_corners};
 use crate::palette::{self, Rgb};
 use glam::{Affine3A, EulerRot, FloatExt, Quat, Vec2, Vec3};
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{PI, TAU};
 use std::ops::Range;
 
 const fn v(x: f32, y: f32, z: f32) -> Vec3 {
@@ -69,15 +69,13 @@ pub enum Trees {
     Clipped,
 }
 
-/// The country beyond the fence.
+/// What the scenery beyond the fence takes from a house. See [`crate::scenery`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Land {
     pub near: Rgb,
     pub far: Rgb,
-    /// Height of the hills: 1 is usual, 0 is flat like the sea.
-    pub hills: f32,
-    /// Height of the houses next door: 1 is usual, 0 leaves them out.
-    pub neighbours: f32,
+    /// Height of the houses in the street. 1 is a village, and from 1.5 on it is a town.
+    pub houses: f32,
 }
 
 /// The garden's own character.
@@ -114,8 +112,7 @@ impl Default for Grounds {
             land: Land {
                 near: palette::GRASS.shade(0.86),
                 far: palette::HEDGE,
-                hills: 1.0,
-                neighbours: 1.0,
+                houses: 1.0,
             },
             clutter: true,
             clear: Vec::new(),
@@ -200,7 +197,6 @@ pub fn garden(half: f32, house: (f32, f32)) -> Mesh {
     let p = Plot::new((half, half), house, false);
     let mut m = lawn(&p);
     let grounds = Grounds::default();
-    m.append(&countryside(p.hx, p.hz, &grounds.land));
     m.append(&dressing(&p, &grounds).mesh);
     m
 }
@@ -262,8 +258,7 @@ pub struct Surroundings {
     /// A vertex keeps the number of its thing in `info[1]` (low byte) and
     /// `info[3]` (high byte), as house pieces do.
     pub mesh: Mesh,
-    /// Where each thing stands, along x and z. Thing 0 is the land beyond the
-    /// fence, which stands nowhere.
+    /// Where each thing stands, along x and z.
     pub feet: Vec<Vec2>,
 }
 
@@ -289,16 +284,10 @@ impl Surroundings {
     }
 }
 
-/// Everything around the houses but the lawn: the land beyond, each garden, and a low fence in
-/// between. `half` goes along x and z.
+/// Everything around the houses but the lawn: each garden, and a low fence in between. `half` goes
+/// along x and z. What lies beyond the plot is [`crate::scenery`].
 pub fn surroundings(half: (f32, f32), lots: &[Lot], fence_height: f32) -> Surroundings {
-    let land = lots
-        .last()
-        .map_or(Grounds::default().land, |l| l.grounds.land);
-    let mut all = Surroundings {
-        mesh: countryside(half.0, half.1, &land),
-        feet: vec![Vec2::INFINITY],
-    };
+    let mut all = Surroundings::default();
     let place = |all: &mut Surroundings, parts: &Parts, at: Affine3A| {
         let first = all.mesh.vertices.len();
         all.mesh.append_at(&parts.mesh, at);
@@ -571,306 +560,6 @@ fn lawn(p: &Plot) -> Mesh {
         }
     }
     m
-}
-
-/// Houses beside the plot stand at least this far from the fence, in metres.
-const STREET: f32 = 10.6;
-
-/// Meadow, low hills, and neighbours beyond the fence.
-fn countryside(hx: f32, hz: f32, land: &Land) -> Mesh {
-    let mut m = Mesh::new();
-    const SEGS: i32 = 48;
-    const RINGS: i32 = 9;
-    let half = hx.max(hz);
-    let far = half + 32.0;
-    let ground = |a: f32, t: f32| {
-        let (s, c) = a.sin_cos();
-        // From the fence, whose corners lie at 45 degrees here, to a wide circle.
-        let near = 1.0 / s.abs().max(c.abs());
-        let (x, z) = (
-            c * (hx * near + (far - hx * near) * t),
-            s * (hz * near + (far - hz * near) * t),
-        );
-        let hills = 3.4 + 2.2 * (a * 3.0 + 0.6).sin() + 1.3 * (a * 7.0 + 2.0).sin();
-        // Drop away at the rim, so the edge of the world hides behind the hills.
-        let y = land.hills * hills * ease(0.22, 0.78, t) * (1.0 - 1.35 * ease(0.8, 1.0, t))
-            + 0.35 * land.hills * (x * 0.3).sin() * (z * 0.27).cos() * ease(0.0, 0.3, t);
-        v(x, y, z)
-    };
-    // Angles measured so that the lawn's corners fall on a vertex.
-    let base = m.vertices.len() as u32;
-    for r in 0..=RINGS {
-        for i in 0..=SEGS {
-            let (a, t) = (i as f32 / SEGS as f32 * TAU, r as f32 / RINGS as f32);
-            let p = ground(a, t);
-            let (da, dt) = (TAU / SEGS as f32, 1.0 / RINGS as f32);
-            let n = (ground(a, t + dt) - ground(a, t - dt))
-                .cross(ground(a - da, t) - ground(a + da, t));
-            let field = noise(3, (i % SEGS) / 6, r / 3);
-            let c = land
-                .near
-                .mix(land.far, 0.18 + 0.4 * ease(0.3, 0.9, t))
-                .mix(land.near.mix(palette::PAPER, 0.35), 0.35 * field);
-            m.vertex(p, n, open_ground(c, land.near));
-        }
-    }
-    let w = SEGS as u32 + 1;
-    for r in 0..RINGS as u32 {
-        for i in 0..SEGS as u32 {
-            let a = base + r * w + i;
-            m.quad(a, a + 1, a + w + 1, a + w);
-        }
-    }
-    // Round copses on the slopes.
-    for i in 0..if land.hills > 0.2 { 12 } else { 0 } {
-        let (a, t) = (
-            i as f32 * 0.524 + noise(5, i, 0) * 0.25,
-            0.42 + 0.3 * noise(5, i, 1),
-        );
-        let r = 1.2 + 1.3 * noise(5, i, 2);
-        let c = land.far.mix(land.near, 0.5 * noise(5, i, 3));
-        m.ball(
-            ground(a, t) + Vec3::Y * r * 0.45,
-            v(r * 1.25, r, r * 1.1),
-            Quat::IDENTITY,
-            7,
-            leaves(c),
-        );
-    }
-    // The neighbours, seen from behind their hedges.
-    let homes = [
-        (-2.0, palette::WALL_CORAL, 1.0),
-        (-1.5, palette::WALL_BUTTER, 1.15),
-        (-0.72, palette::WALL_LILAC, 0.95),
-        (-2.75, palette::WALL_LILAC, 1.1),
-        (2.55, palette::WALL_BUTTER, 1.0),
-        (-0.3, palette::WALL_CORAL, 1.05),
-        (0.75, palette::WALL_TEAL, 0.95),
-    ];
-    for (i, (a, c, k)) in homes.into_iter().enumerate() {
-        if land.neighbours == 0.0 {
-            break;
-        }
-        // Beside the plot they stand behind the street, where trucks and cranes drive.
-        let near = (30.0 - half).max(9.0) / 32.0;
-        let mut places = (0..20).map(|i| ground(a, near + i as f32 * 0.015));
-        let clear = |at: &Vec3| !(hx - 3.5..hx + STREET).contains(&at.x.abs());
-        let at = places
-            .clone()
-            .find(clear)
-            .or(places.next_back())
-            .unwrap_or_default();
-        let turn =
-            Quat::from_rotation_y((-at.x).atan2(-at.z) + 0.5 * (noise(9, i as i32, 0) - 0.5));
-        m.append_at(
-            &neighbour(c, i as u32, land.neighbours),
-            Affine3A::from_scale_rotation_translation(Vec3::splat(k), turn, at - Vec3::Y * 0.3),
-        );
-    }
-    m
-}
-
-/// A house beyond the fence, `tall` times as high as a cottage. Its door looks along +Z.
-fn neighbour(paint: Rgb, seed: u32, tall: f32) -> Mesh {
-    let mut m = Mesh::new();
-    let n = |i: i32| noise(seed, i, 50);
-    let (w, d) = (2.6 + n(0), 2.2);
-    let (h, top) = ((3.0 + 0.8 * n(1)) * tall, (2.4 + 1.4 * n(2)) * tall.sqrt());
-    let mut body = box_corners(v(-w, 0.0, -d), v(w, h, d));
-    for (i, c) in body.iter_mut().enumerate() {
-        if i & 2 != 0 {
-            c.x *= 1.08;
-        }
-    }
-    let wall = [Material::Boards, Material::Plaster, Material::Bricks][seed as usize % 3];
-    m.hexa(body, 0.08, Surface::new(paint.shade(0.95), wall));
-    let cream = Surface::paint(palette::TRIM_CREAM);
-    let tiles = Surface::new(
-        if seed.is_multiple_of(2) {
-            palette::ROOF_PLUM
-        } else {
-            palette::ROOF_BRICK
-        },
-        Material::Tiles,
-    );
-    let metal = Surface::paint(palette::METAL_DARK.mix(palette::METAL, 0.4));
-    let (rw, rd, peak) = (w + 0.6, d + 0.7, h + top);
-    for s in [1.0f32, -1.0] {
-        let q = |x: f32, y: f32, z: f32| v(x * s, y, z * s);
-        let f = [
-            q(-rw, h - 0.4, rd),
-            q(rw, h - 0.4, rd),
-            q(rw - 0.3, peak + 0.2 * s, 0.0),
-            q(-rw + 0.3, peak - 0.2 * s, 0.0),
-        ];
-        slab(
-            &mut m,
-            f,
-            f.map(|p| p - v(0.0, 0.3, 0.0)),
-            tiles,
-            tiles,
-            cream,
-        );
-        let g = Surface::new(paint, wall);
-        let x = w * 0.98;
-        let ids = [q(x, h - 0.1, d), q(x, h - 0.1, -d), q(x, peak - 0.35, 0.0)]
-            .map(|p| m.vertex(p, Vec3::X * s, g));
-        m.tri(ids[0], ids[1], ids[2]);
-        // One window in each narrow side.
-        let mut side = Mesh::new();
-        window(
-            &mut side,
-            0.0,
-            1.6,
-            [None, Some(paint)][(seed % 2) as usize],
-            n(3) > 0.5,
-        );
-        m.append_at(
-            &side,
-            Affine3A::from_rotation_translation(
-                Quat::from_rotation_y(FRAC_PI_2 * s),
-                v((w * 1.03 + 0.02) * s, 0.0, 0.0),
-            ),
-        );
-    }
-    // The ridge is as crooked as the roof.
-    let ridge = |side: f32, y: f32| {
-        let x = rw - 0.3;
-        [(-x, -0.2), (x, 0.2)].map(|(x, lean)| v(x, peak + lean + y, side))
-    };
-    for side in [0.17f32, -0.17] {
-        let ([a, b], [c, d]) = (ridge(side, -0.1), ridge(0.0, 0.12));
-        m.panel(
-            if side > 0.0 {
-                [a, b, d, c]
-            } else {
-                [b, a, c, d]
-            },
-            tiles,
-        );
-    }
-    let brick = Surface::new(palette::BRICK, Material::Bricks);
-    let chimney = v(w * 0.45, peak + 0.1, -0.5);
-    bar(&mut m, chimney, v(0.7, 1.7, 0.7), brick);
-    bar(
-        &mut m,
-        chimney + v(0.0, 0.88, 0.0),
-        v(0.9, 0.16, 0.9),
-        cream,
-    );
-    bar(
-        &mut m,
-        chimney + v(0.0, 1.1, 0.0),
-        v(0.34, 0.34, 0.34),
-        tiles,
-    );
-    // The front: a door between windows, and more windows on each floor above.
-    bar(
-        &mut m,
-        v(w * 0.93, h * 0.5 - 0.2, d + 0.12),
-        v(0.1, h - 0.4, 0.1),
-        metal,
-    );
-    bar(
-        &mut m,
-        v(0.0, h - 0.46, rd + 0.05),
-        v(rw * 2.0, 0.13, 0.14),
-        metal,
-    );
-    // Boards up the corners.
-    for x in [-w, w] {
-        bar(&mut m, v(x, h * 0.5, d), v(0.26, h, 0.26), cream);
-    }
-    let shutters = (!seed.is_multiple_of(3))
-        .then_some([palette::HEDGE, palette::WALL_NAVY][(seed / 2 % 2) as usize]);
-    let mut front = Mesh::new();
-    for floor in 0..((h - 0.4) / 2.6).max(1.0) as i32 {
-        for (i, x) in [-0.56, 0.0, 0.56].into_iter().enumerate() {
-            if floor > 0 || i != 1 {
-                let lit = noise(seed, i as i32, 60 + floor) > 0.4;
-                window(&mut front, x * w, 1.65 + 2.6 * floor as f32, shutters, lit);
-            }
-        }
-    }
-    let door =
-        Surface::paint([palette::DOOR_RED, palette::WALL_NAVY, palette::HEDGE][seed as usize % 3]);
-    bar(&mut front, v(0.0, 1.15, 0.0), v(1.15, 2.3, 0.16), cream);
-    bar(&mut front, v(0.0, 1.1, 0.06), v(0.9, 2.1, 0.12), door);
-    let knob = [(0.27, 1.05), (0.37, 1.05), (0.37, 1.15), (0.27, 1.15)];
-    front.panel(knob.map(|(x, y)| v(x, y, 0.13)), metal);
-    bar(
-        &mut front,
-        v(0.0, 0.14, 0.4),
-        v(1.5, 0.2, 0.7),
-        Surface::new(palette::PATH_STONE, Material::Grit),
-    );
-    let hood = [
-        v(-0.85, 2.42, 0.75),
-        v(0.85, 2.42, 0.75),
-        v(0.85, 2.75, 0.0),
-        v(-0.85, 2.75, 0.0),
-    ];
-    slab(
-        &mut front,
-        hood,
-        hood.map(|p| p - Vec3::Y * 0.1),
-        tiles,
-        tiles,
-        cream,
-    );
-    m.append_at(&front, Affine3A::from_translation(v(0.0, 0.0, d + 0.02)));
-    m
-}
-
-/// A window of a far-off house, on a wall that faces +Z at z = 0.
-fn window(m: &mut Mesh, x: f32, y: f32, shutters: Option<Rgb>, lit: bool) {
-    let cream = Surface::paint(palette::TRIM_CREAM);
-    let pane = if lit {
-        Surface::new(palette::WINDOW_GLOW, Material::Glow)
-    } else {
-        Surface::new(palette::WINDOW_GLASS, Material::Shiny)
-    };
-    let mut face = |half: [f32; 2], z: f32, s: Surface| {
-        let q = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
-        m.panel(q.map(|(i, j)| v(x + i * half[0], y + j * half[1], z)), s);
-    };
-    face([0.36, 0.46], 0.09, pane);
-    face([0.025, 0.46], 0.1, cream);
-    face([0.36, 0.025], 0.1, cream);
-    for k in [-1.0f32, 1.0] {
-        bar(m, v(x + k * 0.41, y, 0.04), v(0.1, 1.12, 0.16), cream);
-        if let Some(color) = shutters {
-            bar(
-                m,
-                v(x + k * 0.65, y, 0.03),
-                v(0.34, 1.06, 0.08),
-                Surface::paint(color),
-            );
-        }
-    }
-    bar(m, v(x, y + 0.51, 0.04), v(0.96, 0.1, 0.18), cream);
-    bar(m, v(x, y - 0.51, 0.08), v(1.04, 0.09, 0.26), cream);
-}
-
-/// A sharp box on the front of what is far away. It has no back, and a tall thin one has no ends
-/// either, because nobody gets to see them.
-fn bar(m: &mut Mesh, center: Vec3, size: Vec3, s: Surface) {
-    let [a, b] = [center - size * 0.5, center + size * 0.5];
-    let front = [
-        v(a.x, a.y, b.z),
-        v(b.x, a.y, b.z),
-        v(b.x, b.y, b.z),
-        v(a.x, b.y, b.z),
-    ];
-    m.panel(front, s);
-    let ends = size.y < size.x * 3.0;
-    for i in 0..4 {
-        // The edges run along the bottom, up the right, along the top and down the left.
-        if ends || i % 2 == 1 {
-            let [from, to] = [front[i], front[(i + 1) % 4]];
-            m.panel([from.with_z(a.z), to.with_z(a.z), to, from], s);
-        }
-    }
 }
 
 /// Stepping stones, none of them quite in line.
