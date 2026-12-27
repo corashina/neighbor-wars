@@ -73,6 +73,9 @@ pub enum Doing {
     Resting,
     /// Picks something up from the lawn.
     Fetching,
+    /// Shows in plain sight that their special move is about to come. The tools know how long, see
+    /// [`wars_tools::Tools::special`].
+    Warning,
     /// The fight is lost, so they wave a white tea towel.
     GivingUp,
     /// Knocked over.

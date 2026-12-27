@@ -397,10 +397,13 @@ impl View {
             .collect();
         let planes = fight.tools().planes().map(|one| plane(one, blend));
         let planes: Vec<Plane> = planes.collect();
+        let second = Owner::BOTH.into_iter();
+        let second = second.filter_map(|owner| fight.tools().second_catapult(owner));
         let catapults: Vec<Catapult> = Owner::BOTH
             .into_iter()
             .filter(|owner| fight.tools().kit(*owner).has(Item::Catapult))
             .map(|owner| carried::catapult(fight.tools().catapult(owner)))
+            .chain(second.map(|machine| carried::catapult(&machine)))
             .collect();
         let storms: Vec<Storm> = fight.tools().storms().map(storm).collect();
         self.renderer.frame(&Frame {
@@ -559,6 +562,8 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         Doing::Repairing => Action::Repair,
         Doing::Hiding => Action::Hide,
         Doing::Gloating => Action::Gloat,
+        // Until somebody draws a pose for it.
+        Doing::Warning => Action::Gloat,
         Doing::GivingUp => Action::GiveUp,
         Doing::Resting => Action::Fall,
         Doing::Fetching => Action::Hide,

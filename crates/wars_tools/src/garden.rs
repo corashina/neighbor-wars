@@ -132,7 +132,7 @@ fn touches(person: &Person, at: Vec3, reach: f32) -> bool {
 }
 
 /// The same danger in the next step.
-fn pass(threat: &mut Option<Threat>) {
+pub(crate) fn pass(threat: &mut Option<Threat>) {
     if let Some(danger) = threat {
         danger.left -= STEP;
         if over(danger.left) {

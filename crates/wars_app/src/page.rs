@@ -109,6 +109,16 @@ pub fn bring_parcel(yours: bool) {
     });
 }
 
+/// Lets the neighbour begin their special move, for tests and pictures.
+#[wasm_bindgen]
+pub fn bring_special() {
+    with_page(|page| {
+        if let Some(playing) = &mut page.playing {
+            playing.fight.bring_special();
+        }
+    });
+}
+
 #[wasm_bindgen(start)]
 fn start() -> Result<(), JsValue> {
     // Without this, a crash shows only "unreachable" and a function number.

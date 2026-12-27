@@ -21,6 +21,7 @@ mod orders;
 mod rival;
 mod roster;
 mod scene;
+mod special;
 mod support;
 
 pub use character::Character;

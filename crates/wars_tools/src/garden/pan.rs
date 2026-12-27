@@ -224,6 +224,10 @@ impl Gadget for Pan {
         }
     }
 
+    fn at_rest(&self) -> bool {
+        self.flight.is_none()
+    }
+
     fn hurry(&mut self) {
         self.wait = Wait::default();
     }

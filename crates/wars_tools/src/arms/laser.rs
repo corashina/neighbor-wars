@@ -52,6 +52,8 @@ pub struct Laser {
     /// Where the next cut begins, and on which side of there it goes on.
     target: Vec3,
     side: f32,
+    /// Seconds for which it cuts.
+    burns: f32,
     /// Corners of the light from the lens to its end, or nothing. A mirror adds a corner.
     beam: Vec<Vec3>,
     /// Whether something of the other side was in the way of the last beam.
@@ -80,11 +82,29 @@ impl Laser {
             pitch: 0.0,
             target: Vec3::ZERO,
             side: 1.0,
+            burns: Self::BURN,
             beam: Vec::new(),
             met: false,
             singe: 0.0,
             shot: 0,
             cut_off: false,
+        }
+    }
+
+    /// Warms up at once and then cuts from one of these places to the other, for a special move. It
+    /// stands at `at` and turns as fast as always, so a wide house takes longer.
+    pub(crate) fn sweep(owner: Owner, at: Vec3, [from, to]: [Vec3; 2]) -> Self {
+        let turned = |place: Vec3| {
+            let way = (place - at) * -owner.sign();
+            libm::atan2f(-way.x, way.z)
+        };
+        let way = turned(to) - turned(from);
+        Self {
+            state: State::Warming { left: Self::WARM },
+            target: from,
+            side: way.signum(),
+            burns: way.abs() / SWEEP,
+            ..Self::new(owner, Tuning::default())
         }
     }
 
@@ -108,7 +128,7 @@ impl Laser {
                 self.singe = SINGE;
                 self.met = false;
                 cx.happens(Item::Laser, Moment::Fires, at);
-                State::Burning { left: Self::BURN }
+                State::Burning { left: self.burns }
             }
             State::Burning { .. } => {
                 cx.happens(Item::Laser, Moment::Ends, at);
@@ -177,6 +197,13 @@ impl Laser {
 
 impl Gadget for Laser {
     fn step(&mut self, _input: &Input, cx: &mut Context) {
+        if let (0, State::Warming { .. }, Some(at)) =
+            (self.shot, self.state, cx.body.as_deref().map(Body::middle))
+        {
+            // For a sweep it warms up from the start, and nobody has heard of it yet.
+            self.shot = cx.new_id();
+            cx.happens(Item::Laser, Moment::Warns, at);
+        }
         let Some(body) = cx.body.as_deref_mut() else {
             return;
         };
@@ -231,6 +258,14 @@ impl Gadget for Laser {
         self.cut_off = !self.beam.is_empty();
         self.beam.clear();
         self.state = State::Cooling { left: self.cool };
+    }
+
+    fn quit(&mut self) {
+        self.broke();
+    }
+
+    fn at_rest(&self) -> bool {
+        matches!(self.state, State::Ready | State::Cooling { .. }) && !self.cut_off
     }
 
     fn hurry(&mut self) {

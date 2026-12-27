@@ -217,6 +217,9 @@ impl Fight {
         sim.set_build(Owner::Neighbour, tumble::build(neighbours::body(id)));
         let mut tools = Tools::with_kits(Owner::BOTH.map(Yard::new), kits, seed as u32);
         tools.stare(Owner::Neighbour, character.machines_stare);
+        if let Some((special, warns)) = character.special {
+            tools.set_special(Owner::Neighbour, special, warns);
+        }
         let rival = Rival::new(
             Owner::Neighbour,
             character,
@@ -500,7 +503,9 @@ impl Fight {
         let family = self.family.step(you.feet(), &scene, &world);
         let mut damage = Owner::BOTH.map(|owner| self.sim.damage_share(owner));
         if let Some(owner) = self.behind.take() {
-            damage[owner.index()] += 1.0;
+            // A little more than it takes, because much damage brings the special move too.
+            let behind = damage[owner.other().index()] + 0.21;
+            damage[owner.index()] = damage[owner.index()].max(behind);
         }
         self.tools.tell_damage(damage);
         self.tools
@@ -759,6 +764,12 @@ impl Fight {
     /// Sends this side its parcel now, as if it were far behind. For tests and pictures.
     pub fn bring_parcel(&mut self, owner: Owner) {
         self.behind = Some(owner);
+    }
+
+    /// Lets the neighbour begin their special move now, whatever the damage is. For tests and
+    /// pictures.
+    pub fn bring_special(&mut self) {
+        self.tools.hasten_special(Owner::Neighbour);
     }
 
     #[must_use]

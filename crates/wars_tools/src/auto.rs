@@ -123,6 +123,23 @@ fn random_place(
     })
 }
 
+/// The two ends of the house of `foe` as far as it still stands, at one height and as seen from the
+/// fence.
+pub(crate) fn ends(world: &(impl World + ?Sized), foe: Owner, height: f32) -> Option<[Vec3; 2]> {
+    /// Tries, and metres between two of them.
+    const TRIES: i32 = 12;
+    const STRIDE: f32 = 0.4;
+    let look = |n: i32| {
+        let from = Vec3::new(n as f32 * STRIDE, height, 0.0);
+        let at = world.ray(from, from.with_z(DEPTH[1] * foe.sign()))?;
+        stands(at, foe).then_some(at)
+    };
+    Some([
+        (-TRIES..=TRIES).find_map(look)?,
+        (-TRIES..=TRIES).rev().find_map(look)?,
+    ])
+}
+
 /// Whatever stands now where somebody has shot before.
 fn again(
     world: &(impl World + ?Sized),

@@ -64,6 +64,8 @@ pub(crate) struct Line<V> {
     visit: Option<V>,
     /// What has hit the vehicle since the last step.
     bumps: Vec<Load>,
+    /// Whoever phoned wants them to go.
+    quits: bool,
 }
 
 impl<V> Default for Line<V> {
@@ -71,6 +73,7 @@ impl<V> Default for Line<V> {
         Self {
             visit: None,
             bumps: Vec::new(),
+            quits: false,
         }
     }
 }
@@ -100,6 +103,9 @@ impl<V: Visit> Line<V> {
         let Some(vehicle) = vehicle else {
             return self.bumps.clear();
         };
+        if std::mem::take(&mut self.quits) && !vehicle.leaves() {
+            vehicle.leave(cx.traffic);
+        }
         for load in self.bumps.drain(..) {
             let at = vehicle.middle();
             if vehicle.bumped(load) {
@@ -127,6 +133,14 @@ impl<V: Visit> Gadget for Line<V> {
             // At work or leaving, so nobody answers the phone.
             Some(left) => Readiness::OnItsWay(left.max(0.0)),
         }
+    }
+
+    fn quit(&mut self) {
+        self.quits = true;
+    }
+
+    fn at_rest(&self) -> bool {
+        self.visit.is_none()
     }
 
     fn threats(&self, out: &mut Vec<Threat>) {
