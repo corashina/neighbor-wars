@@ -1,0 +1,162 @@
+# Closer and more exciting fights
+
+Status: Tomasz agreed to all of it on 27 December 2026. Step 1 is being built.
+
+Marks, as in [docs/plan.md](../../plan.md):
+- **[T]** Tomasz decided or agreed to it.
+- **[C]** Claude chose it. Tomasz can change it.
+
+All numbers are start values for the first play test. The builder may tune them, unless they are marked [T].
+
+## 1. What we want and why
+
+Tomasz asked for ways to improve the game. The weakest point is that fights are decided too early. We measured 80 fights of the scripted average player on 26 December 2026, 8 against each neighbour:
+
+| | Measured | Goal [T] |
+|---|---|---|
+| The lead changes, by at least 5 points of damage | 13 of 80 | at least 1 of 3 |
+| Whoever leads at half time wins | 69 of 80 | at most 7 of 10 |
+| The player wins | 76 of 80 | the last neighbour wins about half, the first four stay easy |
+| Length of fights 2 to 10, middle | 4.1 to 7.2 minutes | 4 to 8 minutes |
+
+Scripts only show that fights are close. Whether they are fun is for people to say.
+
+**Not goals [T]:** new tools, new houses, looks, menus and speed.
+
+**It has failed if**
+- Falling behind on purpose is a good plan.
+- The parcel decides the fight without any skill.
+- The player does not notice why something changed.
+
+## 2. The four steps
+
+Each step can be played, and Tomasz is asked before each merge **[T]**.
+
+1. The parcel, and the last 15 seconds
+2. The ten special moves
+3. Rooms that matter
+4. Harder neighbours, the offer after two losses, and the final balance
+
+After step 4, three to five friends of Tomasz play it **[T]**.
+
+## 3. The parcel (step 1)
+
+A side that is 20 points of damage behind gets a parcel, once in a fight, by the same rule for both sides **[T]**. "Behind" means that 20% more of its own house has come down than of the other one.
+
+| | |
+|---|---|
+| Where | On the lawn between the house and the fence, always at the same place: 1.2 m to the side and 3.4 m from the fence. Both sides see it, and a rock reaches it **[C]** |
+| How it comes | On a parachute, for 6 seconds. Nothing hurts it in the air **[C]** |
+| Opening | Hold the use key beside it for 3 seconds **[T]**. Letting go starts again from nothing, like every repair **[C]** |
+| Smashing | One rock of the other side, or anything stronger, that lands within 0.6 m **[T] a rock, [C] the distance**. What your own side throws does not hurt it **[C]** |
+| Nobody opens it | It stays **[C]** |
+
+Once it is open, it can't be smashed, and its owner picks one of three things **[T]**:
+
+| Help | What it does |
+|---|---|
+| `Machines` | All your machines are whole, full, switched on and ready at once |
+| `Call` | Your next phone call is free |
+| `Shelter` | Nothing can break your house for 15 seconds. Cracking rooms wait for that time |
+
+- The fight goes on while you pick. The keys 1 to 3 pick, and choose no tool until then **[C]**.
+- A help that would do nothing is grey: `Machines` without a machine, `Call` without a tool by phone **[C]**.
+- The helps of your family never open it and never smash one **[C]**. Only the two neighbours do.
+
+## 4. The last 15 seconds (step 1)
+
+After a win you get 15 seconds to flatten what is left **[T]**.
+
+- You have only the tools that you brought. They have no waits, and calls are free **[T]**.
+- There are no extra coins **[T]**. The coins and the prize are settled at the moment of the win.
+- The neighbour gives up and waves a white tea towel **[T]**. They do nothing else, their machines stop, and nothing can break your house any more **[C]**.
+- You can skip it **[T]**. Whoever pauses sees the result at once, as before **[C]**.
+- After a loss there is no such ending, and you can start again right away **[T]**. The result shows after 4 seconds, as before.
+
+## 5. The special moves (step 2)
+
+Each neighbour makes one special move, once, when half of the damage that they can take is done **[T]**: at 35% of their house. They use only tools that are in the game **[T]**.
+
+| Neighbour | Move | How you stop it |
+|---|---|---|
+| Homeowner | Throws five gnomes in a row | Knock them over |
+| Camper | Three quick slingshot shots | Knock them over |
+| Pensioner | Drags out a second catapult | Break it |
+| Dog owner | Whistles for three dogs | Order a pizza |
+| Surfer | Empties the whole potato cannon at once | A mattress |
+| Gardener | Repairs everything very fast for 20 seconds | Knock them over |
+| TV fan | The laser sweeps across the whole house | A mirror |
+| Farmer | Sends all the goats together | The hose |
+| Millionaire | Calls the plane and the crane together | Fireworks |
+| Pest controller | Copies the tool that hurt them most | The usual answer to that tool |
+
+All of this table is **[T]**. The warning lasts 6 seconds for the first four and 3 seconds for the others **[T]**. A well-aimed rock during the warning delays every move **[T]**.
+
+## 6. Rooms that matter (step 3)
+
+When one of these rooms falls, its owner feels it for 60 seconds, and then no more **[T]**. Without that limit, the side that is losing would get weaker and weaker.
+
+| Room | What its owner feels |
+|---|---|
+| Kitchen | Tools in the hand take a quarter longer to be ready |
+| Living room | Phone calls take 10 seconds longer |
+| Bathroom | A pipe bursts, and machines take a quarter longer to be ready |
+| Bedroom | A hit keeps a person on the ground for 5 seconds instead of 3 |
+
+- Where a house has no such room, a similar one takes its place **[T]**. The farmhouse has no living room.
+- Four small signs without text stand under the damage bar of each house. A sign blinks when the room cracks, and is grey once the room is lost. The sign also shows beside the aim when you aim at that room **[T]**.
+
+## 7. Harder neighbours (step 4)
+
+- The first four stay easy. From the fifth on it gets harder, until an average player loses about half of the fights against the last one **[T]**.
+- After two losses in a row against the same neighbour, the game offers to make them a little slower. You can refuse, and the prize stays the same **[T]**.
+- Free play has every rule of this document except that offer **[T]**.
+
+## 8. Contract of step 1
+
+`wars_tools`, new file `gift.rs`. The word "parcel" is taken by `wars_core::Parcel`, a piece of furniture.
+
+```rust
+pub enum Help { Machines, Call, Shelter }
+
+/// The parcel of one side.
+pub struct Gift { pub owner: Owner, pub at: Vec3, pub state: GiftState }
+
+pub enum GiftState {
+    /// It hangs on its parachute and lands in `left` seconds. `at` is in the air.
+    Comes { left: f32 },
+    /// It stands on the lawn. Somebody can open or smash it.
+    Lands,
+    /// It is open, and its owner has not picked yet.
+    Open,
+}
+
+impl Tools {
+    /// Call it before each step, with the damage of both houses from 0 to 1, by Owner::index.
+    pub fn tell_damage(&mut self, damage: [f32; 2]);
+    /// None before it comes, after it was smashed, and after its owner has picked.
+    pub fn gift(&self, owner: Owner) -> Option<&Gift>;
+    /// Whether a help would do something for this side now.
+    pub fn helps(&self, owner: Owner, help: Help) -> bool;
+    /// Seconds for which nothing can break the house of this side.
+    pub fn sheltered(&self, owner: Owner) -> f32;
+    /// Whether the next call of this side is free. `price` is 0 then.
+    pub fn calls_free(&self, owner: Owner) -> bool;
+    /// `owner` has won: from now on their tools have no waits and their calls are free, and the
+    /// other side does nothing more. Call `step` as before.
+    pub fn triumph(&mut self, owner: Owner);
+}
+
+// In the Intent of the tools:  pub picks: Option<Help>
+// What the use key offers:     Use::Open, with `Tools::work` as its progress from 0 to 1
+// Models to draw:              Model::Gift, Model::GiftOpen, Model::Parachute
+// For sound, hints, dust:
+Event::Gift { owner: Owner, moment: GiftMoment, at: Vec3 }
+pub enum GiftMoment { Comes, Lands, Opens, Smashed, Picked(Help), ShelterEnds }
+```
+
+- `wars_sim`: `Sim::shelter(owner, bool)`. While it is on, no hit, blast, fire, acid, water or digging takes anything from the house of this side, and its rooms do not fall.
+- `wars_app`: `Fight::triumph() -> Option<f32>` has the seconds that are left of the last 15, and `Fight::winner` counts its seconds from the end of them.
+- `wars_rival`: a wish to open the own parcel and one to smash the other one, and `Doing::GivingUp` for the white tea towel.
+
+Two people of the scripts in `duel` use the parcel by the same code as the neighbour.
