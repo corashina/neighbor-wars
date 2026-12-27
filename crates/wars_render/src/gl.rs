@@ -22,6 +22,32 @@ const HANDS: f32 = 0.1;
 /// Texture slot for clouds and cracks. Nothing else uses it, so it stays bound.
 pub const CRACKS: u32 = 7;
 
+/// Binds a texture for data that is written while menus may be on the screen.
+///
+/// `WebKit` on Linux paints the pictures of a page with the same driver, and leaves it with other
+/// textures than the browser believes. If ours was the last one in this slot, binding it again is
+/// skipped and the data gets lost without an error. A spare texture in between prevents that.
+///
+/// # Safety
+/// The context is alive, and the texture came from it and has this target.
+pub unsafe fn bind_to_write(gl: &glow::Context, slot: u32, target: u32, texture: glow::Texture) {
+    // SAFETY: the caller promises it.
+    unsafe {
+        gl.active_texture(glow::TEXTURE0 + slot);
+        if let Ok(spare) = gl.create_texture() {
+            gl.bind_texture(target, Some(spare));
+            // The driver binds it only once something is done with it.
+            if target == glow::TEXTURE_2D {
+                gl.tex_storage_2d(target, 1, glow::R8, 1, 1);
+            } else {
+                gl.tex_storage_3d(target, 1, glow::R8, 1, 1, 1);
+            }
+            gl.delete_texture(spare);
+        }
+        gl.bind_texture(target, Some(texture));
+    }
+}
+
 pub struct Program {
     pub id: glow::Program,
     at: Vec<(String, glow::UniformLocation)>,
@@ -402,8 +428,7 @@ impl Fixed {
         assert_eq!(texels.len(), w * h * 2);
         // SAFETY: the length was just checked against the texture's size.
         unsafe {
-            gl.active_texture(glow::TEXTURE0 + YARD);
-            gl.bind_texture(glow::TEXTURE_2D, Some(self.yard));
+            bind_to_write(gl, YARD, glow::TEXTURE_2D, self.yard);
             gl.tex_sub_image_2d(
                 glow::TEXTURE_2D,
                 0,
@@ -625,8 +650,7 @@ impl Cracks {
             let texels = self.source.rows(self.rows..end);
             // SAFETY: the rows are inside the texture, and `texels` has one byte for each texel.
             unsafe {
-                gl.active_texture(glow::TEXTURE0 + CRACKS);
-                gl.bind_texture(glow::TEXTURE_2D, Some(self.texture));
+                bind_to_write(gl, CRACKS, glow::TEXTURE_2D, self.texture);
                 gl.tex_sub_image_2d(
                     glow::TEXTURE_2D,
                     0,
@@ -768,8 +792,7 @@ impl Detail {
         // SAFETY: a layer has this size.
         unsafe {
             use glow::*;
-            gl.active_texture(TEXTURE0 + Self::SLOT);
-            gl.bind_texture(TEXTURE_2D_ARRAY, Some(self.texture));
+            bind_to_write(gl, Self::SLOT, TEXTURE_2D_ARRAY, self.texture);
             gl.tex_sub_image_3d(
                 TEXTURE_2D_ARRAY,
                 0,
@@ -790,8 +813,7 @@ impl Detail {
     fn shrink(&self, gl: &glow::Context) {
         // SAFETY: the texture came from this context.
         unsafe {
-            gl.active_texture(glow::TEXTURE0 + Self::SLOT);
-            gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(self.texture));
+            bind_to_write(gl, Self::SLOT, glow::TEXTURE_2D_ARRAY, self.texture);
             gl.generate_mipmap(glow::TEXTURE_2D_ARRAY);
         }
     }

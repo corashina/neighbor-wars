@@ -11,5 +11,9 @@ glam = "0.34.4"
 rustc-hash = "2"
 wars_core = { path = "../wars_core" }
 
+[features]
+# What only stands in the pictures for the menus.
+pictures = []
+
 [lints]
 workspace = true

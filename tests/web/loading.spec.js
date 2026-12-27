@@ -63,7 +63,7 @@ test("the next house is ready before the player picks it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Pick a house" })).toBeVisible();
   await expect.poll(async () => (await state(page)).ahead, { timeout: 10_000 }).toBe(true);
   await page.getByRole("button", { name: "Pick a house" }).click();
-  await clickAll(page, [FIRST, "Start the fight"]);
+  await clickAll(page, [FIRST, "Get ready", "Start the fight"]);
   const time = await loadTime(page);
   report("the next house starts in", time, budgets.nextHouseMs, "ms");
   expect(time).toBeLessThan(budgets.nextHouseMs);

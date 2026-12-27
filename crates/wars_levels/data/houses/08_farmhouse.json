@@ -2,7 +2,7 @@
   "id": "farmhouse",
   "name": "Farmhouse",
   "payout": 2280,
-  "toughness": 2.7,
+  "toughness": 2.2,
   "blocks": [
     { "id": "house", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "stone", "floors": "wood", "span": "z",
@@ -35,7 +35,26 @@
             { "room": "bedroom", "side": "east", "at": 2 },
             { "room": "children", "side": "east", "at": -2 },
             { "room": "bathroom", "side": "west", "at": 2.8 },
-            { "room": "spinning", "side": "west", "at": -2.8 } ] } ] }
+            { "room": "spinning", "side": "west", "at": -2.8 } ] } ] },
+    { "id": "woodstore", "joins": "east", "open": true, "at": [-6.8, 2.4], "size": [3.6, 3.2], "storeys": 1, "storey_height": 2.4,
+      "walls": "wood", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.15, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "logs", "area": [-1.8, -1.6, 1.8, 1.6] } ],
+          "doors": [] } ] },
+    { "id": "barn", "at": [10.4, 0], "size": [6.0, 8.0], "storeys": 1, "storey_height": 3.0,
+      "walls": "wood", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 2.6, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "threshing", "area": [-3, -1, 3, 4], "windows": ["east", "west"] },
+            { "id": "byre", "area": [-3, -4, 3, -1], "windows": ["north", "east"] } ],
+          "doors": [
+            { "room": "threshing", "side": "south", "at": 0 },
+            { "room": "threshing", "side": "north", "at": -1.2 } ] } ] }
   ],
   "chimneys": [
     { "id": "chimney", "at": [-5.45, 0], "size": [0.9, 0.9], "height": 9.2, "depth": 0.6, "material": "brick" }

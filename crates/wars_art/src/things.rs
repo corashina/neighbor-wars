@@ -4,31 +4,43 @@
 use crate::animals;
 use crate::ao;
 use crate::mesh::Mesh;
+#[cfg(feature = "pictures")]
+use crate::tools::signs;
 use crate::tools::support::Roast;
 use crate::tools::{arms, calls, drops, garden, guard, house, repair, rock, storm, support, toys};
 use glam::Vec3;
 
 /// One line for each kind: middle and radius of a ball around it, and the function that builds it.
+/// Those behind `pictures` are not in the game itself.
 macro_rules! things {
-    ($($(#[$doc:meta])* $kind:ident: ([$x:expr, $y:expr, $z:expr], $radius:expr), $mesh:expr;)*) => {
+    (
+        $($(#[$doc:meta])* $kind:ident: ([$x:expr, $y:expr, $z:expr], $radius:expr), $mesh:expr;)*
+        => $($(#[$extra_doc:meta])* $extra:ident: $extra_radius:expr, $extra_mesh:expr;)*
+    ) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum ThingKind {
             $($(#[$doc])* $kind,)*
+            $(#[cfg(feature = "pictures")] $(#[$extra_doc])* $extra,)*
         }
 
         impl ThingKind {
-            pub const ALL: &[Self] = &[$(Self::$kind),*];
+            pub const ALL: &[Self] = &[
+                $(Self::$kind,)*
+                $(#[cfg(feature = "pictures")] Self::$extra,)*
+            ];
 
             /// Middle and radius of a ball around it.
             pub fn ball(self) -> (Vec3, f32) {
                 match self {
                     $(Self::$kind => (Vec3::new($x, $y, $z), $radius),)*
+                    $(#[cfg(feature = "pictures")] Self::$extra => (Vec3::ZERO, $extra_radius),)*
                 }
             }
 
             fn build(self) -> Mesh {
                 match self {
                     $(Self::$kind => $mesh,)*
+                    $(#[cfg(feature = "pictures")] Self::$extra => $extra_mesh,)*
                 }
             }
         }
@@ -174,6 +186,17 @@ things! {
     Courier: ([0.0, 0.95, 0.0], 1.4), calls::courier();
     /// A ball of ice, larger than any real one.
     Hailstone: ([0.0, 0.0, 0.0], 0.24), storm::hailstone();
+
+    =>
+    // ---- Only in the pictures for the menus.
+    /// The name of the game, nailed together from planks. It stands on its origin.
+    Name: 6.0, signs::name();
+    /// Boards for buttons and texts. The origin is the middle.
+    BoardRed: 3.0, signs::board(signs::RED);
+    BoardCream: 3.0, signs::board(signs::CREAM);
+    BoardDark: 3.0, signs::board(signs::DARK);
+    /// The front of a shelf, much longer than its picture.
+    Shelf: 9.0, signs::shelf();
 }
 
 impl ThingKind {

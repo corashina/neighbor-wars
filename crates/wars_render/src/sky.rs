@@ -8,7 +8,7 @@ use glam::Mat4;
 use glow::HasContext;
 use wars_art::sky::{self, Billows, NOISE, PICTURES, Sky};
 
-use crate::gl::{Pending, Program};
+use crate::gl::{Pending, Program, bind_to_write};
 
 /// Texture slots for the two pictures that the sky shows, and for what clouds are made of.
 /// Nothing else uses them.
@@ -268,8 +268,7 @@ impl Painter {
         let n = NOISE as i32;
         // SAFETY: the layers are inside the texture and have two bytes for each voxel.
         unsafe {
-            gl.active_texture(glow::TEXTURE0 + BILLOWS);
-            gl.bind_texture(glow::TEXTURE_3D, Some(self.noise));
+            bind_to_write(gl, BILLOWS, glow::TEXTURE_3D, self.noise);
             if let Some((first, texels)) = self.billows.more() {
                 let layers = (texels.len() / (NOISE * NOISE * 2)) as i32;
                 gl.tex_sub_image_3d(

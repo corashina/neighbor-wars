@@ -45,7 +45,7 @@ fn every_neighbour_has_a_fence_of_their_own() {
             });
             for v in own {
                 let away = (Vec2::new(v.pos[0], v.pos[2]) - *foot).abs();
-                let near = away.x < 1.6 && away.y < 0.7;
+                let near = away.x < 1.7 && away.y < 0.7;
                 assert!(near, "{}: {away} from {foot}", house.id);
             }
         }

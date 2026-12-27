@@ -1,0 +1,13 @@
+# Not part of the workspace. It takes long to build, and only `cargo xtask pictures` needs it.
+[package]
+name = "avif"
+description = "Makes small AVIF files of the pictures that the game drew"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Without the parts in assembler, which need another program to build.
+ravif = { version = "0.13", default-features = false, features = ["threading"] }

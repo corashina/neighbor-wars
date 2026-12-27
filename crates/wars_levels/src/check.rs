@@ -14,7 +14,7 @@ pub fn problems(campaign: &Campaign) -> Vec<String> {
     if ids.len() != campaign.houses.len() {
         found.push("two houses share an id".into());
     }
-    for house in &campaign.houses {
+    for house in campaign.houses.iter().chain(campaign.own.last()) {
         found.extend(house_problems(&campaign.rules, house));
     }
     found.extend(shop_problems(campaign));
@@ -89,7 +89,11 @@ fn building(house: &House, support: &Support, say: &mut impl FnMut(String)) {
             say(format!("{} falls before anyone throws", part.id));
         }
     }
-    let mut doors = house.blocks.iter().flat_map(|b| b.garden_doors());
+    let front = house.outline()[3];
+    if house.whole_outline()[3] > front + 0.01 {
+        say("an annex stands before its front".into());
+    }
+    let mut doors = house.main().garden_doors();
     if !doors.any(|d| d.side == Side::South) {
         say("needs a door to the south, where the fence is".into());
     }

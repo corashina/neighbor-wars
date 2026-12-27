@@ -57,7 +57,7 @@ pub fn town_house(house: &House) -> Home {
         roof,
         trim: p::TRIM_CREAM,
     };
-    for door in w.doors() {
+    for door in w.doors().into_iter().take(2) {
         s.fit([w.porch(door, 1.9, &style), w.lantern(door, 0.78)]);
     }
     for (x, storey, lit) in [
@@ -194,7 +194,40 @@ pub fn town_house(house: &House) -> Home {
     s.put(bicycle(p::WALL_TEAL), 5.7, 2.2, 1.62);
     s.put(urn(), -2.15, 4.7, 0.0);
     s.put(urn(), 5.2, 4.9, 0.0);
-    s.put(bench(p::DOOR_RED), -9.8, 2.0, FRAC_PI_2);
+    s.put(bench(p::DOOR_RED), -11.0, 1.4, FRAC_PI_2);
+    let garage = Coat {
+        wall: (p::WALL_NAVY, BRICKS),
+        roof: (p::CONCRETE.shade(0.9), PLAIN),
+        door: p::DOOR_RED,
+        ..Coat::default()
+    };
+    s.annex("garage", 0.18, garage);
+    s.fit(gate(&s.wing("garage"), 1.6, p::DOOR_RED, p::TRIM_CREAM));
+    s.put(driveway(3.1, 1.7), -7.4, 5.05, 0.0);
+    let boards = Coat {
+        wall: (p::HEDGE, BOARDS),
+        roof: (p::ROOF_PLUM.shade(0.9), BOARDS),
+        door: p::TRIM_CREAM,
+        ..Coat::default()
+    };
+    s.annex("shed", 0.25, boards);
+    let bare = (p::CONCRETE.mix(p::CLOUD, 0.45), BRICKS);
+    s.dens(
+        0.2,
+        vec![("garage.s0.car", bare, |d| {
+            d.stand(-8.7, 1.4, 0.0, car(p::WALL_NAVY))
+                .wall(East, 0.6, workbench(1.7))
+                .wall(North, -6.2, crates())
+        })],
+    );
+    s.dens(
+        0.1,
+        vec![("shed.s0.tools", (p::WOOD_LIGHT.shade(1.05), BOARDS), |d| {
+            d.wall(North, 8.7, workbench(1.7))
+                .wall(West, -1.8, shelf(1.1, true))
+                .stand(9.6, -1.0, 1.2, mower())
+        })],
+    );
     s.home
 }
 

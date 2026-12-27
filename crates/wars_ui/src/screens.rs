@@ -156,6 +156,8 @@ pub enum UiAction {
 pub enum Command {
     Back,
     OpenHouses(Mode),
+    /// Open the strip of a house, by its place in the list.
+    OpenHouse(usize),
     OpenShop,
     /// Look closely at the tool with this id, in the shop or before a fight.
     LookAt(String),
@@ -199,6 +201,8 @@ pub struct Screens {
     stack: Vec<Open>,
     listening: Option<GameAction>,
     last_met: usize,
+    /// The house that the player has opened in the list. `None` opens the next one of the street.
+    picked: Option<usize>,
     /// Id of what the player looks at in the shop or before a fight. The screen chooses for a player
     /// who has not.
     looks_at: Option<String>,
@@ -216,6 +220,7 @@ impl Default for Screens {
             stack: vec![title],
             listening: None,
             last_met: 0,
+            picked: None,
             looks_at: None,
             mode: Mode::default(),
         }
@@ -234,6 +239,11 @@ impl Screens {
             Screen::Meet(house) => Some(house),
             _ => None,
         })
+    }
+
+    /// The house that the player has opened in the list, if they have chosen one.
+    pub fn picked(&self) -> Option<usize> {
+        self.picked
     }
 
     /// The mode that the player chose last.
@@ -299,6 +309,10 @@ impl Screens {
         if let Some(house) = self.house_position() {
             self.stack.truncate(house + 1);
             self.push(Screen::Result(ending));
+            // On to the next house. In free play there is none.
+            if ending == Ending::Won && self.mode == Mode::Street {
+                self.picked = None;
+            }
         }
     }
 
@@ -313,10 +327,11 @@ impl Screens {
         match command {
             Command::Back => return self.back(),
             Command::OpenHouses(mode) => {
-                self.mode = mode;
+                (self.mode, self.picked) = (mode, None);
                 self.open(Screen::Houses, button);
                 return Some(UiAction::Play(mode));
             }
+            Command::OpenHouse(house) => self.picked = Some(house),
             Command::OpenShop => {
                 self.looks_at = None;
                 self.open(Screen::Shop, button);
@@ -336,7 +351,7 @@ impl Screens {
             }
             Command::OpenSettings => self.open(Screen::Settings, button),
             Command::Meet(house) => {
-                (self.last_met, self.looks_at) = (house, None);
+                (self.last_met, self.picked, self.looks_at) = (house, Some(house), None);
                 self.open(Screen::Meet(house), button);
             }
             Command::MeetAgain => {
@@ -492,8 +507,6 @@ pub struct HouseCard {
     pub favourite: Option<(String, String)>,
     /// Coins for beating them now.
     pub prize: u32,
-    /// How big to draw it, 1 for a shed to 10 for a mansion.
-    pub size: u8,
     /// Whether it can't be played yet.
     pub locked: bool,
 }
@@ -501,6 +514,8 @@ pub struct HouseCard {
 /// The numbers for the result screen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HouseReport {
+    /// The id of the neighbour's house.
+    pub id: String,
     /// The name of the neighbour.
     pub who: String,
     /// What they say about how it ended.
@@ -580,6 +595,25 @@ mod tests {
         player.does(Command::Ask(Question::Leave));
         assert_eq!(player.does(Command::Yes), Some(UiAction::LeaveHouse));
         assert_eq!(player.screens.top(), Screen::Houses);
+    }
+
+    #[test]
+    fn a_house_stays_open_in_the_list_until_it_is_beaten() {
+        let mut player = at_title();
+        player.does(Command::OpenHouses(Mode::Street));
+        assert_eq!(player.screens.picked(), None);
+        player.does(Command::OpenHouse(2));
+        player.does(Command::Meet(2));
+        player.does(Command::Back);
+        assert_eq!(player.screens.picked(), Some(2));
+        for (ending, picked) in [(Ending::Lost, Some(2)), (Ending::Won, None)] {
+            player.does(Command::Meet(2));
+            player.does(Command::Start("cottage".to_owned()));
+            player.screens.show_result(ending);
+            player.does(Command::Back);
+            assert_eq!(player.screens.top(), Screen::Houses);
+            assert_eq!(player.screens.picked(), picked);
+        }
     }
 
     #[test]

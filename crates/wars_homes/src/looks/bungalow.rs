@@ -202,11 +202,26 @@ pub fn bungalow(house: &House) -> Home {
         s.put(flamingo(), x, z, yaw);
     }
     s.put(paddling_pool(), -8.8, 3.4, 0.0);
-    s.put(barbecue(), 9.6, 3.6, -0.8);
+    s.put(barbecue(), 10.6, 2.6, -0.8);
     s.put(parasol(p::WALL_CORAL), 8.6, 7.2, 0.0);
     s.put(deck_chair(p::WALL_TEAL), 9.4, 9.4, 0.3);
     s.put(deck_chair(p::WALL_BUTTER), 7.8, 9.5, -0.3);
     s.put(driveway(2.9, 1.7), 3.3, 5.05, 0.0);
+    let port = Coat {
+        wall: (p::CLOUD, PLAIN),
+        roof: (p::WALL_CORAL, PLAIN),
+        trim: p::WALL_CORAL,
+        ..Coat::default()
+    };
+    s.annex("carport", 0.2, port);
+    s.put(driveway(2.9, 1.7), 7.2, 5.05, 0.0);
+    s.dens(
+        0.1,
+        vec![("carport.s0.parking", (p::CLOUD, PLAIN), |d| {
+            d.stand(7.6, 1.6, 0.0, car(p::WALL_BUTTER))
+                .wall(West, -0.3, crates())
+        })],
+    );
     s.home
 }
 

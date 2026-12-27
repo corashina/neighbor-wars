@@ -1,5 +1,6 @@
 //! The settings, all on one page: what is heard, seen and played at the left, the keys at the right.
 
+use super::album::{self, Kind};
 use super::build::{Control, Controls, add, add_text};
 use super::menus::{Content, Drawn, panel, scroller, top_row};
 use crate::controls::GameAction;
@@ -10,7 +11,10 @@ use wasm_bindgen::JsValue;
 use web_sys::Element;
 
 pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
-    let page = panel(parent, "board settings", heading::SETTINGS)?;
+    let page = panel(parent, "page settings", heading::SETTINGS)?;
+    if !content.in_house {
+        album::view(&page, Kind::Scene, album::STREET)?;
+    }
     top_row(&page, heading::SETTINGS, "", content, controls)?;
     let body = scroller(&page, "sheets")?;
     controls.first = controls.list.len();
@@ -42,7 +46,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
     // Not during a fight, which still has to add its coins.
     if !content.in_house {
         let ask = Command::Ask(Question::ResetProgress);
-        controls.button(&game, "sign small", button::RESET_PROGRESS, ask)?;
+        controls.button(&game, "button small", button::RESET_PROGRESS, ask)?;
     }
 
     let right = sheet(&body, heading::KEYS)?;
@@ -52,7 +56,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
     }
     add_text(&right, "p", "small", heading::CONTROLS_NOTE)?;
     let reset = Command::ResetControls;
-    controls.button(&right, "sign small", button::RESET_CONTROLS, reset)?;
+    controls.button(&right, "button small", button::RESET_CONTROLS, reset)?;
     Ok(())
 }
 

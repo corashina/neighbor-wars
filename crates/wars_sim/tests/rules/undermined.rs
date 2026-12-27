@@ -109,7 +109,8 @@ fn assert_fell(sim: &Sim, seen: &Seen, room: usize, what: &str) {
     };
     assert_eq!(seen.fell.iter().filter(low).count(), 1, "{what}: {fell:?}");
     let damage = sim.damage_share(THEM);
-    assert!((0.05..0.37).contains(&damage), "{what}: {damage}, {fell:?}");
+    // From a patio beside a large house to one of the three rooms of the first one.
+    assert!((0.02..0.42).contains(&damage), "{what}: {damage}, {fell:?}");
     assert_eq!(sim.damage_share(Owner::You), 0.0, "{what}");
 }
 

@@ -12,6 +12,9 @@ use crate::{
 const DOOR_PANEL: f32 = 0.9;
 /// A strip of wall narrower than this joins the panel beside it.
 const SLIVER: f32 = 0.5;
+/// Width of the posts of an open block, and the longest way from one to the next.
+const POST: f32 = 0.2;
+const POSTS_APART: f32 = 3.2;
 /// Thickness of the ceiling under the roof.
 const CEILING: f32 = 0.1;
 const NEAR: f32 = 0.01;
@@ -58,10 +61,17 @@ pub(crate) fn build(block: &Block, thickness: f32, parts: &mut Vec<Part>) {
         let y = i as f32 * block.storey_height;
         let hole = i.checked_sub(1).and_then(|below| out.stairwell(below));
         out.floor(i, storey, y, hole);
-        out.walls(i, storey, y);
+        if block.open {
+            out.posts(i, storey, y);
+        } else {
+            out.walls(i, storey, y);
+        }
         out.stairs(i, storey, y);
     }
-    out.ceiling();
+    // Under a carport you see the roof.
+    if !block.open {
+        out.ceiling();
+    }
     out.roof(block.plan.len() as f32 * block.storey_height);
 }
 
@@ -88,10 +98,24 @@ impl Planned<'_> {
     }
 
     fn footings(&mut self) {
+        let depth = self.block.footing_depth;
+        if self.block.open {
+            for (i, [x0, z0, x1, z1]) in self.post_places().into_iter().enumerate() {
+                let (min, max) = ([x0, -depth, z0], [x1, 0.0, z1]);
+                self.push(
+                    &format!("footing{i}"),
+                    PartKind::Footing,
+                    "concrete",
+                    min,
+                    max,
+                );
+            }
+            return;
+        }
         let wide = self.thickness / 2.0 + FOOTING_LIP;
-        let all = stretches(&self.block.plan[0].rooms);
+        let all = self.own_stretches(&self.block.plan[0]);
         for (i, s) in all.iter().enumerate() {
-            let (mut min, mut max) = self.boxed(&all, s, wide, [-self.block.footing_depth, 0.0]);
+            let (mut min, mut max) = self.boxed(&all, s, wide, [-depth, 0.0]);
             // They end with the house, so that a chimney can stand right beside it.
             for (axis, size) in [(0, self.block.size[0]), (2, self.block.size[1])] {
                 min[axis] = min[axis].max(-size / 2.0);
@@ -99,6 +123,61 @@ impl Planned<'_> {
             }
             let id = format!("footing{i}");
             self.push(&id, PartKind::Footing, "concrete", min, max);
+        }
+    }
+
+    /// Where walls stand. The house has the wall on the side where this block joins it.
+    fn own_stretches(&self, storey: &Storey) -> Vec<Stretch> {
+        let mut all = stretches(&storey.rooms);
+        let [w, d] = self.block.size.map(|s| s / 2.0);
+        let joined = self.block.joins.map(|side| match side {
+            Side::North => (true, -d),
+            Side::South => (true, d),
+            Side::West => (false, -w),
+            Side::East => (false, w),
+        });
+        all.retain(|s| joined.is_none_or(|(row, line)| s.row != row || !same(s.line, line)));
+        all
+    }
+
+    /// The ground under each post of an open block: at its corners, and between them on long sides.
+    fn post_places(&self) -> Vec<[f32; 4]> {
+        let [w, d] = self.block.size.map(|s| s / 2.0);
+        let wide = POST + 2.0 * FOOTING_LIP;
+        let inside = |half: f32, at: f32| at.clamp(wide / 2.0 - half, half - wide / 2.0);
+        let along = |half: f32| {
+            let n = (2.0 * half / POSTS_APART).ceil();
+            (0..=n as i32).map(move |i| inside(half, half * (2.0 * i as f32 / n - 1.0)))
+        };
+        let mut all = Vec::new();
+        for x in along(w) {
+            for z in along(d) {
+                let edge = |at: f32, half: f32| same(at.abs(), half - wide / 2.0);
+                if edge(x, w) || edge(z, d) {
+                    let half = wide / 2.0;
+                    all.push([x - half, z - half, x + half, z + half]);
+                }
+            }
+        }
+        all
+    }
+
+    fn posts(&mut self, number: usize, storey: &Storey, y: f32) {
+        let material = self.block.walls.clone();
+        for (i, [x0, z0, x1, z1]) in self.post_places().into_iter().enumerate() {
+            let (x, z) = (x0.midpoint(x1), z0.midpoint(z1));
+            let holds = |r: &&PlanRoom| {
+                (r.area[0]..=r.area[2]).contains(&x) && (r.area[1]..=r.area[3]).contains(&z)
+            };
+            let room = storey
+                .rooms
+                .iter()
+                .find(holds)
+                .expect("rooms fill the block");
+            let id = format!("s{number}.{}.post{i}", room.id);
+            let min = [x - POST / 2.0, y + FLOOR, z - POST / 2.0];
+            let max = [x + POST / 2.0, y + self.block.storey_height, z + POST / 2.0];
+            self.push(&id, PartKind::Wall, &material, min, max);
         }
     }
 
@@ -162,7 +241,7 @@ impl Planned<'_> {
             0.0
         };
         let y = [y + FLOOR, y + self.block.storey_height - top];
-        let all = stretches(&storey.rooms);
+        let all = self.own_stretches(storey);
         for s in &all {
             let (min, max) = self.boxed(&all, s, self.thickness / 2.0, y);
             let axis = if s.row { 0 } else { 2 };
@@ -521,6 +600,9 @@ pub(crate) fn plan_problems(block: &Block) -> Vec<String> {
         if storey.stairs.as_ref().is_some_and(|s| s.steps < 2) {
             say("stairs need at least two steps".into());
         }
+    }
+    if block.open && block.plan.len() > 1 {
+        found.push(format!("{} has posts, so it can have one storey", block.id));
     }
     for i in 1..block.plan.len() {
         if block.plan[i - 1].stairs.is_none() {

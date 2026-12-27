@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// The house of one neighbour. In a fight you get the same one.
+/// The house of one neighbour, or your own.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct House {
@@ -18,6 +18,8 @@ pub struct House {
     /// How hard both houses are to break in the fight against this neighbour. 1 is a strong house. It
     /// rises with the tools of the player, so that a later fight does not end in a minute.
     pub toughness: f32,
+    /// The house itself comes first. The others are its annexes: a garage, a shed, a patio. They stand
+    /// beside it or built against it, and no farther to the front.
     pub blocks: Vec<Block>,
     #[serde(default)]
     pub chimneys: Vec<Chimney>,
@@ -45,6 +47,15 @@ pub struct Block {
     /// How deep the footings under the walls go.
     pub footing_depth: f32,
     pub roof: Roof,
+    /// The side where it is built against the house. It has no wall of its own there.
+    #[serde(default)]
+    pub joins: Option<Side>,
+    /// It has posts in place of walls, like a carport.
+    #[serde(default)]
+    pub open: bool,
+    /// In your own house, it is only there from this fight on. The first one is 1.
+    #[serde(default)]
+    pub since: usize,
     /// The rooms, one entry for each storey from the ground up.
     pub plan: Vec<Storey>,
 }
@@ -189,6 +200,8 @@ pub struct PlotRules {
     /// From the front of one house to the front of the other. The fence is in the middle.
     pub between_houses: f32,
     pub beside_house: f32,
+    /// The same beside a garage or a shed.
+    pub beside_annex: f32,
     pub behind_house: f32,
     /// Below this is bedrock. The moles dig 1.9 m deep. Every metre more makes a fight load about
     /// 8 ms longer, because the soil is made of small cells.

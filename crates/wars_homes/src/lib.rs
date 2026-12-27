@@ -5,7 +5,7 @@
 //! the way of people. `wars_render` draws the result.
 
 mod fine;
-pub mod furniture;
+mod furniture;
 mod looks;
 mod rooms;
 mod shape;
