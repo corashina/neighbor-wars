@@ -5,8 +5,8 @@ export { expect };
 
 export const budgets = JSON.parse(readFileSync(new URL("budgets.json", import.meta.url), "utf8"));
 
-export function report(name, value, budget, unit) {
-  console.log(`${name}: ${value.toFixed(1)} ${unit} (budget ${budget} ${unit})`);
+export function report(name, value, budget, unit, digits = 1) {
+  console.log(`${name}: ${value.toFixed(digits)} ${unit} (budget ${budget} ${unit})`);
 }
 
 /** Every test fails on a page error. A test that causes one on purpose empties the list. */
@@ -163,8 +163,35 @@ export const hurry = (page) =>
   });
 
 /** Starts to time the frames. Do not wait once per frame after this, or those waits count too. */
-export const startTiming = (page) =>
-  page.context().browser().startTracing(page, { categories: ["-*", "devtools.timeline"] });
+export async function startTiming(page) {
+  await page.evaluate(startYardstick);
+  await page.context().browser().startTracing(page, { categories: ["-*", "devtools.timeline"] });
+}
+
+/** What the yardstick takes on a machine of ordinary speed. */
+const YARDSTICK_MS = 2.2;
+
+/**
+ * Does the same small calculation again and again, between the frames. GitHub's machines differ by more
+ * than a factor of two, and the time for this tells how fast one is. Memory is left out on purpose:
+ * reading a lot of it takes a different time in each run, and that made the result worse.
+ */
+function startYardstick() {
+  if (window.yardstick !== undefined) {
+    return;
+  }
+  window.yardstick = 0;
+  const values = Float32Array.from({ length: 1024 }, (_, i) => 1 + (i % 7) / 100);
+  setInterval(function yardstick() {
+    let sum = 0;
+    for (let i = 0; i < 200_000; i += 1) {
+      const value = values[i & 1023];
+      sum += Math.sqrt(value * value + sum * 0.5) / value;
+    }
+    // Without a use, the browser could leave the work out.
+    window.yardstick = sum;
+  }, 270);
+}
 
 /**
  * Checks the frames since `startTiming` against the limits.
@@ -173,16 +200,28 @@ export const startTiming = (page) =>
  * time in which other programs had the processor, and on GitHub's machines that doubled the result.
  * It covers neither the graphics card nor waiting for it. `attack` notes how many draw calls a frame
  * made at most.
+ *
+ * The average is the strict limit, because it changes least from run to run. It is given for a machine
+ * of ordinary speed, see `startYardstick`.
  */
 export async function checkFrameWork(page, name) {
   const { traceEvents } = JSON.parse(await page.context().browser().stopTracing());
   const frames = traceEvents.filter((event) => event.name === "FireAnimationFrame" && event.ph === "X");
   expect(frames.length, "enough frames to judge").toBeGreaterThan(100);
-  const { p95, slowest } = summary(frames.map((frame) => frame.tdur / 1000));
+  const { mean, p95, slowest } = summary(frames.map((frame) => frame.tdur / 1000));
+  const yardsticks = traceEvents.filter(
+    (event) => event.name === "FunctionCall" && event.args.data?.functionName === "yardstick" && event.tdur,
+  );
+  expect(yardsticks.length, "enough yardsticks to know the machine").toBeGreaterThan(10);
+  const yardstick = summary(yardsticks.map((event) => event.tdur / 1000)).middle;
+  const fair = (mean * YARDSTICK_MS) / yardstick;
   const clock = summary(frames.map((frame) => frame.dur / 1000));
+  console.log(`${name}: the yardstick takes ${yardstick.toFixed(2)} ms here, ${YARDSTICK_MS} ms on an ordinary machine`);
+  report(`${name}, average on an ordinary machine`, fair, budgets.frameWorkMeanMs, "ms", 2);
   report(`${name}, 95% of frames under`, p95, budgets.frameWorkP95Ms, "ms");
   report(`${name}, slowest`, slowest, budgets.frameWorkMaxMs, "ms");
   console.log(`${name}, by the clock: ${clock.p95.toFixed(1)} ms, slowest ${clock.slowest.toFixed(1)} ms`);
+  expect(fair).toBeLessThan(budgets.frameWorkMeanMs);
   expect(p95).toBeLessThan(budgets.frameWorkP95Ms);
   expect(slowest).toBeLessThan(budgets.frameWorkMaxMs);
   const calls = await page.evaluate(() => window.mostDrawCalls);
@@ -194,7 +233,12 @@ export async function checkFrameWork(page, name) {
 
 function summary(times) {
   times.sort((a, b) => a - b);
-  return { p95: times[Math.floor(times.length * 0.95)], slowest: times[times.length - 1] };
+  return {
+    mean: times.reduce((sum, time) => sum + time, 0) / times.length,
+    middle: times[Math.floor(times.length / 2)],
+    p95: times[Math.floor(times.length * 0.95)],
+    slowest: times[times.length - 1],
+  };
 }
 
 /** Turns the player by moving the mouse. Both angles are in radians, to the right and up. */
