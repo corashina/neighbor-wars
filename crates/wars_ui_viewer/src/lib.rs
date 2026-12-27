@@ -95,7 +95,6 @@ pub fn start() -> Result<(), JsValue> {
                 hint: neighbour.hint.clone(),
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 prize: house.payout,
-                size: number as u8 + 1,
                 locked: number > BEATEN,
             })
         })
@@ -261,6 +260,7 @@ impl Preview {
 
     fn show_result(&self, ending: Ending, theirs: f32, yours: f32) {
         self.ui.show_result(HouseReport {
+            id: "bungalow".to_owned(),
             house: HOUSE.to_owned(),
             ending,
             theirs_left: left(theirs, world::TARGET),

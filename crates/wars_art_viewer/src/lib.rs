@@ -4,6 +4,7 @@
 pub mod level;
 #[cfg(target_arch = "wasm32")]
 mod limp;
+pub mod pictures;
 pub mod scenes;
 pub mod sky;
 
@@ -11,5 +12,7 @@ pub mod sky;
 mod fight;
 #[cfg(target_arch = "wasm32")]
 mod rows;
+#[cfg(target_arch = "wasm32")]
+mod studio;
 #[cfg(target_arch = "wasm32")]
 mod web;

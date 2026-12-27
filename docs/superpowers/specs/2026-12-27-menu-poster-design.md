@@ -1,6 +1,6 @@
 # Menus like a fighting-game poster
 
-Status: waits for Tomasz's approval. Written on 27 December 2026.
+Status: approved by Tomasz on 27 December 2026, 16:10 Warsaw. Written on 27 December 2026.
 
 Marks:
 - **[T]** Tomasz decided or asked for it.

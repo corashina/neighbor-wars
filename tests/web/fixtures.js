@@ -100,15 +100,21 @@ export async function startFight(
   await page.getByRole("button", { name: "Pick a house" }).press("Enter");
   // The menu acts on the button that the arrow keys or the mouse chose, not on any other with the focus.
   if (atOnce) {
-    await clickAll(page, [house, "Start the fight"]);
+    await clickAll(page, [house, "Get ready", "Start the fight"]);
   } else {
-    await page.getByRole("button", { name: house }).click();
+    await pickHouse(page, house);
     await page.getByRole("button", { name: "Start the fight" }).click();
   }
   await expect.poll(() => state(page)).toMatchObject({ house: true, paused: false });
   if (holdMouse) {
     await page.waitForFunction(() => document.pointerLockElement !== null);
   }
+}
+
+/** Opens a house in the street and goes on to its neighbour. The next house to beat is open already. */
+export async function pickHouse(page, house) {
+  await page.getByRole("button", { name: house }).click();
+  await page.locator(".strip[data-open]", { hasText: house }).getByRole("button", { name: "Get ready" }).click();
 }
 
 /** Clicks buttons one after the other in a single frame. */

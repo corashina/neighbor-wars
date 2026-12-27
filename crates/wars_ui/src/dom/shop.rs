@@ -24,7 +24,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
     let tiles = scroller(&body, "tiles")?;
     let first = controls.list.len();
     for (index, offer) in offers.iter().enumerate() {
-        tile(&tiles, offer, index == chosen, controls)?;
+        tile(&tiles, offer, index == chosen, content.photos, controls)?;
     }
     controls.choice(first, chosen);
     let buy = controls.list.len();
@@ -39,9 +39,15 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
 }
 
 /// The goods in small: what they look like, and whether the player can have them.
-fn tile(parent: &Element, offer: &Offer<'_>, chosen: bool, controls: &mut Controls) -> Drawn {
+fn tile(
+    parent: &Element,
+    offer: &Offer<'_>,
+    chosen: bool,
+    photos: bool,
+    controls: &mut Controls,
+) -> Drawn {
     let goods = offer.goods;
-    let tile = goods::tile(parent, &goods.id, &goods.name, Some(goods.role))?;
+    let tile = goods::tile(parent, &goods.id, &goods.name, Some(goods.role), photos)?;
     mark_chosen(&tile, chosen)?;
     let foot = add(&tile, "span", "foot")?;
     let state = match offer.state {
@@ -88,7 +94,8 @@ fn close_up(
 ) -> Drawn {
     let goods = offer.goods;
     let kind = Some((goods.role, goods.kind));
-    let CloseUp { card, words } = goods::close_up(parent, &goods.id, &goods.name, kind)?;
+    let CloseUp { card, words } =
+        goods::close_up(parent, &goods.id, &goods.name, kind, content.photos)?;
     if content.just_bought.as_ref() == Some(&goods.id) {
         card.class_list().add_1("bought")?;
     }

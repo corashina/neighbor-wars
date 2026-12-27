@@ -30,7 +30,7 @@ test("a player who throws rocks and calls planes wins, and the win is saved", as
   expect((await saved()).money).toBeGreaterThan(0);
   await page.reload();
   await page.getByRole("button", { name: "Pick a house" }).click();
-  const open = page.locator(".lot:not([aria-disabled])");
+  const open = page.locator(".strip:not([data-locked])");
   await expect(open).toHaveCount(2);
   await expect(open.first()).toContainText(FIRST);
 });

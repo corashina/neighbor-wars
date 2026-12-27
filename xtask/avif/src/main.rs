@@ -1,0 +1,194 @@
+//! `avif FROM TO` reads the raw pictures `folder/name.WIDTHxHEIGHT`, cuts off what is empty around
+//! them, makes them smaller and writes `folder/name.avif`.
+
+use std::{error::Error, fs, path::Path};
+
+use ravif::{Encoder, Img, RGBA8};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// How the pictures of a folder are kept.
+struct Rule {
+    folder: &'static str,
+    /// The largest width and height in pixels.
+    most: [usize; 2],
+    /// From 1 to 100.
+    quality: f32,
+    /// What is empty around the picture goes.
+    cut: bool,
+}
+
+const RULES: [Rule; 4] = [
+    Rule {
+        folder: "houses",
+        most: [640, 720],
+        quality: 50.0,
+        cut: false,
+    },
+    Rule {
+        folder: "ruins",
+        most: [400, 720],
+        quality: 48.0,
+        cut: false,
+    },
+    Rule {
+        folder: "people",
+        most: [900, 900],
+        quality: 58.0,
+        cut: true,
+    },
+    Rule {
+        folder: "tools",
+        most: [320, 320],
+        quality: 60.0,
+        cut: true,
+    },
+];
+
+/// Below this, nobody sees a pixel.
+const CLEAR: u8 = 12;
+
+struct Picture {
+    width: usize,
+    height: usize,
+    pixels: Vec<RGBA8>,
+}
+
+fn main() -> Result<()> {
+    let mut paths = std::env::args_os().skip(1);
+    let (Some(from), Some(to)) = (paths.next(), paths.next()) else {
+        return Err("usage: avif FROM TO".into());
+    };
+    for rule in &RULES {
+        let folder = Path::new(&from).join(rule.folder);
+        // A picture can be drawn alone.
+        let Ok(files) = fs::read_dir(folder) else {
+            continue;
+        };
+        let to = Path::new(&to).join(rule.folder);
+        fs::create_dir_all(&to)?;
+        for file in files {
+            let file = file?.path();
+            let name = file.file_stem().ok_or("a file without a name")?;
+            let mut picture = read(&file)?;
+            if rule.cut {
+                picture = cut(&picture)?;
+            }
+            let small = shrink(&picture, rule.most);
+            let made = Encoder::new()
+                .with_quality(rule.quality)
+                .with_alpha_quality(80.0)
+                .with_speed(3)
+                .encode_rgba(Img::new(&small.pixels, small.width, small.height))?;
+            fs::write(to.join(name).with_extension("avif"), &made.avif_file)?;
+        }
+    }
+    let mut all = 0;
+    for rule in &RULES {
+        let files = fs::read_dir(Path::new(&to).join(rule.folder))
+            .into_iter()
+            .flatten();
+        let sizes = files.map(|file| Ok(file?.metadata()?.len()));
+        let sizes: Vec<u64> = sizes.collect::<Result<_>>()?;
+        let sum: u64 = sizes.iter().sum();
+        println!(
+            "{}: {} pictures, {} KB",
+            rule.folder,
+            sizes.len(),
+            sum / 1024
+        );
+        all += sum;
+    }
+    println!("together: {} KB", all / 1024);
+    Ok(())
+}
+
+fn read(file: &Path) -> Result<Picture> {
+    let size = file.extension().and_then(|size| size.to_str());
+    let (width, height) = size
+        .and_then(|size| size.split_once('x'))
+        .ok_or("no size")?;
+    let (width, height) = (width.parse()?, height.parse()?);
+    let bytes = fs::read(file)?;
+    let pixels: Vec<RGBA8> = bytes
+        .chunks_exact(4)
+        .map(|p| RGBA8::new(p[0], p[1], p[2], p[3]))
+        .collect();
+    if pixels.len() != width * height {
+        return Err(format!("{} has another size", file.display()).into());
+    }
+    Ok(Picture {
+        width,
+        height,
+        pixels,
+    })
+}
+
+fn cut(picture: &Picture) -> Result<Picture> {
+    let Picture { width, height, .. } = *picture;
+    let seen = |x: usize, y: usize| picture.pixels[y * width + x].a > CLEAR;
+    let columns: Vec<usize> = (0..width)
+        .filter(|x| (0..height).any(|y| seen(*x, y)))
+        .collect();
+    let rows: Vec<usize> = (0..height)
+        .filter(|y| (0..width).any(|x| seen(x, *y)))
+        .collect();
+    let ends = |all: &[usize]| Some((*all.first()?, *all.last()?));
+    let ((left, right), (top, bottom)) =
+        ends(&columns).zip(ends(&rows)).ok_or("an empty picture")?;
+    let pixels = (top..=bottom)
+        .flat_map(|y| &picture.pixels[y * width + left..=y * width + right])
+        .copied()
+        .collect();
+    Ok(Picture {
+        width: right - left + 1,
+        height: bottom - top + 1,
+        pixels,
+    })
+}
+
+/// Makes a picture fit. Each new pixel is the mean of all that it covers.
+fn shrink(picture: &Picture, most: [usize; 2]) -> Picture {
+    let fits = |from: usize, to: usize| from as f32 / to as f32;
+    let step = fits(picture.width, most[0])
+        .max(fits(picture.height, most[1]))
+        .max(1.0);
+    let size = |from: usize| ((from as f32 / step).round() as usize).max(1);
+    let (width, height) = (size(picture.width), size(picture.height));
+    // What a new pixel covers of the old ones along one side, and how much of each.
+    let covers = |at: usize, new: usize, old: usize| {
+        let step = old as f32 / new as f32;
+        let (from, to) = (at as f32 * step, (at + 1) as f32 * step);
+        let last = (to.ceil() as usize).min(old);
+        (from as usize..last)
+            .map(move |i| (i, (to.min(i as f32 + 1.0) - from.max(i as f32)).max(0.0)))
+    };
+    let mut pixels = Vec::with_capacity(width * height);
+    for y in 0..height {
+        for x in 0..width {
+            let mut sum = [0.0; 4];
+            let mut all = 0.0;
+            for (from_y, tall) in covers(y, height, picture.height) {
+                for (from_x, wide) in covers(x, width, picture.width) {
+                    let pixel = picture.pixels[from_y * picture.width + from_x];
+                    let share = tall * wide;
+                    // A clear pixel has no colour of its own to add.
+                    let solid = f32::from(pixel.a) * share;
+                    for (sum, channel) in sum.iter_mut().zip([pixel.r, pixel.g, pixel.b]) {
+                        *sum += f32::from(channel) * solid;
+                    }
+                    sum[3] += solid;
+                    all += share;
+                }
+            }
+            let solid = sum[3].max(1e-3);
+            let [r, g, b] = [0, 1, 2].map(|i| (sum[i] / solid).round() as u8);
+            pixels.push(RGBA8::new(r, g, b, (sum[3] / all).round() as u8));
+        }
+    }
+    Picture {
+        width,
+        height,
+        pixels,
+    }
+}

@@ -1,7 +1,8 @@
 //! Draws one menu screen. A screen is thrown away and drawn again whenever
 //! something on it changes, which only happens when the player presses a button.
 
-use super::build::{Control, Controls, add, add_text};
+use super::album::{self, Kind, photo};
+use super::build::{Control, Controls, add, add_text, mark_chosen};
 use super::pictures;
 use super::{arsenal, goods, settings, shop};
 use crate::controls::GameAction;
@@ -9,10 +10,12 @@ use crate::family::FamilyView;
 use crate::fight::ToolValues;
 use crate::screens::{Command, Ending, HouseCard, HouseReport, Mode, Notice, Question, Screen};
 use crate::settings::Settings;
+use crate::street;
+use crate::text::arsenal::READY;
 use crate::text::{self, KeyLayout, button, heading};
 use wars_gear::{Progress, Shop};
-use wasm_bindgen::JsValue;
-use web_sys::Element;
+use wasm_bindgen::{JsCast, JsValue};
+use web_sys::{Element, HtmlElement};
 
 /// What the player has in one of the modes.
 #[derive(Default)]
@@ -36,6 +39,10 @@ pub(super) struct Content {
     pub shelves: Vec<String>,
     /// The id of what the player looks at in the shop or before a fight.
     pub looks_at: Option<String>,
+    /// The house that the player has opened in the list.
+    pub picked: Option<usize>,
+    /// The browser can show the pictures of the game.
+    pub photos: bool,
     /// What the player has with them in this fight, how many planks, and who helps.
     pub arsenal: Vec<ToolValues>,
     pub planks: Option<u8>,
@@ -99,7 +106,7 @@ pub(super) fn draw(
 ) -> Drawn {
     controls.screen = screen;
     match screen {
-        Screen::Title => title(parent, controls),
+        Screen::Title => title(parent, content, controls),
         Screen::Houses => houses(parent, content, controls),
         Screen::Meet(house) => arsenal::meet(parent, house, content, controls),
         Screen::Shop => shop::draw(parent, content, controls),
@@ -113,42 +120,85 @@ pub(super) fn draw(
     }
 }
 
-fn title(parent: &Element, controls: &mut Controls) -> Drawn {
-    let page = panel(parent, "title", text::GAME)?;
+/// The two halves of a poster: your house with you in front of it, and the neighbour with theirs.
+pub(super) fn arena(
+    parent: &Element,
+    you: &str,
+    house: Option<&HouseCard>,
+) -> Result<Element, JsValue> {
+    let arena = add(parent, "div", "arena")?;
+    let half = add(&arena, "div", "half yours")?;
+    photo(&half, "", Kind::House, "yours")?;
+    let half = add(&arena, "div", "half theirs")?;
+    if let Some(house) = house {
+        photo(&half, "", Kind::House, &house.id)?;
+    }
+    add(&arena, "i", "cut")?;
+    photo(&arena, "you", Kind::Person, you)?;
+    if let Some(house) = house {
+        photo(&arena, "rival", Kind::Person, &house.id)?;
+    }
+    Ok(arena)
+}
+
+fn title(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
+    let page = panel(parent, "poster title", text::GAME)?;
+    let Player {
+        houses, progress, ..
+    } = &content.street;
+    let rival = houses.get(street::open(houses, progress, None));
+    arena(&page, album::YOU, rival)?;
     let name = add(&page, "h1", "")?;
     name.set_attribute("aria-label", text::GAME)?;
-    pictures::logo(&name)?;
-    add_text(&page, "p", "tagline", text::TAGLINE)?;
-    let signs = add(&page, "div", "signpost")?;
+    for word in text::GAME.split(' ') {
+        add_text(&name, "span", "", word)?;
+    }
+    let ways = add(&page, "nav", "")?;
+    let next = match street::next(houses, progress).and_then(|next| houses.get(next)) {
+        Some(house) => text::next(&house.who, &house.name),
+        None if houses.is_empty() => String::new(),
+        None => text::ALL_FLAT.to_owned(),
+    };
     for (class, label, note, command) in [
         (
-            "sign main",
+            "button main",
             button::PLAY,
             text::PLAY_NOTE,
             Command::OpenHouses(Mode::Street),
         ),
         (
-            "sign",
+            "button",
             button::FREE_PLAY,
             text::FREE_PLAY_NOTE,
             Command::OpenHouses(Mode::Free),
         ),
         (
-            "sign",
+            "button",
             button::SETTINGS,
             text::SETTINGS_NOTE,
             Command::OpenSettings,
         ),
     ] {
-        let sign = controls.button(&signs, class, "", command)?;
-        add_text(&sign, "b", "", label)?;
-        add_text(&sign, "span", "", note)?;
-        sign.set_attribute("aria-label", label)?;
-        sign.set_attribute("aria-description", note)?;
+        let way = controls.button(&ways, class, "", command)?;
+        add_text(&way, "b", "", label)?;
+        if label == button::PLAY {
+            add_text(&way, "span", "", &next)?;
+        }
+        way.set_attribute("aria-label", label)?;
+        way.set_attribute("aria-description", note)?;
     }
     Ok(())
 }
 
+/// What beating this neighbour pays.
+pub(super) fn prize(parent: &Element, house: &HouseCard) -> Drawn {
+    let line = add(parent, "span", "prize")?;
+    pictures::icon(&line, "icon", pictures::COIN)?;
+    add_text(&line, "span", "", &text::win(house.prize))?;
+    Ok(())
+}
+
+/// The street as slanted strips. One of them is open and leads on.
 fn houses(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
     let title = if content.is_free() {
         heading::ANY_HOUSE
@@ -157,49 +207,92 @@ fn houses(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     };
     let page = panel(parent, "board houses", title)?;
     let (houses, progress) = (&content.player().houses, content.progress());
-    let down = |house: &HouseCard| progress.house(&house.id).is_some_and(|r| r.completed);
+    let down = |house: &HouseCard| street::is_down(house, progress);
     let count = houses.iter().filter(|house| down(house)).count();
     let count = text::flattened(count, houses.len());
-    top_row(&page, title, &count, content, controls)?;
-    let lots = scroller(&page, "lots")?;
-    // The first house still standing is the one to play next.
-    let next = houses
-        .iter()
-        .position(|house| !house.locked && !down(house));
-    controls.first = controls.list.len() + next.unwrap_or(0);
+    let count = if content.is_free() { "" } else { &count };
+    top_row(&page, title, count, content, controls)?;
+    let outer = add(&page, "div", "street")?;
+    let strips = add(&outer, "div", "strips")?;
+    let open = street::open(houses, progress, content.picked);
+    let first = controls.list.len();
+    let mut fronts = Vec::new();
     for (number, house) in houses.iter().enumerate() {
-        let lot = add(&lots, "button", "lot")?;
-        lot.set_attribute("type", "button")?;
-        if down(house) {
-            pictures::rubble(&lot, "house")?;
+        let (is_open, is_down) = (number == open, down(house));
+        let strip = add(&strips, "div", "strip")?;
+        strip.set_attribute("data-house", &house.id)?;
+        strip.toggle_attribute_with_force("data-open", is_open)?;
+        strip.toggle_attribute_with_force("data-locked", house.locked)?;
+        let face = add(&strip, "button", "face")?;
+        face.set_attribute("type", "button")?;
+        let kind = if is_down { Kind::Ruin } else { Kind::House };
+        photo(&face, "place", kind, &house.id)?;
+        photo(&face, "person", Kind::Person, &house.id)?;
+        let state = if house.locked {
+            Some((pictures::LOCK, heading::LOCKED.to_owned()))
+        } else if is_down {
+            Some((pictures::FLAG, heading::FLATTENED.to_owned()))
         } else {
-            pictures::house(&lot, "house", house.size)?;
-        }
+            let record = progress.house(&house.id).filter(|_| !content.is_free());
+            record.map(|past| {
+                (
+                    pictures::HOME,
+                    text::best_result(past.best_collapse_percent),
+                )
+            })
+        };
         // The neighbour comes first, as on every other screen.
-        add_text(&lot, "span", "name", &house.who)?;
-        add_text(&lot, "span", "remark", &house.name)?;
-        let is_next = next == Some(number) && !content.is_free();
-        lot.toggle_attribute_with_force("data-next", is_next)?;
-        let foot = add(&lot, "span", "foot")?;
-        if house.locked {
-            pictures::icon(&foot, "icon", pictures::LOCK)?;
-            foot.set_attribute("role", "img")?;
-            foot.set_attribute("aria-label", heading::LOCKED)?;
-        } else if is_next {
-            pictures::icon(&foot, "icon", pictures::COIN)?;
-            add_text(&foot, "span", "", &text::win(house.prize))?;
-        } else if down(house) {
-            add_text(&foot, "span", "", heading::FLATTENED)?;
-        } else if let Some(record) = progress.house(&house.id) {
-            let best = text::best_result(record.best_collapse_percent);
-            add_text(&foot, "span", "", &best)?;
+        let label = [
+            Some(&house.who),
+            Some(&house.name),
+            state.as_ref().map(|(_, s)| s),
+        ];
+        let label: Vec<&str> = label.into_iter().flatten().map(String::as_str).collect();
+        face.set_attribute("aria-label", &label.join(", "))?;
+        let info = add(&face, "span", "info")?;
+        if !is_open && let Some((icon, _)) = &state {
+            pictures::icon(&info, "icon", icon)?;
         }
+        add_text(&info, "b", "", &house.who)?;
+        if is_open {
+            let row = add(&info, "span", "facts")?;
+            add_text(&row, "span", "", &house.name)?;
+            match &state {
+                Some((icon, words)) if is_down => {
+                    let state = add(&row, "span", "prize")?;
+                    pictures::icon(&state, "icon", icon)?;
+                    add_text(&state, "span", "", words)?;
+                }
+                _ if content.is_free() => {}
+                _ => prize(&row, house)?,
+            }
+            if let Some((_, words)) = state.filter(|_| !is_down) {
+                add_text(&row, "span", "", &words)?;
+            }
+            add_text(&info, "span", "hint", &text::hint(&house.hint))?;
+        } else {
+            let line = state.filter(|_| !house.locked);
+            let line = line.map_or_else(|| house.name.clone(), |(_, words)| words);
+            add_text(&info, "span", "", &line)?;
+        }
+        mark_chosen(&face, is_open)?;
         let control = if house.locked {
             Control::Blocked
         } else {
-            Control::Press(Command::Meet(number))
+            Control::Press(Command::OpenHouse(number))
         };
-        controls.attach(&lot, control)?;
+        controls.attach(&face, control)?;
+        fronts.push(strip);
+    }
+    controls.first = first + open;
+    controls.choice(first, open);
+    if let (Some(strip), Some(choice)) = (fronts.get(open), controls.choices.last_mut()) {
+        choice.then = Some(controls.list.len());
+        controls.button(strip, "button main on", READY, Command::Meet(open))?;
+        // In a narrow window the street is wider than the screen.
+        let strip = strip.dyn_ref::<HtmlElement>();
+        let middle = strip.map_or(0, |strip| strip.offset_left() + strip.offset_width() / 2);
+        outer.set_scroll_left(middle - outer.client_width() / 2);
     }
     Ok(())
 }
@@ -208,14 +301,14 @@ fn pause(parent: &Element, controls: &mut Controls) -> Drawn {
     let page = panel(parent, "note pause", heading::PAUSED)?;
     add_text(&page, "h1", "", heading::PAUSED)?;
     add_text(&page, "p", "", heading::PAUSED_NOTE)?;
-    let signs = add(&page, "div", "signpost")?;
+    let ways = add(&page, "div", "column")?;
     for (class, label, command) in [
-        ("sign main", button::RESUME, Command::Back),
-        ("sign", button::SETTINGS, Command::OpenSettings),
-        ("sign", button::RESTART, Command::Ask(Question::Restart)),
-        ("sign", button::LEAVE, Command::Ask(Question::Leave)),
+        ("button main", button::RESUME, Command::Back),
+        ("button", button::SETTINGS, Command::OpenSettings),
+        ("button", button::RESTART, Command::Ask(Question::Restart)),
+        ("button", button::LEAVE, Command::Ask(Question::Leave)),
     ] {
-        controls.button(&signs, class, label, command)?;
+        controls.button(&ways, class, label, command)?;
     }
     Ok(())
 }
@@ -239,8 +332,8 @@ fn confirm(
     add_text(&page, "p", "", &dialog.body)?;
     let row = add(&page, "div", "row")?;
     // The harmless answer comes first, so a hasty Enter costs nothing.
-    controls.button(&row, "sign", dialog.no, Command::Back)?;
-    controls.button(&row, "sign main", dialog.yes, Command::Yes)?;
+    controls.button(&row, "button", dialog.no, Command::Back)?;
+    controls.button(&row, "button main", dialog.yes, Command::Yes)?;
     Ok(())
 }
 
@@ -251,7 +344,7 @@ fn notice(parent: &Element, notice: Notice, controls: &mut Controls) -> Drawn {
     add_text(&page, "h1", "", title)?;
     add_text(&page, "p", "", body)?;
     let row = add(&page, "div", "row")?;
-    controls.button(&row, "sign main", button::UNDERSTOOD, Command::Back)?;
+    controls.button(&row, "button main", button::UNDERSTOOD, Command::Back)?;
     Ok(())
 }
 
@@ -267,30 +360,32 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
         "note result lost"
     };
     let page = panel(parent, class, headline)?;
-    let head = add(&page, "header", "head")?;
-    add_text(&head, "h1", "", headline)?;
+    // The winner beside what is left of the other house.
+    let scene = add(&page, "div", "scene")?;
+    let (winner, ruin) = if won {
+        (album::YOU, report.id.as_str())
+    } else {
+        (report.id.as_str(), street::YOURS)
+    };
+    let half = add(&scene, "div", "half")?;
+    photo(&half, "", Kind::Ruin, ruin)?;
+    photo(&scene, "person", Kind::Person, winner)?;
+    let head = add(&scene, "header", "head")?;
     if won {
         let stars = add(&head, "div", "stars")?;
         for _ in 0..if report.last { 3 } else { 1 } {
             pictures::icon(&stars, "icon star", pictures::STAR)?;
         }
     }
-    add_text(&page, "p", "", &story)?;
+    add_text(&head, "h1", "", headline)?;
+    add_text(&head, "p", "", &story)?;
 
-    // The same two houses, with the same signs and numbers as during the fight.
     let pair = add(&page, "div", "pair")?;
-    for (side, name, left, flat) in [
-        ("yours", heading::YOUR_HOUSE, report.yours_left, !won),
-        ("theirs", heading::THEIR_HOUSE, report.theirs_left, won),
+    for (side, name, left) in [
+        ("yours", heading::YOUR_HOUSE, report.yours_left),
+        ("theirs", report.house.as_str(), report.theirs_left),
     ] {
-        let home = add(&pair, "div", &format!("home {side}"))?;
-        let picture = add(&home, "div", "picture")?;
-        if flat {
-            pictures::rubble(&picture, "scene")?;
-        } else {
-            pictures::house(&picture, "scene", 5)?;
-        }
-        let says = add(&home, "p", "")?;
+        let says = add(&pair, "p", &format!("home {side}"))?;
         pictures::icon(&says, "icon", pictures::HOME)?;
         add_text(&says, "b", "", name)?;
         let bar = add(&says, "span", "bar")?;
@@ -316,7 +411,7 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
         add_text(&news, "b", "", heading::NEWS)?;
         for [id, name] in &report.news {
             let one = add(&news, "span", "")?;
-            pictures::icon(&one, "icon", pictures::tool(id))?;
+            goods::picture(&one, id, content.photos)?;
             add_text(&one, "span", "", name)?;
         }
     }
@@ -342,9 +437,9 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     let row = add(&page, "div", "row")?;
     for (index, (label, command)) in buttons.into_iter().enumerate() {
         let class = if index == controls.first {
-            "sign main"
+            "button main"
         } else {
-            "sign"
+            "button"
         };
         controls.button(&row, class, label, command)?;
     }
@@ -375,7 +470,7 @@ pub(super) fn top_row(
     controls: &mut Controls,
 ) -> Drawn {
     let top = add(page, "header", "top-row")?;
-    let back = controls.button(&top, "sign back", "", Command::Back)?;
+    let back = controls.button(&top, "button back", "", Command::Back)?;
     pictures::icon(&back, "icon", pictures::ARROW_LEFT)?;
     add_text(&back, "span", "", button::BACK)?;
     let names = add(&top, "div", "names")?;
@@ -400,7 +495,7 @@ pub(super) fn top_row(
     let label = format!("{}: {}", heading::COINS, content.progress().money);
     jar.set_attribute("aria-label", &label)?;
     if controls.screen != Screen::Shop {
-        controls.button(&top, "sign", button::SHOP, Command::OpenShop)?;
+        controls.button(&top, "button", button::SHOP, Command::OpenShop)?;
     }
     Ok(())
 }

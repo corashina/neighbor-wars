@@ -316,6 +316,7 @@ impl Menus {
         let theirs = fight.damage(Owner::Neighbour);
         let won = winner == Owner::You;
         let mut report = HouseReport {
+            id: house.id.clone(),
             house: house.name.clone(),
             ending: if won { Ending::Won } else { Ending::Lost },
             theirs_left: left(theirs, fight.win_share()),

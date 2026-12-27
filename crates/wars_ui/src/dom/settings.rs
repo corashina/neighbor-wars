@@ -42,7 +42,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
     // Not during a fight, which still has to add its coins.
     if !content.in_house {
         let ask = Command::Ask(Question::ResetProgress);
-        controls.button(&game, "sign small", button::RESET_PROGRESS, ask)?;
+        controls.button(&game, "button small", button::RESET_PROGRESS, ask)?;
     }
 
     let right = sheet(&body, heading::KEYS)?;
@@ -52,7 +52,7 @@ pub(super) fn draw(parent: &Element, content: &Content, controls: &mut Controls)
     }
     add_text(&right, "p", "small", heading::CONTROLS_NOTE)?;
     let reset = Command::ResetControls;
-    controls.button(&right, "sign small", button::RESET_CONTROLS, reset)?;
+    controls.button(&right, "button small", button::RESET_CONTROLS, reset)?;
     Ok(())
 }
 

@@ -8,6 +8,9 @@
     <!-- Both files start downloading at once, instead of the second waiting for the first. -->
     <link rel="modulepreload" href="./wars_app.js" />
     <link rel="preload" href="./wars_app_bg.wasm" as="fetch" type="application/wasm" crossorigin />
+    <!-- The first menu needs both, and would otherwise find them only once the game runs. -->
+    <link rel="preload" href="./fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       html, body { margin: 0; height: 100%; background: #73bff2; overflow: hidden; }
       #game { display: block; width: 100%; height: 100%; }
