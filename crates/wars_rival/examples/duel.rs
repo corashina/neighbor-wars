@@ -1,7 +1,7 @@
 //! Lets the neighbour fight a scripted player, with the real tools and two real houses that break.
 //! Shows how long fights take and who wins. The quick tests in `tests/rules/fight.rs` use the damage
 //! that this measures.
-//! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
+//! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
 //!
 //! The person who lives in the house plays it, with the tools that they bring. The player lives in
 //! the brick cottage and has what the prizes of all fights before this one can pay for. With `here`
@@ -550,6 +550,7 @@ fn fight(
                         rivals[owner.other().index()].landed(at);
                     }
                     if material.is_some() && Owner::of_side(at.z) != owner {
+                        tools.hit_house(owner, load(kind), at);
                         last_hit[owner.other().index()] = name(load(kind));
                     }
                 }
@@ -578,14 +579,27 @@ fn fight(
         if let (Some((at, yaw)), Some(helper)) = (sim.landed(HELPER), helpers.first_mut()) {
             helper.move_to(at, yaw);
         }
+        for seen in tools.events() {
+            if let Event::Combo {
+                owner, tools: n, ..
+            } = *seen
+            {
+                counts[owner.index()].uses(
+                    ["combo of 2", "combo of 3"]
+                        .get(n as usize - 2)
+                        .unwrap_or(&"combo of 4 or more"),
+                );
+            }
+        }
         let damage = Owner::BOTH.map(|o| sim.damage_share(o));
         for owner in Owner::BOTH {
             let (i, foe) = (owner.index(), owner.other().index());
-            let more = damage[foe] - before[foe];
+            // Planks win damage back, but nobody loses coins for that.
+            let more = (damage[foe] - before[foe]).max(0.0);
             coins[i] += more * COINS_FOR_A_HOUSE;
             counts[i].tools.entry(last_hit[foe]).or_default().1 += more;
         }
-        before = damage;
+        before = [0, 1].map(|i| damage[i].max(before[i]));
         step += 1;
         let seconds = step as f32 * STEP;
         if damage.iter().any(|d| *d >= WIN) || seconds >= LIMIT {
@@ -640,6 +654,11 @@ fn main() {
     let player = match word(2) {
         Some("beginner") => Character::beginner(),
         Some("skilled") => Character::skilled(),
+        // Never repairs anything, to see what planks are worth.
+        Some("careless") => Character {
+            repair_pause: None,
+            ..Character::average()
+        },
         // Found a weak spot, and keeps hitting it.
         Some("stubborn") => Character {
             stubborn: 40,
