@@ -133,6 +133,9 @@ pub enum UiAction {
     /// Put the sky of the house with this id over every fight of free play, or leave each house its
     /// own, and call `Ui::show_free_play`.
     ChooseSky(Option<String>),
+    /// Put the place with this id beyond the fences in every fight of free play, or leave it to
+    /// chance, and call `Ui::show_free_play`.
+    ChoosePlace(Option<String>),
     /// Take this in the hand, or show the way to it if it stands in the garden.
     Take(Pick),
     /// Unload the current house.
@@ -167,6 +170,7 @@ pub enum Command {
     Buy(String),
     Pack(String),
     ChooseSky(Option<String>),
+    ChoosePlace(Option<String>),
     /// Open a question.
     Ask(Question),
     /// Answer the open question with yes.
@@ -349,6 +353,7 @@ impl Screens {
                 return Some(UiAction::Pack(id));
             }
             Command::ChooseSky(id) => return Some(UiAction::ChooseSky(id)),
+            Command::ChoosePlace(id) => return Some(UiAction::ChoosePlace(id)),
             Command::Ask(question) => self.open(Screen::Confirm(question), button),
             Command::Start(id) => {
                 // A fight ends at the list of houses, also one that began after another.

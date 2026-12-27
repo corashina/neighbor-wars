@@ -6,6 +6,7 @@
 use crate::mesh::Mesh;
 use crate::palette::Rgb;
 use glam::{IVec3, Vec2, Vec3, Vec4};
+use std::ops::Range;
 
 /// Cells for each metre of the copy, in which rays meet things.
 const FINE: f32 = 4.0;
@@ -111,7 +112,10 @@ pub struct Daylight {
 impl Daylight {
     /// `half` is half the size of the plot, and `sun` points to the sun.
     pub fn new(half: Vec2, sun: Vec3, lawn: Rgb) -> Self {
-        let half = half + EDGE;
+        Self::empty(half + EDGE, sun, lawn.linear().into())
+    }
+
+    fn empty(half: Vec2, sun: Vec3, lawn: Vec3) -> Self {
         let cells = |metres: f32| {
             let blocks = (metres * FINE / BLOCK as f32).ceil() as i32;
             blocks * BLOCK
@@ -129,7 +133,7 @@ impl Daylight {
             half,
             size,
             sun,
-            lawn: lawn.linear().into(),
+            lawn,
             dirs: dirs.collect(),
             garden: vec![0; count],
             full: vec![0; count],
@@ -141,6 +145,27 @@ impl Daylight {
             },
             traced: Vec::new(),
         }
+    }
+
+    /// What another copy of this needs to follow the same rays: half the size of the plot, the way to
+    /// the sun and the colour of the lawn, and then what stands in each cell.
+    pub fn parts(&self) -> ([f32; 8], Vec<u16>) {
+        let (Vec2 { x, y }, sun, lawn) = (self.half, self.sun, self.lawn);
+        let numbers = [x, y, sun.x, sun.y, sun.z, lawn.x, lawn.y, lawn.z];
+        (numbers, [&*self.garden, &*self.full].concat())
+    }
+
+    /// The copy. None if the cells do not fit the plot.
+    pub fn from_parts(numbers: [f32; 8], cells: &[u16]) -> Option<Self> {
+        let [x, y, sun @ .., r, g, b] = numbers;
+        let mut light = Self::empty(Vec2::new(x, y), sun.into(), Vec3::new(r, g, b));
+        let (garden, full) = cells.split_at_checked(light.garden.len())?;
+        if full.len() != light.full.len() {
+            return None;
+        }
+        light.garden.copy_from_slice(garden);
+        light.full.copy_from_slice(full);
+        Some(light)
     }
 
     /// Blocks along each side, which is the size of the texture.
@@ -374,6 +399,34 @@ impl Daylight {
             let light = light * Vec4::new(BOUNCE, BOUNCE, BOUNCE, 1.0);
             self.texels[at..at + 4].copy_from_slice(&light.to_array().map(byte));
         }
+    }
+
+    /// The texels of a part of the plot.
+    pub fn cut(&self, region: Region) -> Vec<u8> {
+        let mut out = Vec::with_capacity(4 * region.len());
+        for row in self.rows(region) {
+            out.extend_from_slice(&self.texels[row]);
+        }
+        out
+    }
+
+    /// Takes over a part that a copy of this has worked out.
+    pub fn paste(&mut self, region: Region, texels: &[u8]) {
+        let wide = 4 * region.size().x as usize;
+        for (row, new) in self.rows(region).zip(texels.chunks_exact(wide)) {
+            self.texels[row].copy_from_slice(new);
+        }
+    }
+
+    /// Where the rows of a part are in the texels.
+    fn rows(&self, region: Region) -> impl Iterator<Item = Range<usize>> + use<> {
+        let (blocks, low, high) = (self.blocks(), region.low, region.high);
+        (low.z..high.z).flat_map(move |z| {
+            (low.y..high.y).map(move |y| {
+                let row = 4 * (low.x + blocks.x * (y + blocks.y * z)) as usize;
+                row..row + 4 * (high.x - low.x) as usize
+            })
+        })
     }
 
     /// The root of twice the light that comes back from things, and of the share of the sky that

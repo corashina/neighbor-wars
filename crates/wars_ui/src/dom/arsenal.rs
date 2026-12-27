@@ -40,7 +40,7 @@ pub(super) fn meet(
     let left = scroller(&body, "camp")?;
     neighbour(&left, house, content)?;
     if content.is_free() {
-        skies(&left, &house.id, content, controls)?;
+        surroundings(&left, &house.id, content, controls)?;
     }
     let first = controls.list.len();
     if !(arsenal.others.is_empty() && arsenal.home.is_empty()) {
@@ -94,27 +94,71 @@ pub(super) fn meet(
     Ok(())
 }
 
-/// The choice of the sky over the fight, in free play.
-fn skies(parent: &Element, house: &str, content: &Content, controls: &mut Controls) -> Drawn {
-    let row = add(parent, "div", "skies")?;
-    add_text(&row, "h2", "", words::SKY)?;
-    let chosen = content.player().sky.as_deref();
-    let first = controls.list.len();
-    let usual = Command::ChooseSky(None);
-    let usual = controls.button(&row, "usual", words::USUAL_SKY, usual)?;
-    mark_chosen(&usual, chosen.is_none())?;
-    for (id, name) in words::SKIES {
-        let choose = Command::ChooseSky(Some(id.to_owned()));
-        let sky = controls.button(&row, "sky", "", choose)?;
-        sky.set_attribute("data-sky", id)?;
-        sky.set_attribute("aria-label", name)?;
-        sky.set_attribute("title", name)?;
-        mark_chosen(&sky, chosen == Some(id))?;
+/// A row of small pictures in free play. One of them is chosen, or the first button, which leaves
+/// it open.
+struct Pictures<'a> {
+    title: &'a str,
+    /// What the first button says.
+    open: &'a str,
+    /// The attribute with the id, by which the style sheet draws a picture.
+    attribute: &'a str,
+    /// The id and the name of each.
+    all: &'a [(&'a str, &'a str)],
+    chosen: Option<&'a str>,
+    /// Says in words what the fight will have.
+    status: &'a str,
+    choose: fn(Option<String>) -> Command,
+}
+
+impl Pictures<'_> {
+    fn draw(&self, parent: &Element, controls: &mut Controls) -> Drawn {
+        let row = add(parent, "div", "pictures")?;
+        add_text(&row, "h2", "", self.title)?;
+        let first = controls.list.len();
+        let open = controls.button(&row, "open", self.open, (self.choose)(None))?;
+        mark_chosen(&open, self.chosen.is_none())?;
+        for &(id, name) in self.all {
+            let one = controls.button(&row, "one", "", (self.choose)(Some(id.to_owned())))?;
+            one.set_attribute(self.attribute, id)?;
+            one.set_attribute("aria-label", name)?;
+            one.set_attribute("title", name)?;
+            mark_chosen(&one, self.chosen == Some(id))?;
+        }
+        let number = self.all.iter().position(|(id, _)| self.chosen == Some(id));
+        controls.choice(first, number.map_or(0, |number| number + 1));
+        add_text(&row, "p", "", self.status)?.set_attribute("role", "status")
     }
-    let place = words::SKIES.iter().position(|(id, _)| chosen == Some(id));
-    controls.choice(first, place.map_or(0, |place| place + 1));
-    let name = words::sky(chosen.unwrap_or(house));
-    add_text(&row, "p", "", name)?.set_attribute("role", "status")
+}
+
+/// The choice of the sky over the fight and of the place around it, in free play.
+fn surroundings(
+    parent: &Element,
+    house: &str,
+    content: &Content,
+    controls: &mut Controls,
+) -> Drawn {
+    let player = content.player();
+    let (sky, place) = (player.sky.as_deref(), player.place.as_deref());
+    let skies = Pictures {
+        title: words::SKY,
+        open: words::USUAL_SKY,
+        attribute: "data-sky",
+        all: &words::SKIES,
+        chosen: sky,
+        status: words::sky(sky.unwrap_or(house)),
+        choose: Command::ChooseSky,
+    };
+    skies.draw(parent, controls)?;
+    let places = Pictures {
+        title: words::PLACE,
+        open: words::ANY_PLACE,
+        attribute: "data-place",
+        all: words::PLACES,
+        chosen: place,
+        status: words::place(place),
+        choose: Command::ChoosePlace,
+    };
+    places.draw(parent, controls)
 }
 
 fn neighbour(parent: &Element, house: &HouseCard, content: &Content) -> Drawn {

@@ -16,8 +16,7 @@ pub fn farmhouse(house: &House) -> Home {
         land: Land {
             near: hex(0xC9A94C),
             far: hex(0xA9683A),
-            hills: 0.9,
-            neighbours: 0.0,
+            houses: 1.0,
         },
         clutter: false,
         ..Grounds::default()

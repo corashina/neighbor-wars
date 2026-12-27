@@ -12,6 +12,10 @@ What makes the picture richer, what each part costs, and how to measure a new on
 
 `AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes and its second the rich part. Both keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
 
+If even the least sharp picture misses 60 FPS, or if the processor is what is slow, the game draws a steady 30 pictures a second in a fight. A steady rate looks smoother than one that jumps between 30 and 60, and with twice the time for each picture it can be sharper again. The rules of the fight still run 60 times a second. Menus are not slowed down.
+
+The browser keeps what the PC could do (`neighbor-wars.picture`), once it was smooth for 5 seconds. The next visit starts there instead of stuttering first. After 40 smooth seconds the game tries something better, and then again every 10 as long as that works.
+
 ## Cost
 
 Milliseconds for one picture of 1280 x 720, drawn by the processor in Chromium (SwiftShader) on 2026-12-24. **These numbers only compare versions. They say nothing about the frame rate on a real graphics card**, which has not been measured yet.
@@ -52,7 +56,9 @@ That is 11% more at the plain level and 25% at the rich one. The corners add 2 d
 | A frame while a house falls, middle | 0.5 ms | 1.1 ms |
 | A frame while both fall, 95% of frames | 4.0 ms | 4.9 ms |
 
-New light starts to fade in about 2 seconds after a wall breaks, and about 3.5 seconds at the plain level, which gets half of the time for it. The work follows the time and not the number of frames, so a slow PC does not get its light later still.
+Since 2026-12-27 a worker follows the rays during a fight (`light-worker.js`, `wars_app/src/light.rs`), so they take none of the time of a frame. The first look, while a fight loads, still happens on the page. In the same scripted fight at the garden shed, the middle frame went from 1.6 to 0.9 ms of processor work, and the light from 0.6 to 0 ms.
+
+New light starts to fade in about half a second after a wall breaks. After that, the house is looked at again no sooner than about 1.8 seconds after the look before, or 3.3 seconds at the plain level. The page does the work itself, a little in each frame, if the browser refuses the worker or it stops. New light then comes after about 2 seconds, or 3.5 at the plain level.
 
 - **Rays go through a grid of 25 cm cells** and stop after 10 m. Only the way to the sun has no limit.
 - **Only the house that broke is traced again**, with 2.5 m around it.
@@ -87,7 +93,6 @@ These are the four houses with the most triangles, each beside the brick cottage
 - **The small shapes of a house are made after the fight has begun** (`small.rs`), a little in each frame, and only at the top level. Before the start they took over 100 ms.
 - **A house that has come down loses its small shapes.** They begin to shrink away when three quarters of it still stand, and are gone at half. Rubble with all of them had up to 298,586 triangles.
 - **Streaks on a wall cost no texture read of their own.** They use the stains, drawn out in height. A read of their own cost 2.5% of the whole picture.
-- **Houses beyond the fence have no backs**, and their tall thin parts no ends.
 
 ## Skies
 
@@ -108,6 +113,42 @@ The northern lights of the glass villa cost most: 9% more in a view of mostly sk
 - **The picture is a disc**, so that the sky shader finds a place in it with one division. A wide strip needed trigonometry and cost up to 10%.
 - **One grid of stars** with large and small ones, instead of two grids. It saved half of their 12 ms.
 - **The northern lights are made of sine waves.** Reading 3D noise for them cost three times as much.
+
+## Beyond the fence
+
+Added on 2026-12-27. The land beyond the fence was part of the garden and used the shader for solid things. Now it is a mesh of its own (`wars_art/src/scenery`, `wars_render/src/scenery.rs`) with a shader of its own (`scenery/look.rs`).
+
+Milliseconds for one picture at 640 x 360 in software, compared with the old land in the same minutes:
+
+| View | Street | Plain | Forest |
+|---|---|---|---|
+| Garden, plain level | 4% less to 1% less | 5% less to 1% less | 12% less to 2% more |
+| Garden, small shapes | 3% less to 1% less | 3% less to the same | 1 to 3% more |
+| From 9 m up, above the roof | 2 to 4% more | 2% more | 8 to 17% more |
+
+The other three came later that day, measured in the same way:
+
+| View | Seaside | Town | Lake and park |
+|---|---|---|---|
+| Garden, plain level | 4 to 11% less | 1 to 8% less | 5 to 13% less |
+| Garden, small shapes | 2 to 7% less | the same to 7% more | 2 to 8% less |
+| From 9 m up, above the roof | 3 to 4% more | 8 to 9% more | 1 to 3% more |
+
+| Most triangles, 5 places in 12 directions | Before | Now | Limit |
+|---|---|---|---|
+| Plain level, both houses fallen | 131,318 | 140,582 | 150,000 |
+| Small shapes, both houses fallen | 206,833 | 218,919 | 250,000 |
+
+The plain needs the most on the plain level. The other three stay below it, with at most 135,930 and 216,374.
+
+There are as many draw calls as before, or up to 3 fewer.
+
+- **Three texture reads instead of eight.** Most of the light is worked out at the corners. Tone and haze come from the same code as for solid things, or one would see where the plot ends.
+- **Shadows on the ground are baked at load** into a texture of 512 x 512 (`shade.rs`), because the shadow map only holds the plot.
+- **The land is sorted into slices around the middle.** A picture draws those in view, near things first.
+- **It is drawn after the gardens**, which hide much of it, and before the sky.
+- **Small parts are left out on slow PCs**, 600 to 6,500 triangles.
+- **Water costs little.** Two reads of the pattern make its ripples, and nothing is mirrored but the colours of the sky.
 
 ## Storms
 

@@ -18,6 +18,7 @@ use wars_art::home::{Coat, Fitting, Home, Thing};
 use wars_art::house::Crook;
 use wars_art::mesh::{Grain, Material, Mesh, Surface};
 use wars_art::palette::{self as p, Rgb};
+use wars_art::scenery::Kind;
 use wars_art::sky::{self, Sky};
 use wars_levels::{Axis, House};
 
@@ -186,6 +187,24 @@ pub fn sky(house: &str) -> Sky {
         "glass_villa" => sky::GLASS,
         "grand_mansion" => sky::MANSION,
         _ => Sky::default(),
+    }
+}
+
+/// What can lie beyond the fences at the house with this id. It has to suit the house and its sky.
+#[must_use]
+pub fn places(house: &str) -> &'static [Kind] {
+    use Kind::{Forest, Lake, Plain, Sea, Street, Town};
+    match house {
+        "garden_shed" => &[Street, Plain, Forest],
+        "holiday_cabin" => &[Forest, Plain, Lake],
+        "bungalow" => &[Sea, Street, Plain],
+        "beach_house" => &[Sea, Lake],
+        "garden_villa" => &[Street, Town, Lake],
+        "town_house" => &[Town, Street],
+        "farmhouse" => &[Plain, Forest],
+        "glass_villa" => &[Forest, Sea, Lake],
+        "grand_mansion" => &[Forest, Lake, Street],
+        _ => &[Street, Plain, Lake],
     }
 }
 

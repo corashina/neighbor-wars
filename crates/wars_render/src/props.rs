@@ -91,12 +91,7 @@ impl Props {
             let lean = LEAN * (-prop.height).clamp(0.0, 1.0);
             let around = i as f32 * 2.4;
             let turn = Quat::from_axis_angle(Vec3::new(around.cos(), 0.0, around.sin()), lean);
-            // The land beyond the fence has no foot and never moves.
-            let foot = if prop.foot.is_finite() {
-                Vec3::new(prop.foot.x, 0.0, prop.foot.y)
-            } else {
-                Vec3::ZERO
-            };
+            let foot = Vec3::new(prop.foot.x, 0.0, prop.foot.y);
             let [x, y, z] = (foot - turn * foot).to_array();
             out[..4].copy_from_slice(&[x, y + prop.height, z, 0.0]);
             out[4..].copy_from_slice(&turn.to_array());

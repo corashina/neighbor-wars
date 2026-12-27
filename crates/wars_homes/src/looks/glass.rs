@@ -14,10 +14,9 @@ pub fn glass_villa(house: &House) -> Home {
         fence: Fence::Hedge,
         trees: Trees::Palms,
         land: Land {
-            near: hex(0x5B7F86),
-            far: hex(0x4C5C96),
-            hills: 1.4,
-            neighbours: 0.0,
+            near: hex(0x5A8A72),
+            far: hex(0x4A6590),
+            houses: 1.0,
         },
         clutter: false,
         ..Grounds::default()
