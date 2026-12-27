@@ -1,63 +1,67 @@
 // Temporary: finds out what makes WebKit's driver refuse to make mipmaps. Goes before the merge.
 import { test } from "@playwright/test";
-import { state } from "./fixtures.js";
+import { startFight } from "./fixtures.js";
 
-const variants = {
-  plain: async () => {},
-  "no filters": async (page) => {
-    await page.addInitScript(() => {
-      addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = ".wars-ui *, .wars-ui { filter: none !important; }";
-        document.head.append(style);
-      });
-    });
-  },
-  "no boards": async (page) => {
-    await page.addInitScript(() => {
-      addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = ".wars-ui * { border-image: none !important; }";
-        document.head.append(style);
-      });
-    });
-  },
-  "no scenes": (page) => page.route(/scenes|houses|ruins/, (route) => route.abort()),
-  "no pictures": (page) => page.route(/\.avif/, (route) => route.abort()),
-  "stays in the first menu": async () => {},
-};
-
-for (const [name, prepare] of Object.entries(variants)) {
+for (const name of ["plain 1", "no pictures 1", "plain 2", "no pictures 2", "plain 3", "no pictures 3", "plain 4", "no pictures 4"]) {
   test(`mipmaps: ${name}`, async ({ page }) => {
     test.setTimeout(60_000);
-    page.on("console", (message) => console.log(`[${name}] ${message.text().slice(0, 170)}`));
+    page.on("console", (message) => console.log(`[${name}] ${message.text().slice(0, 230)}`));
     await page.addInitScript(() => {
-      Element.prototype.requestPointerLock = () => {};
       const gl = WebGL2RenderingContext.prototype;
       const make = gl.generateMipmap;
+      const put = gl.texSubImage3D;
+      let parts = 0;
+      gl.texSubImage3D = function (...values) {
+        put.apply(this, values);
+        if (values[0] === this.TEXTURE_3D) {
+          parts += 1;
+          const error = this.getError();
+          if (error) console.log(`mipmap part ${parts} error ${error}`);
+        }
+      };
       gl.generateMipmap = function (target) {
-        const start = performance.now();
+        const start = Math.round(performance.now());
         make.call(this, target);
+        const error = this.getError();
         const unit = this.getParameter(this.ACTIVE_TEXTURE) - 33984;
-        const menu = document.querySelector("h1")?.textContent;
-        const size = [this.drawingBufferWidth, this.drawingBufferHeight];
-        console.log(`mipmap ${target} unit ${unit} at ${Math.round(start)} error ${this.getError()} in ${menu} ${size}`);
+        console.log(`mipmap ${target} unit ${unit} at ${start} parts ${parts} error ${error}`);
+        if (!error) return;
+        const texture = this.getParameter(this.TEXTURE_BINDING_3D);
+        const sum = () => {
+          const before = this.getParameter(this.FRAMEBUFFER_BINDING);
+          const frame = this.createFramebuffer();
+          this.bindFramebuffer(this.FRAMEBUFFER, frame);
+          this.framebufferTextureLayer(this.FRAMEBUFFER, this.COLOR_ATTACHMENT0, texture, 0, 5);
+          const status = this.checkFramebufferStatus(this.FRAMEBUFFER);
+          const texels = new Uint8Array(4 * 32 * 32);
+          this.readPixels(0, 0, 32, 32, this.RGBA, this.UNSIGNED_BYTE, texels);
+          this.bindFramebuffer(this.FRAMEBUFFER, before);
+          return `status ${status} sum ${texels.reduce((a, b) => a + b, 0)} error ${this.getError()}`;
+        };
+        console.log(`mipmap again: ${sum()}`);
+        make.call(this, target);
+        console.log(`mipmap again: second try error ${this.getError()}`);
+        this.activeTexture(this.TEXTURE0 + 15);
+        this.bindTexture(target, texture);
+        make.call(this, target);
+        console.log(`mipmap again: other unit error ${this.getError()}`);
+        this.bindTexture(target, null);
+        this.activeTexture(this.TEXTURE0 + unit);
+        const other = this.createTexture();
+        this.bindTexture(target, other);
+        this.texStorage3D(target, 2, this.RG8, 2, 2, 2);
+        make.call(this, target);
+        console.log(`mipmap again: new texture error ${this.getError()}`);
+        this.bindTexture(target, texture);
+        make.call(this, target);
+        console.log(`mipmap again: bound again error ${this.getError()}`);
+        console.log(`mipmap again: ${this.getParameter(this.VERSION)} ${this.getExtension("WEBGL_debug_renderer_info") && this.getParameter(37446)}`);
       };
     });
-    await prepare(page);
-    await page.goto("./");
-    const press = (button) => page.locator(".layer:not(.behind)").getByRole("button", { name: button }).first();
-    await press("Pick a house").waitFor();
-    if (name !== "stays in the first menu") {
-      await press("Pick a house").press("Enter");
-      await press("Get ready").click();
-      await press("Start the fight").click();
-      await page.waitForFunction(() => window.gameState().drawn);
-      await page.keyboard.press("Escape");
-      await press("Leave this fight").click();
-      await press("Leave this fight").click();
+    if (name.startsWith("no")) {
+      await page.route(/\.avif/, (route) => route.abort());
     }
-    await page.waitForTimeout(8000);
-    console.log(`[${name}] ${JSON.stringify(await state(page)).slice(0, 60)}`);
+    await startFight(page);
+    await page.waitForFunction(() => window.gameState().drawn);
   });
 }
