@@ -191,6 +191,11 @@ impl Skin {
         let end = if glass { self.outside } else { self.glass };
         vec![0..self.shadow, from..end]
     }
+
+    /// How many triangles at the start are the walls, floors and roofs among [`Self::seen`].
+    pub fn walls(&self, tight: bool) -> u32 {
+        if tight { self.shadow } else { self.hidden }
+    }
 }
 
 /// All pieces in one mesh, in house space. Patterns run on across cracks because they follow the

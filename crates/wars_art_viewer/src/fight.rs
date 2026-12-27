@@ -34,6 +34,7 @@ pub struct Fight {
     /// With light in the air and a glow.
     pub rich: bool,
     pub fine: bool,
+    pub simple: bool,
     /// How many tiles of the sky to paint in a frame. The game paints one.
     pub clouds: f32,
     pub sky: Sky,
@@ -122,6 +123,7 @@ impl Fight {
         let mut fight = Self {
             rich: true,
             fine: true,
+            simple: false,
             clouds: 1.0,
             sky: Sky::default(),
             materials: sim.materials().map(level::material).collect(),
@@ -554,6 +556,7 @@ impl Fight {
             marks: &self.marks(),
             rich: self.rich,
             fine: self.fine,
+            simple: self.simple,
             clouds: self.clouds,
             hands: scene.inside.then_some(Hands {
                 hold,
