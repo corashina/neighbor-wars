@@ -15,6 +15,6 @@ cargo xtask serve wars_ui_viewer
 | 1, 2 | Rocks, phone |
 | E | Use the catapult, take planks, repair |
 
-To look at one moment for as long as you like, add its name to the address, such as `#phone`. The names are in `src/samples.rs`, among them `#pick`, `#shelter`, `#triumph` and `#crowded-pick`. `#won`, `#perfect`, `#lost` and `#building` show the screens around a fight.
+To look at one moment for as long as you like, add its name to the address, such as `#phone`. The names are in `src/samples.rs`, among them `#pick`, `#shelter`, `#triumph`, `#special`, `#special-runs` and `#crowded-special`. `#won`, `#perfect`, `#lost` and `#building` show the screens around a fight.
 
 `preview.html` is one built copy in a single file. Open it in a browser, no build needed. It does not update by itself.

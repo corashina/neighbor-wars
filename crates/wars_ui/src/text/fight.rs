@@ -3,11 +3,11 @@
 use std::borrow::Cow;
 
 use wars_core::Owner;
-use wars_tools::{Cooking, Help, Item, Supply, Way};
+use wars_tools::{Cooking, Help, Item, Special, Supply, Way};
 
 use crate::fight::{
-    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, ThreatValues,
-    Tool, ToolValues,
+    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, SpecialValues,
+    Stop, ThreatValues, Tool, ToolValues,
 };
 
 /// On a machine that nobody has switched on.
@@ -30,6 +30,8 @@ pub fn praise(praise: Praise) -> String {
     match praise {
         Praise::Block { .. } => "Perfect!".to_owned(),
         Praise::Combo { tools, .. } => format!("Combo x{tools}"),
+        Praise::Delayed => "Delayed, not stopped".to_owned(),
+        Praise::Stopped => "Well stopped!".to_owned(),
     }
 }
 
@@ -262,10 +264,66 @@ pub fn threat(threat: ThreatValues) -> &'static str {
     }
 }
 
+/// The special move of a neighbour.
+pub fn special(values: SpecialValues) -> Cow<'static, str> {
+    let name = match values.special {
+        Special::Gnomes => "Five gnomes in a row",
+        Special::Slingshot => "Three quick shots",
+        Special::Catapult => "A second catapult",
+        Special::Dogs => "Three dogs at once",
+        Special::Cannon => "All their potatoes at once",
+        Special::Repairs => "Express repairs",
+        Special::Laser => "A laser across your house",
+        Special::Goats => "All the goats at once",
+        Special::Calls => "Plane and crane together",
+        Special::Copy => {
+            let tool = values.copies.unwrap_or(Item::Gnomes).name().to_lowercase();
+            return format!("Copycat: {tool}").into();
+        }
+    };
+    name.into()
+}
+
+/// How to stop it.
+pub fn special_advice(values: SpecialValues) -> Cow<'static, str> {
+    let advice = match values.stop {
+        // Before that, a hit only delays it.
+        Stop::KnockOver if values.seconds.is_some() => "Knock them over once it starts",
+        Stop::KnockOver => "Knock them over",
+        Stop::Hit => match values.item {
+            Some(Item::Moles) => "Throw a rock at the newest molehill",
+            Some(Item::WaterTruck) => "Throw rocks at the driver",
+            _ => "Break it",
+        },
+        Stop::Use(item) => match item {
+            Item::Pizza => "Order them a pizza",
+            Item::Mattress => "Put a mattress in the way",
+            Item::Mirror => "Put a mirror in the way",
+            Item::Hose => "Spray them with the hose",
+            Item::Fireworks => "Light your fireworks",
+            Item::LeafBlower => "Blow it away with a leaf blower",
+            _ => return format!("Use the {}", item.name().to_lowercase()).into(),
+        },
+        Stop::Lacks(item) => {
+            let tool = match item {
+                Item::Pizza => "A pizza",
+                Item::Mattress => "A mattress",
+                Item::Mirror => "A mirror",
+                Item::Hose => "A garden hose",
+                Item::LeafBlower => "A leaf blower",
+                _ => item.name(),
+            };
+            return format!("{tool} would stop it.\nA rock at them buys time.").into();
+        }
+    };
+    advice.into()
+}
+
 /// What to do about it. `None` where the name and the arrow say everything.
 pub fn threat_advice(threat: ThreatValues) -> Option<&'static str> {
     let advice = match threat.attack {
         Item::Moles => "Throw a rock at the newest molehill",
+        Item::Goats if threat.special => "Use a hose, or throw a rock beside them",
         Item::Dog | Item::Goats => "Throw a rock beside them",
         Item::RemoteCar => "Throw a rock beside it",
         Item::Bees => "Run, or put a wall in between",

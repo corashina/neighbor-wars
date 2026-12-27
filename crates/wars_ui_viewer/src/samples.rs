@@ -3,12 +3,12 @@
 //! `#lost` and `#building` show the screens around a fight.
 
 use wars_core::{Owner, Relative};
-use wars_tools::{Cue, Help, Item};
+use wars_tools::{Cue, Help, Item, Special, SpecialMove, SpecialState};
 use wars_ui::controls::GameAction;
 use wars_ui::family::{FamilyView, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, Named, News, Praise, Prompt, Refusal, Threat, Tool, ToolState,
-    ToolView,
+    Aim, FightView, HouseView, Named, News, Praise, Prompt, Refusal, SpecialView, Threat, Tool,
+    ToolState, ToolView,
 };
 use wars_ui::guide::{Height, Tip, Way, Word};
 use wars_ui::screens::{Ending, Pick};
@@ -183,17 +183,42 @@ impl Sample {
             way: way(0, 0),
             on_you: true,
             seconds: 3.4,
+            special: false,
         };
         let stone = Threat {
             attack: Item::Catapult,
             way: way(-105, 6),
             on_you: false,
             seconds: 1.6,
+            special: false,
         };
         let bees = Threat {
             attack: Item::Bees,
             seconds: 0.0,
             ..stone
+        };
+        let goats = Threat {
+            attack: Item::Goats,
+            seconds: 2.0,
+            special: true,
+            ..stone
+        };
+        let special = |special, copies, left, has_answer| {
+            Some(SpecialView {
+                what: SpecialMove {
+                    owner: Owner::Neighbour,
+                    special,
+                    copies,
+                    state: match left {
+                        Some(left) => SpecialState::Warns { left, of: 6.0 },
+                        None => SpecialState::Runs { left: 9.0 },
+                    },
+                    target: None,
+                },
+                has_answer,
+                // Whoever stops goats looks at the goats.
+                way: left.map(|_| way(30, 7)),
+            })
         };
         let mut refusal = None;
         let mut tip = None;
@@ -282,8 +307,10 @@ impl Sample {
             // The ring closes, the right moment is there, and what a block pays.
             "ring" => blocks(0.55, false),
             "now" => blocks(1.0, true),
-            "praise" | "combo" => {
+            "praise" | "combo" | "delayed" | "stopped" => {
                 praise = Some(match name {
+                    "delayed" => Praise::Delayed,
+                    "stopped" => Praise::Stopped,
                     "combo" => Praise::Combo {
                         tools: 3,
                         coins: 15,
@@ -359,6 +386,33 @@ impl Sample {
                 family: family(Task::Done(Order::Repair), Task::Down, None),
                 ..middle
             },
+            // The special move: a warning with and without the tool that stops it, a move that goes on,
+            // and goats of a move for a player without a hose.
+            "special" => FightView {
+                special: special(Special::Goats, None, Some(2.4), true),
+                ..middle
+            },
+            "special-lacks" => FightView {
+                special: special(Special::Cannon, None, Some(2.4), false),
+                ..middle
+            },
+            "special-knock" => FightView {
+                special: special(Special::Gnomes, None, Some(5.6), true),
+                ..middle
+            },
+            "special-copy" => FightView {
+                special: special(Special::Copy, Some(Item::TennisMachine), Some(2.4), false),
+                ..middle
+            },
+            "special-runs" => FightView {
+                special: special(Special::Goats, None, None, true),
+                threats: [Some(goats), None, None],
+                ..middle
+            },
+            "special-goats" => FightView {
+                threats: [Some(goats), None, None],
+                ..middle
+            },
             // The parcel: it comes, it can be opened, it is open, and what comes out of it.
             "parcel" | "at-parcel" => {
                 let there = name == "at-parcel";
@@ -403,6 +457,14 @@ impl Sample {
                 ..Self::named("crowded")?.view
             },
             // Everything that can show at once.
+            "crowded-special" => {
+                refusal = Some(Refusal::NoPlanks);
+                tip = Self::named("start")?.tip;
+                FightView {
+                    special: special(Special::Cannon, None, Some(2.4), false),
+                    ..Self::named("crowded")?.view
+                }
+            }
             "crowded-pick" => {
                 refusal = Some(Refusal::NoUse(Help::Call));
                 tip = Self::named("start")?.tip;
