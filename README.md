@@ -103,3 +103,7 @@ workspace = true
   `cargo xtask web wars_<name>`.
 - Unsafe code is refused by default. A module that needs it, for example for WebGL, starts with
   `#![expect(unsafe_code, reason = "...")]`.
+
+## Rights
+
+All rights reserved. You may read the code here, but not copy, change or publish it without permission. This does not cover what others made: the skills in `.claude/skills` (see `.claude/third-party/README.md`), the fonts in `crates/wars_app/web/fonts` and the Rust libraries keep their own licences.
