@@ -53,6 +53,9 @@ impl Collapse {
             self.push_rubble(self.pieces[start].body, direction, energy * ON_RUBBLE);
             return self.world.bodies[self.pieces[start].body].mass() < LIGHT;
         }
+        if self.safe(start) {
+            return false;
+        }
 
         let cost = self.cost(start);
         if energy < cost * FIRST * self.toughness(start).min(1.0) {

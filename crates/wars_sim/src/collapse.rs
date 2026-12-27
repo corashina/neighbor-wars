@@ -17,6 +17,7 @@ mod people;
 mod repair;
 mod rooms;
 mod rubble;
+mod shelter;
 #[cfg(test)]
 mod tests;
 mod wet;
@@ -360,6 +361,8 @@ pub struct Collapse {
     room_turn: u32,
     /// Seconds for which an undermined room does not take others along, by `Owner::index`.
     braced: [f32; 2],
+    /// Houses that nothing breaks for now, by `Owner::index`.
+    sheltered: [bool; 2],
     /// Too many bodies are moving to add more.
     crowded: bool,
     /// Every body before the last physics step, by [`index`].
@@ -553,6 +556,7 @@ impl Collapse {
             wet: Vec::new(),
             room_turn: 0,
             braced: [0.0; 2],
+            sheltered: [false; 2],
             crowded: false,
             before: vec![Before {
                 pose: Pose::IDENTITY,
@@ -679,11 +683,12 @@ impl Collapse {
         self.measure_strain();
         let sank = self.sink_footings(soil);
         self.report_cracks(&broken, events);
-        let sinks = |p: &PieceState| p.body == self.base && p.sag - p.rest_sag > SINK;
-        let changed = !broken.is_empty()
-            || sank
-            || std::mem::take(&mut self.check_support)
-            || self.pieces.iter().any(sinks);
+        let sinks = |(i, p): (usize, &PieceState)| {
+            p.sag - p.rest_sag > SINK && self.standing(i) && !self.safe(i)
+        };
+        let sinks = self.pieces.iter().enumerate().any(sinks);
+        let supported = !std::mem::take(&mut self.check_support);
+        let changed = !broken.is_empty() || sank || !supported || sinks;
         self.review_rooms(soil, changed, events);
         self.tip_furniture();
         let mut split = Vec::new();
@@ -895,6 +900,9 @@ impl Collapse {
                 let limit = state.strength * (across + along * bond.stacked.abs());
                 let stress = force.abs() / limit * if standing { 1.0 } else { CHUNK_WEAKNESS };
                 state.stress = stress;
+                if standing && self.sheltered[house] {
+                    continue;
+                }
                 overloaded |= stress > WEAR_FROM;
                 if stress > WEAR_FROM && standing && braced(bond.a) && braced(bond.b) {
                     // It gives a little and carries its new load from then on.
@@ -987,8 +995,9 @@ impl Collapse {
     /// Lets footings sink where the soil that is left carries too much.
     fn sink_footings(&mut self, soil: &Soil) -> bool {
         let mut sank = false;
-        for p in &mut self.pieces {
-            if p.footing > 0.0 && p.body == self.base {
+        for (p, piece) in self.pieces.iter_mut().zip(&self.structure.pieces) {
+            let waits = self.sheltered[piece.owner.index()];
+            if p.footing > 0.0 && p.body == self.base && !waits {
                 let stress = p.sag / (REST_SAG * BEARING);
                 if stress > 1.0 {
                     p.sunk = (p.sunk + (stress - 0.9).min(3.0) * 0.5 * STEP).min(1.0);
@@ -1216,6 +1225,9 @@ impl Collapse {
         broken: &mut Vec<usize>,
         touched: &mut Vec<RigidBodyHandle>,
     ) {
+        if self.safe(start) {
+            return;
+        }
         self.repaint(start);
         let mut front = std::collections::VecDeque::from([start]);
         let mut seen = vec![start];

@@ -14,7 +14,7 @@ impl Collapse {
         self.wet.resize(self.pieces.len(), 0.0);
         for i in 0..self.pieces.len() {
             let near = self.structure.pieces[i].centre().distance(at) < radius;
-            if near && self.standing(i) {
+            if near && self.standing(i) && !self.safe(i) {
                 self.wet[i] = self.wet[i].max(seconds);
             }
         }

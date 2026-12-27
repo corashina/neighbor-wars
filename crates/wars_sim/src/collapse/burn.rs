@@ -47,6 +47,9 @@ impl Collapse {
         direction: Vector,
         events: &mut Vec<Event>,
     ) {
+        if self.safe(piece) {
+            return;
+        }
         let links = self.links(piece).iter();
         let joints: Vec<usize> = links
             .filter(|link| link.stiffness > 0.0)

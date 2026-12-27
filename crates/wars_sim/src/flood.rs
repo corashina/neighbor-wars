@@ -37,15 +37,16 @@ impl Floods {
         });
     }
 
-    /// Lets water spread and time pass. Returns whether soil turned to mud.
-    pub fn step(&mut self, soil: &mut Soil) -> bool {
+    /// Lets water spread and time pass. The soil at `dry` places stays as it is. Returns whether soil
+    /// turned to mud.
+    pub fn step(&mut self, soil: &mut Soil, dry: impl Fn(Vector) -> bool) -> bool {
         self.steps = self.steps.wrapping_add(1);
         let look = self.steps.is_multiple_of(SOAK_STEPS);
         let mut softened = false;
         for flood in &mut self.all {
             flood.radius = (flood.radius + SPREAD * STEP).min(flood.full_radius);
             flood.left -= STEP;
-            if look {
+            if look && !dry(flood.at) {
                 softened |= soil.soak(flood.at, flood.radius);
             }
         }
