@@ -56,6 +56,7 @@ fn page_fields(page: &Page) -> Vec<Field> {
         ("scale", page.resolution.scale().to_string()),
         ("shapes", page.resolution.shapes().to_string()),
         ("extras", page.resolution.extras().to_string()),
+        ("calm", page.resolution.calm().to_string()),
         ("sounds", format!("{:.3}", page.speaker.ready())),
         (
             "drawn",

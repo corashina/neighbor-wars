@@ -19,7 +19,7 @@ use wars_art::yard;
 
 use crate::build::Build;
 use crate::cast::Cast;
-use crate::daylight::{Days, MOVED, Solid, Stands};
+use crate::daylight::{Days, LightHelper, MOVED, Solid, Stands};
 use crate::dress::{self, Dressed, Piece, Skin, SoilVertex};
 use crate::finish::{Air, Finish};
 use crate::gl::{
@@ -376,6 +376,7 @@ pub struct Renderer {
     shadow_view: Mat4,
     /// How much of the sky each place sees, once a level is there.
     days: Option<Days>,
+    light_helper: Option<Box<dyn LightHelper>>,
     volume: Volume,
     /// Half the size of the plot.
     half: Vec2,
@@ -430,11 +431,17 @@ impl Renderer {
             shadows: Shadows::default(),
             shadow_view: Mat4::IDENTITY,
             days: None,
+            light_helper: None,
             volume,
             half: Vec2::ONE,
             time: 0.0,
             stats: Stats::default(),
         })
+    }
+
+    /// Lets somebody else follow the rays of light in a fight. Call it before a level loads.
+    pub fn set_light_helper(&mut self, helper: Box<dyn LightHelper>) {
+        self.light_helper = Some(helper);
     }
 
     /// Starts a level: removes the old soil, house and garden. Call it before the setters below.
@@ -580,7 +587,10 @@ impl Renderer {
         }
         let Some((mut mesh, mut baker)) = self.garden_due.take() else {
             return match &mut self.days {
-                Some(days) => days.load(gl, &mut self.volume, &self.houses),
+                Some(days) => {
+                    let helper = &mut self.light_helper;
+                    days.load(gl, &mut self.volume, &self.houses, helper)
+                }
                 None => Ok(false),
             };
         };
@@ -692,7 +702,9 @@ impl Renderer {
                     days.broke(number);
                 }
             }
-            days.follow(&self.gl, &self.volume, &self.houses, frame.dt, frame.rich);
+            let helper = &mut self.light_helper;
+            let (dt, rich) = (frame.dt, frame.rich);
+            days.follow(&self.gl, &self.volume, &self.houses, helper, dt, rich);
         }
         if let Some(garden) = &mut self.garden
             && self.props.fall(frame.dt)
