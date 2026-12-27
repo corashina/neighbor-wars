@@ -541,6 +541,7 @@ fn person(one: Shown, fight: &Fight, blend: f32) -> Person {
         Doing::Repairing => Action::Repair,
         Doing::Hiding => Action::Hide,
         Doing::Gloating => Action::Gloat,
+        Doing::GivingUp => Action::Gloat,
         Doing::Resting => Action::Fall,
         Doing::Fetching => Action::Hide,
         // Their limp body is drawn instead.

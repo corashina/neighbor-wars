@@ -73,6 +73,8 @@ pub enum Doing {
     Resting,
     /// Picks something up from the lawn.
     Fetching,
+    /// The fight is lost, so they wave a white tea towel.
+    GivingUp,
     /// Knocked over.
     Down,
 }

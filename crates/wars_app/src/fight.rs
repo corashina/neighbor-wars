@@ -467,11 +467,7 @@ impl Fight {
         // Whoever has lost gives up.
         let them = match self.winner {
             None => self.rival.step(&scene, &world),
-            Some(_) => Person {
-                eye: self.rival.view().at + EYE,
-                down: self.sim.down(Owner::Neighbour) > 0.0,
-                ..Person::default()
-            },
+            Some(_) => self.rival.give_up(scene.foe.at),
         };
         let scene = Scene {
             foe: Foe {
