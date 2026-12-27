@@ -230,6 +230,7 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - `wars_app/src/blasts.rs` has one table entry for each thing that goes off and for each cloud that lingers. Each has a shape in colours of its own, so that it can be told apart from 12 to 20 m away.
 - An entry is a list of `Spray`s: a `Shape`, colours, sizes and speeds. A new `Shape` needs a branch in `SPRITE_FRAGMENT`.
 - Use few large puffs. A blast has up to 28 sprites, and one that comes in eights up to 12.
+- A lost bathroom has a fountain (`blasts::pipe`) that rises over the roof for 12 seconds and then drips. A lost kitchen puffs steam, a living room papers and a bedroom feathers. Within 5 m of the room there are only drops, so that nothing hides the ruin from whoever stands in it.
 - `effects::Sign` stands over whoever warns of a special move. It must read from 20 m: dark spikes around a pale disc that fills like a clock, all of it growing. It is one more sprite, so it costs no draw call, and it shines by itself at night. It never flashes. With "Less flashing" it does not tremble either. Green means repairs, which harm nobody.
 - `special` in the same file has the end of that sign. `gift` has the moments of a parcel, and `BOUNCE` is what hits a house under shelter.
 - At most one flash in 0.4 s, however much goes off. "Less flashing" leaves all of them out, so nothing may depend on a flash.

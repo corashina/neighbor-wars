@@ -1,10 +1,10 @@
 //! Turns what happens in a step into clouds of dust, chips and clods, and into blasts and haze.
 
 use wars_art::palette::{self, Rgb};
-use wars_core::Owner;
+use wars_core::{Owner, RoomKind};
 use wars_render::{Burst, Soil};
 use wars_sim::{Event, Sim, Vector, Who};
-use wars_tools::{Cloud as Lingering, Event as Used, Item, Moment, StormKind};
+use wars_tools::{Cloud as Lingering, Event as Used, Item, Moment, RoomMoment, StormKind};
 
 use crate::{animals, blasts};
 
@@ -24,6 +24,12 @@ const MOST_PUFFING: usize = 12;
 /// A lingering cloud puffs for the last time this long before it is gone, in seconds.
 const LAST_PUFF: f32 = 1.2;
 
+/// A burst pipe shoots up for as long as the walls around it stay wet, in steps. Then it drips.
+const GUSHES: u32 = 12 * 60;
+/// Closer than this to the middle of a lost room, across the ground, its fountain, steam or feathers
+/// would hide too much. So whoever stands there sees only drops and the dust. In metres.
+const BESIDE: f32 = 5.0;
+
 const UP: [f32; 3] = [0.0, 1.0, 0.0];
 
 /// A cloud of dust or chips: what, where and in which direction.
@@ -38,6 +44,8 @@ pub struct Dust {
     splinters: Vec<Rgb>,
     /// Whose house nothing can break now.
     sheltered: [bool; 2],
+    /// The burst pipe of each house: where the bathroom was, and for how many steps it has run.
+    pipes: [Option<(Vector, u32)>; 2],
 }
 
 impl Dust {
@@ -48,6 +56,7 @@ impl Dust {
             burnt: 0,
             splinters: sim.materials().map(splinters).collect(),
             sheltered: [false; 2],
+            pipes: [None; 2],
         }
     }
 
@@ -72,6 +81,18 @@ impl Dust {
             let shows = match *event {
                 Used::Gift { moment, at, .. } => blasts::gift(moment).map(|one| (one, at)),
                 Used::Special { moment, at, .. } => blasts::special(moment).map(|one| (one, at)),
+                Used::Room {
+                    kind,
+                    moment: RoomMoment::Lost,
+                    at,
+                    owner,
+                } => {
+                    if kind == RoomKind::Bathroom {
+                        self.pipes[owner.index()] = Some((at, 0));
+                    }
+                    let burst = blasts::room(kind).filter(|_| !is_beside(sim, at));
+                    burst.map(|burst| ((burst, 0.0), at))
+                }
                 _ => None,
             };
             if let Some(((burst, up), at)) = shows {
@@ -101,6 +122,22 @@ impl Dust {
                 let puff = Burst::Haze(sprays, cloud.reach() * 0.75);
                 self.waiting.push((puff, cloud.at.to_array(), UP));
             }
+        }
+    }
+
+    /// Lets the burst pipes run on. `hurts` says which side still feels the loss of its bathroom.
+    pub fn leak(&mut self, sim: &Sim, hurts: [bool; 2]) {
+        for (pipe, hurts) in self.pipes.iter_mut().zip(hurts) {
+            pipe.take_if(|_| !hurts);
+            let Some((at, steps)) = pipe else { continue };
+            let (burst, every) = blasts::pipe(*steps < GUSHES && !is_beside(sim, *at));
+            if steps.is_multiple_of(every) {
+                // The rubble moves, so look again each time where its top is.
+                let top = sim.look_at(*at, -Vector::Y, at.y + 1.0);
+                let top = top.map_or(at.with_y(0.0), |top| top.at);
+                self.waiting.push((burst, top.to_array(), UP));
+            }
+            *steps += 1;
         }
     }
 
@@ -170,6 +207,11 @@ impl Dust {
     }
 }
 
+/// Whether you stand in or beside a lost room with its middle here.
+fn is_beside(sim: &Sim, at: Vector) -> bool {
+    (sim.person().feet - at).with_y(0.0).length() < BESIDE
+}
+
 fn of_tool(event: &Used) -> Option<Cloud> {
     let (burst, at) = match *event {
         Used::CatapultShot { at, .. } => (Burst::Crash(0.2), at),
@@ -237,6 +279,37 @@ mod tests {
         dust.step(&sim, &[], &[]);
         let blasts = dust.take().filter(|one| matches!(one.0, Burst::Blast(_)));
         assert_eq!(blasts.count(), BurstKind::ALL.len());
+    }
+
+    #[test]
+    fn a_burst_pipe_gushes_then_drips_and_never_gushes_beside_you() {
+        let campaign = campaign().expect("the levels load");
+        let sim = Sim::new([&campaign.houses[0]; 2], &campaign.rules);
+        let (fountain, drips) = (blasts::pipe(true).0, blasts::pipe(false).0);
+        let run = |at: Vector, seconds: usize| {
+            let mut dust = Dust::new(&sim);
+            let lost = Used::Room {
+                owner: Owner::You,
+                kind: RoomKind::Bathroom,
+                moment: RoomMoment::Lost,
+                at,
+            };
+            dust.step(&sim, &[lost], &[]);
+            for _ in 0..seconds * 60 {
+                dust.leak(&sim, [true, false]);
+            }
+            let all: Vec<Burst> = dust.take().map(|cloud| cloud.0).collect();
+            for _ in 0..60 {
+                dust.leak(&sim, [false; 2]);
+            }
+            assert_eq!(dust.take().count(), 0, "it stops when nobody feels it");
+            all
+        };
+        let far = sim.person().feet + Vector::new(0.0, 2.0, 9.0);
+        assert!(run(far, 12).iter().all(|burst| *burst == fountain));
+        assert_eq!(run(far, 20).last(), Some(&drips));
+        let near = sim.person().feet + Vector::new(0.0, 2.0, 3.0);
+        assert!(run(near, 12).iter().all(|burst| *burst == drips));
     }
 
     #[test]

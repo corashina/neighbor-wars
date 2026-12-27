@@ -196,6 +196,8 @@ pub struct Fight {
     /// [`Owner::index`] and [`RoomKind::index`].
     rooms: [[usize; RoomKind::ALL.len()]; 2],
     lost: [[bool; RoomKind::ALL.len()]; 2],
+    /// The same for those that count as fallen although they stand, see [`Fight::lose_room`].
+    felled: [[bool; RoomKind::ALL.len()]; 2],
     /// Where you look.
     look: Vector,
 }
@@ -286,6 +288,7 @@ impl Fight {
             behind: None,
             rooms: sim.key_rooms(houses),
             lost: Default::default(),
+            felled: Default::default(),
             look: wars_sim::Intent::default().look(),
             sim,
         }
@@ -427,6 +430,8 @@ impl Fight {
             }
         }
         self.dust.step(&self.sim, used, self.tools.clouds());
+        let leaks = |owner| self.tools.room_hurts(owner, RoomKind::Bathroom) > 0.0;
+        self.dust.leak(&self.sim, Owner::BOTH.map(leaks));
         self.count();
     }
 
@@ -434,9 +439,13 @@ impl Fight {
     fn miss_rooms(&mut self) {
         for owner in Owner::BOTH {
             for kind in RoomKind::ALL {
-                let room = &self.sim.rooms()[self.rooms[owner.index()][kind.index()]];
-                if room.status == RoomStatus::Fallen {
-                    self.lose_room(owner, kind);
+                let (whose, which) = (owner.index(), kind.index());
+                let room = &self.sim.rooms()[self.rooms[whose][which]];
+                let fell = room.status == RoomStatus::Fallen || self.felled[whose][which];
+                let first = fell && !std::mem::replace(&mut self.lost[whose][which], true);
+                if first && self.winner.is_none() {
+                    let middle = (room.min + room.max) / 2.0;
+                    self.tools.lose_room(owner, kind, middle);
                 }
             }
         }
@@ -824,15 +833,10 @@ impl Fight {
         self.tools.hasten_special(Owner::Neighbour);
     }
 
-    /// This side feels from now on that the room is gone, as if it had fallen. Nothing happens if it
-    /// is lost already. Tests and pictures can call it while the room still stands.
+    /// This side feels from the next step on that the room is gone, as if it had fallen. Nothing
+    /// happens if it is lost already. Tests and pictures can call it while the room still stands.
     pub fn lose_room(&mut self, owner: Owner, kind: RoomKind) {
-        let lost = &mut self.lost[owner.index()][kind.index()];
-        if !std::mem::replace(lost, true) && self.winner.is_none() {
-            let room = &self.sim.rooms()[self.rooms[owner.index()][kind.index()]];
-            let middle = (room.min + room.max) / 2.0;
-            self.tools.lose_room(owner, kind, middle);
-        }
+        self.felled[owner.index()][kind.index()] = true;
     }
 
     /// The rooms of this side that matter, in the order of [`RoomKind::ALL`].
