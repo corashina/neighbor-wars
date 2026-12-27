@@ -297,9 +297,10 @@ export async function attack(page, enough = 1, seconds = 600, person = false) {
         const calls = phones && coins >= 100 && !person;
         // Goes over the whole front, three rocks at each spot.
         const spot = Math.floor(turn / 3);
-        const x = person ? neighbour[0] : -4.5 + ((spot * 3.7) % 9);
-        // The house gets lower while it falls, so the plane must aim lower too.
-        const house = calls ? [7.2 - 6 * now().theirs, -10] : [[1.4, -8], [4.2, -8], [6.6, -9.4]][spot % 3];
+        const x = person ? neighbour[0] : -3.8 + ((spot * 3.7) % 7.6);
+        // The first house is low and small. It gets lower while it falls, so the plane must aim lower too.
+        const low = [[1.2, -8], [3.6, -9.4], [2.2, -8], [1.6, -13.8]];
+        const house = calls ? [4.2 - 3 * now().theirs, -9.6] : low[spot % 4];
         const [y, z] = person ? [1.1, neighbour[2]] : house;
         const [right, up, ahead] = [x - you[0], y - you[1] - 1.6, -(z - you[2])];
         const far = Math.hypot(right, ahead);

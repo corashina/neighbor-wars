@@ -18,6 +18,9 @@ const REACH: f32 = 0.07;
 const PROBE: f32 = 0.17;
 /// A piece this close to the border of a second room is part of the wall between them.
 const SHARED: f32 = 0.2;
+/// Floors below this height lie on the ground, in metres, and count for this share of their weight.
+const ON_THE_GROUND: f32 = 0.5;
+const GROUND_FLOOR: f32 = 0.25;
 
 /// A fragment of a house. It keeps its shape for the whole fight.
 #[derive(Clone, Debug)]
@@ -51,6 +54,16 @@ pub struct Piece {
 impl Piece {
     pub fn centre(&self) -> Vector {
         self.slab.pose.translation
+    }
+
+    /// Kilograms that count towards the damage of its house. A floor on the ground has nowhere to
+    /// fall, and in a small house it is a third of the weight, so it counts for little.
+    pub fn worth(&self) -> f32 {
+        match self.kind {
+            PartKind::Footing => 0.0,
+            PartKind::Floor if self.centre().y < ON_THE_GROUND => self.mass * GROUND_FLOOR,
+            _ => self.mass,
+        }
     }
 }
 

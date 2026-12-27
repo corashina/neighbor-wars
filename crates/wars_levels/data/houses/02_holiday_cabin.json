@@ -2,7 +2,7 @@
   "id": "holiday_cabin",
   "name": "Holiday cabin",
   "payout": 290,
-  "toughness": 1.6,
+  "toughness": 2.0,
   "blocks": [
     { "id": "cabin", "at": [0, 0], "size": [10.0, 8.0], "storeys": 1, "storey_height": 2.7,
       "walls": "wood", "floors": "wood", "span": "x",

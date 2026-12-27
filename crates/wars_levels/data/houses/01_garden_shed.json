@@ -2,7 +2,7 @@
   "id": "garden_shed",
   "name": "Garden shed",
   "payout": 160,
-  "toughness": 0.18,
+  "toughness": 0.22,
   "blocks": [
     { "id": "shed", "at": [0, 0], "size": [8.0, 6.0], "storeys": 1, "storey_height": 2.7,
       "walls": "wood", "floors": "wood", "span": "z",
@@ -12,11 +12,13 @@
         { "rooms": [
             { "id": "den", "area": [-4, -0.4, 0.8, 3], "windows": ["south", "west"] },
             { "id": "kitchen", "area": [-4, -3, 0.8, -0.4], "windows": ["north", "west"] },
-            { "id": "workshop", "area": [0.8, -3, 4, 3], "windows": ["south", "east"] } ],
+            { "id": "bedroom", "area": [0.8, -0.4, 4, 3], "windows": ["south", "east"] },
+            { "id": "bathroom", "area": [0.8, -3, 4, -0.4], "windows": ["north", "east"] } ],
           "doors": [
             { "room": "den", "side": "south", "at": 0 },
             { "room": "kitchen", "side": "north", "at": 0 },
             { "room": "den", "side": "north", "at": -0.6 },
-            { "room": "workshop", "side": "west", "at": 1.6 } ] } ] }
+            { "room": "bedroom", "side": "west", "at": 1.6 },
+            { "room": "bathroom", "side": "west", "at": -1.5 } ] } ] }
   ]
 }

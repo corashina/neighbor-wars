@@ -533,8 +533,9 @@ impl Sim {
         self.soil.take_changed(limit)
     }
 
-    /// Share of a house that has come down, from 0 to 1. Footings do not count. It goes down a little
-    /// when planks close a hole, see [`Sim::patch`].
+    /// Share of a house that has come down, from 0 to 1. Footings do not count, and floors on
+    /// the ground count for little. It goes down a little when planks close a hole, see
+    /// [`Sim::patch`].
     #[must_use]
     pub fn damage_share(&self, owner: Owner) -> f32 {
         self.house.damage_share[owner.index()]

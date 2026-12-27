@@ -93,18 +93,23 @@ pub fn garden_shed(house: &House) -> Home {
                         .wall(North, -3.4, stove())
                         .wall(South, -3.45, fridge(p::WALL_MINT))
                         .wall(South, -2.1, shelf(1.4, true))
-                        .wall(East, -1.0, plant(0.9))
+                        .wall(East, -0.72, plant(0.9))
                         .ceiling(-1.8, -1.7, pendant(p::DOOR_RED))
                 },
             ),
-            ("shed.s0.workshop", plank, |d| {
-                d.wall(East, -1.3, workbench(1.7))
-                    .wall(North, 2.1, shelf(1.2, true))
-                    .wall(West, -1.9, crates())
-                    .wall(West, -0.6, barrel())
-                    .wall(East, 1.9, sacks(p::ROOT))
-                    .stand(2.5, 1.0, 0.5, mower())
-                    .ceiling(2.4, 0.2, pendant(p::MONEY))
+            ("shed.s0.bedroom", plank, |d| {
+                d.wall(North, 3.2, bed(1.2, p::WALL_TEAL))
+                    .wall(North, 1.75, shelf(0.9, true))
+                    .wall(South, 3.5, sacks(p::ROOT))
+                    .wall(South, 1.4, crates())
+                    .ceiling(2.4, 1.3, pendant(p::MONEY))
+            }),
+            ("shed.s0.bathroom", plank, |d| {
+                d.wall(North, 3.0, bath())
+                    .wall(North, 1.4, toilet())
+                    .wall(South, 3.55, barrel())
+                    .wall(South, 2.5, shelf(0.9, true))
+                    .ceiling(2.4, -1.7, pendant(p::WALL_MINT))
             }),
         ],
     );
