@@ -18,6 +18,8 @@ pub fn bungalow(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Wire,
+        way: Way::Slabs,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.02, 0.0), 0.006, 0.03, 0.16), grounds);

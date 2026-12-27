@@ -13,7 +13,7 @@ mod town;
 mod villa;
 
 use glam::Vec3;
-use wars_art::garden::{Fence, Grounds, Land, Trees};
+use wars_art::garden::{Between, Fence, Grounds, Land, Trees, Way};
 use wars_art::home::{Coat, Fitting, Home, Thing};
 use wars_art::house::Crook;
 use wars_art::mesh::{Grain, Material, Mesh, Surface};
@@ -37,7 +37,14 @@ struct Site<'a> {
 }
 
 impl<'a> Site<'a> {
-    fn new(house: &'a House, crook: Crook, grounds: Grounds) -> Self {
+    fn new(house: &'a House, crook: Crook, mut grounds: Grounds) -> Self {
+        // The way through the garden leads to the front door.
+        grounds.door = house.blocks.iter().find_map(|b| {
+            let door = b
+                .garden_doors()
+                .find(|d| d.side == wars_levels::Side::South)?;
+            Some([b.at[0] + door.at, b.at[1] + b.size[1] * 0.5])
+        });
         let home = Home {
             crook: Some(crook),
             grounds,

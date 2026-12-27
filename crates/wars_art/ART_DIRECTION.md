@@ -27,23 +27,26 @@ The pictures come from `wars_art_viewer`: run `cargo xtask web wars_art_viewer`,
 
 Each house must be recognisable from its outline and from its main colour alone. `wars_homes::home` describes the look of a level and `wars_render` draws it.
 
-| House | Outline | Colours | Garden | Sky |
-|---|---|---|---|---|
-| Garden shed | crooked box, weather cock | teal, rust red | vegetables, scarecrow | fresh morning, white heaps in deep blue |
-| Holiday cabin | gable to the front, log ends, antlers | honey, moss green | pines, picnic table, campfire | golden evening, sunbeams through gaps |
-| Brick cottage | big chimney, dormers | brick, plum | well, rose arch, beehives | rainbow in front of a shower that leaves |
-| Bungalow | flat roof line, carport, garage with a star | mint, coral | flamingo, paddling pool, parasol | hot noon, one gigantic thunderhead |
-| Beach house | balcony on posts, two dormers | sky blue, sea green | sand, palms, boat, sea all around | pink sunset, clouds lit from below |
-| Garden villa | three dormers, climbing roses, glass room | lilac, slate | clipped hedges, fountain, hedge snail | peach sunrise, hundreds of tiny clouds |
-| Town house | stepped gable, bay windows | navy, plum, cream | iron fence, lamps, tall neighbours | blue dusk, thin moon, first stars |
-| Farmhouse | thatched house that ends in a red barn | cream stone, barn red | hay, tractor, wind pump, pumpkins | long rolls of cloud in red and gold |
-| Glass villa | flat slabs, wooden slats, two glass rooms | white, dark metal | long pool, sculpture, light globes | violet twilight with northern lights |
-| Grand mansion | two towers, balcony, crest | plum brick, grey stone, slate | fountain, statue, lamps | giant moon, silver clouds, Milky Way |
+| House | Outline | Colours | Garden | Fence to you; way to the door | Sky |
+|---|---|---|---|---|---|
+| Garden shed | crooked box, weather cock | teal, rust red | vegetables, scarecrow | white pickets, mended with a cupboard door; stones, then trodden earth | fresh morning, white heaps in deep blue |
+| Holiday cabin | gable to the front, log ends, antlers | honey, moss green | pines, picnic table, campfire | split logs, a towel and socks; slices of a trunk | golden evening, sunbeams through gaps |
+| Brick cottage | big chimney, dormers | brick, plum | well, rose arch, beehives | brick posts, cream bars, a sign against parking; brick, dead straight | rainbow in front of a shower that leaves |
+| Bungalow | flat roof line, carport, garage with a star | mint, coral | flamingo, paddling pool, parasol | wire mesh, a hole that the dog dug, your shoe; concrete slabs | hot noon, one gigantic thunderhead |
+| Beach house | balcony on posts, two dormers | sky blue, sea green | sand, palms, boat, sea all around | driftwood, ropes, a buoy; old boards on the sand | pink sunset, clouds lit from below |
+| Garden villa | three dormers, climbing roses, glass room | lilac, slate | clipped hedges, fountain, hedge snail | trellis, plants clipped alike, a measuring staff; gravel in an even curve | peach sunrise, hundreds of tiny clouds |
+| Town house | stepped gable, bay windows | navy, plum, cream | iron fence, lamps, tall neighbours | black railings, an aerial and its cable; black and white tiles | blue dusk, thin moon, first stars |
+| Farmhouse | thatched house that ends in a red barn | cream stone, barn red | hay, tractor, wind pump, pumpkins | farm wire, your football stuck on a post; ruts of the tractor | long rolls of cloud in red and gold |
+| Glass villa | flat slabs, wooden slats, two glass rooms | white, dark metal | long pool, sculpture, light globes | steel cables, lamps, a windsock for the helicopter; wide white plates | violet twilight with northern lights |
+| Grand mansion | two towers, balcony, crest | plum brick, grey stone, slate | fountain, statue, lamps | stone balusters, a giant mousetrap; a broad drive between kerbs | giant moon, silver clouds, Milky Way |
 
 - The simulation knows only straight walls. `Crook` bends the drawn house, and the bend fades out while a piece moves away, so rubble lies where the simulation has it.
 - Roof edges, dormers, towers and furniture are fixed to the nearest piece of the house and fall with it. A new part of a house must do the same.
 - Furniture, lamps and pictures have bodies of their own and stay whole. What is fixed to a piece shrinks with it when the piece crumbles into rubble.
 - Furniture is decoration and pays nothing. It is drawn only when the house is broken or the player is inside. Rooms farther than 4.5 m from the eye show copies without small things (`wars_render/src/rooms.rs`), and rooms outside of the picture are left out. Skirting boards, door frames and curtains come from `wars_homes/src/trimmings.rs` in short lengths, each held by the wall behind it. [All furniture](../../docs/art/furniture.jpg), [rooms](../../docs/art/rooms.jpg).
+- The fence between the gardens belongs to the neighbour (`Between` in `garden/between.rs`) and fills a third of the first picture. It tells one thing about them, once, near the place where the player looks at the start. The outer sides are a `Fence`.
+- One must see through it, at least as well as through pickets, and it has no wall at its foot, because toy cars and animals pass below it. Extra things stay closer than 0.6 m to it and belong to one length, so that they sink with it.
+- The way to the front door is a `Way` (`garden/ways.rs`). It starts at the door that the level has. Your own stones end where you stand at the start.
 - Garden things stay clear of the paths and of the places for the tools. `cargo test -p wars_homes` checks this.
 - A house without a look of its own gets a plain one.
 
@@ -262,7 +265,7 @@ The kept copy holds soil, garden and a standing house. A frame copies it and add
 Measured in the viewer with the brick cottage and the garden shed on 2026-12-23, from 19 places in 16 directions each, in thousands of triangles. The second pair of columns has seven more machines in the garden.
 
 | | Most | Draw calls | Most with machines | Draw calls |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
 | Both houses whole | 106 | 54 | 112 | 76 |
 | After two planes and two stones | 122 | 54 | 129 | 76 |
 | Both houses fallen, all soil below them gone | 143 | 71 | 149 | 91 |

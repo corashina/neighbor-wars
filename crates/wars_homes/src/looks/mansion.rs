@@ -19,6 +19,8 @@ pub fn grand_mansion(house: &House) -> Home {
             houses: 1.0,
         },
         clutter: false,
+        between: Between::Balusters,
+        way: Way::Drive,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.0, 0.012), 0.0, 0.012, 0.25), grounds);

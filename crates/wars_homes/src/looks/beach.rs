@@ -15,6 +15,8 @@ pub fn beach_house(house: &House) -> Home {
         fence: Fence::Rope,
         trees: Trees::Palms,
         clutter: false,
+        between: Between::Driftwood,
+        way: Way::Planks,
         ..Grounds::default()
     };
     let mut s = Site::new(house, crook(house, (0.03, 0.02), 0.014, 0.02, 0.2), grounds);
