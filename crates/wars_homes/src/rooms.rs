@@ -30,11 +30,23 @@ impl Den {
     pub fn new(house: &House, id: &str, thick: f32) -> Self {
         let found = house.rooms().into_iter().find(|r| r.id == id);
         let room = found.expect("the look names a room of its house");
-        let b = &house.blocks[0];
+        let b = house.block_of(id);
         // Outer walls stand inside the edge of the house, inner walls on both sides of the line.
+        // Where an annex joins the house, the wall belongs to the house.
+        let joined = b.joins.map(|side| match side {
+            Side::West => (0, 1.0),
+            Side::North => (1, 1.0),
+            Side::East => (0, -1.0),
+            Side::South => (1, -1.0),
+        });
         let face = |edge: f32, axis: usize, inward: f32| {
             let outer = (edge - b.at[axis]).abs() > b.size[axis] * 0.5 - 0.01;
-            edge + inward * thick * if outer { 1.0 } else { 0.5 }
+            let share = match joined == Some((axis, inward)) {
+                true if outer => 0.0,
+                _ if outer => 1.0,
+                _ => 0.5,
+            };
+            edge + inward * thick * share
         };
         let top = b.plan.len() as f32 * b.storey_height;
         let ceiling = if room.max[1] > top - 0.01 {
@@ -112,7 +124,7 @@ impl Den {
 
 /// A rail around the opening above the stairs, open where the last step arrives.
 pub fn railing(house: &House, trim: Rgb) -> Vec<Fitting> {
-    let block = &house.blocks[0];
+    let block = house.main();
     let rules = wars_levels::rules().expect("the rules load");
     let thick = rules.materials[&block.walls].wall_thickness;
     let mut all = Vec::new();

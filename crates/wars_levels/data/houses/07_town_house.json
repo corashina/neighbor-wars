@@ -2,7 +2,7 @@
   "id": "town_house",
   "name": "Town house",
   "payout": 1880,
-  "toughness": 2.0,
+  "toughness": 1.65,
   "blocks": [
     { "id": "house", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "brick", "floors": "wood", "span": "x",
@@ -18,6 +18,7 @@
           "doors": [
             { "room": "hall", "side": "south", "at": -3.4 },
             { "room": "hall", "side": "north", "at": -3.4 },
+            { "room": "hall", "side": "west", "at": 2.8 },
             { "room": "parlour", "side": "west", "at": 2.8 },
             { "room": "dining", "side": "west", "at": -2.8 },
             { "room": "library", "side": "west", "at": 2 },
@@ -34,7 +35,25 @@
             { "room": "bedroom", "side": "west", "at": 2 },
             { "room": "study", "side": "west", "at": -2 },
             { "room": "nursery", "side": "west", "at": 2 },
-            { "room": "bathroom", "side": "west", "at": -2 } ] } ] }
+            { "room": "bathroom", "side": "west", "at": -2 } ] } ] },
+    { "id": "garage", "joins": "east", "at": [-7.4, 1.2], "size": [4.8, 5.6], "storeys": 1, "storey_height": 2.5,
+      "walls": "brick", "floors": "concrete", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.25, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "car", "area": [-2.4, -2.8, 2.4, 2.8], "windows": ["north", "west"] } ],
+          "doors": [
+            { "room": "car", "side": "south", "at": 0 } ] } ] },
+    { "id": "shed", "at": [9.0, -1.4], "size": [3.4, 3.4], "storeys": 1, "storey_height": 2.2,
+      "walls": "wood", "floors": "wood", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 1.0, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "tools", "area": [-1.7, -1.7, 1.7, 1.7], "windows": ["east"] } ],
+          "doors": [
+            { "room": "tools", "side": "south", "at": 0 } ] } ] }
   ],
   "chimneys": [
     { "id": "chimney", "at": [5.4, -1.9], "size": [0.8, 1.2], "height": 10.2, "depth": 0.6, "material": "brick" }

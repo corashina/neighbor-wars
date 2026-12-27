@@ -241,7 +241,7 @@ impl<'a> Wing<'a> {
         all
     }
 
-    /// A low wall or a kerb around a flat roof.
+    /// A low wall or a kerb around a flat roof, but not where it joins the rest of the house.
     pub fn parapet(&self, height: f32, over: f32, s: Surface) -> Vec<Fitting> {
         let mut all = Vec::new();
         let y = self.top + self.block.roof.height;
@@ -249,12 +249,27 @@ impl<'a> Wing<'a> {
         let [x, z] = self.block.at;
         let (hx, hz) = (w * 0.5 + over, d * 0.5 + over);
         let thick = 0.22;
-        for (a, b) in [
-            (v(-hx, 0.0, hz), v(hx, 0.0, hz)),
-            (v(hx, 0.0, -hz), v(-hx, 0.0, -hz)),
-            (v(hx, 0.0, hz), v(hx, 0.0, -hz)),
-            (v(-hx, 0.0, -hz), v(-hx, 0.0, hz)),
+        // Nothing reaches into the house beside it.
+        let joins = self.block.joins;
+        let west = if joins == Some(Side::West) {
+            over - hx
+        } else {
+            -hx
+        };
+        let east = if joins == Some(Side::East) {
+            hx - over
+        } else {
+            hx
+        };
+        for (side, a, b) in [
+            (Side::South, v(west, 0.0, hz), v(east, 0.0, hz)),
+            (Side::North, v(east, 0.0, -hz), v(west, 0.0, -hz)),
+            (Side::East, v(hx, 0.0, hz), v(hx, 0.0, -hz)),
+            (Side::West, v(-hx, 0.0, -hz), v(-hx, 0.0, hz)),
         ] {
+            if joins == Some(side) {
+                continue;
+            }
             let n = ((b - a).length() / 1.6).round().max(1.0);
             let dir = (b - a).normalize();
             let inward = v(dir.z, 0.0, -dir.x);

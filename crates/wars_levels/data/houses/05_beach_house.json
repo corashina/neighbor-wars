@@ -2,7 +2,7 @@
   "id": "beach_house",
   "name": "Beach house",
   "payout": 1030,
-  "toughness": 2.0,
+  "toughness": 1.85,
   "blocks": [
     { "id": "house", "at": [0, 0], "size": [10.0, 8.0], "storeys": 2, "storey_height": 2.7,
       "walls": "wood", "floors": "concrete", "span": "z",
@@ -34,6 +34,15 @@
             { "room": "lounge", "side": "north", "at": -2.9 },
             { "room": "lounge", "side": "north", "at": -0.5 },
             { "room": "bedroom", "side": "west", "at": 2 },
-            { "room": "guest", "side": "west", "at": -2.3 } ] } ] }
+            { "room": "guest", "side": "west", "at": -2.3 } ] } ] },
+    { "id": "hut", "at": [-10.0, 0.4], "size": [3.8, 4.8], "storeys": 1, "storey_height": 2.4,
+      "walls": "wood", "floors": "wood", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 1.5, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "boards", "area": [-1.9, -2.4, 1.9, 2.4], "windows": ["east", "west", "north"] } ],
+          "doors": [
+            { "room": "boards", "side": "south", "at": 0 } ] } ] }
   ]
 }

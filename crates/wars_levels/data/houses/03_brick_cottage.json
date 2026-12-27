@@ -34,7 +34,33 @@
             { "room": "bedroom", "side": "east", "at": 2.8 },
             { "room": "bathroom", "side": "east", "at": -2.8 },
             { "room": "children", "side": "west", "at": 1.6 },
-            { "room": "study", "side": "west", "at": -1.6 } ] } ] }
+            { "room": "study", "side": "west", "at": -1.6 } ] } ] },
+    { "id": "garage", "joins": "east", "since": 4, "at": [-7.3, 1.4], "size": [4.6, 5.2], "storeys": 1, "storey_height": 2.5,
+      "walls": "brick", "floors": "concrete", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.25, "material": "concrete" },
+      "plan": [
+        { "rooms": [
+            { "id": "car", "area": [-2.3, -2.6, 2.3, 2.6], "windows": ["north", "west"] } ],
+          "doors": [
+            { "room": "car", "side": "south", "at": 0 } ] } ] },
+    { "id": "shed", "since": 6, "at": [8.6, -1.8], "size": [3.6, 3.4], "storeys": 1, "storey_height": 2.2,
+      "walls": "wood", "floors": "wood", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "gable", "height": 1.0, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "tools", "area": [-1.8, -1.7, 1.8, 1.7], "windows": ["east"] } ],
+          "doors": [
+            { "room": "tools", "side": "south", "at": 0 } ] } ] },
+    { "id": "patio", "joins": "west", "open": true, "since": 8, "at": [7.1, 2.4], "size": [4.2, 3.2], "storeys": 1, "storey_height": 2.5,
+      "walls": "wood", "floors": "stone", "span": "x",
+      "footing_depth": 0.6,
+      "roof": { "shape": "flat", "height": 0.15, "material": "wood" },
+      "plan": [
+        { "rooms": [
+            { "id": "table", "area": [-2.1, -1.6, 2.1, 1.6] } ],
+          "doors": [] } ] }
   ],
   "chimneys": [{ "id": "chimney", "at": [5.45, 0], "size": [0.9, 0.9], "height": 9.1, "depth": 0.6, "material": "brick" }]
 }

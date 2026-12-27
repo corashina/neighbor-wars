@@ -36,6 +36,9 @@ pub fn brick_cottage(house: &House) -> Home {
         trim: p::WALL_TEAL,
     };
     s.fit(w.eaves(0.5, roof, p::TRIM_CREAM));
+    for end in [1.0, -1.0] {
+        s.fit(w.gable(end, Surface::new(p::BRICK, BRICKS)));
+    }
     s.roof(
         &w,
         w.cover(0.5, roof, paint(p::METAL_DARK.mix(p::METAL, 0.35))),
@@ -191,10 +194,69 @@ pub fn brick_cottage(house: &House) -> Home {
             ..Finish::default()
         }
     });
-    s.put(well(), 9.4, -4.6, 0.4);
+    s.put(well(), 9.4, if s.has("shed") { -5.6 } else { -4.6 }, 0.4);
     s.put(beehives(), -9.6, -5.6, 0.5);
-    s.put(vegetables(3.4, 2.6), -9.0, 1.4, 1.57);
+    let beds = if s.has("garage") { -11.4 } else { -9.0 };
+    s.put(vegetables(3.4, 2.6), beds, 1.4, 1.57);
     s.put(pots(), 3.1, 4.6, 0.0);
     s.put(bench(p::WALL_TEAL), -2.9, 4.6, 0.0);
+    if s.has("garage") {
+        let brick = Coat {
+            wall: (p::BRICK, BRICKS),
+            roof: (p::CONCRETE, PLAIN),
+            trim: p::TRIM_CREAM,
+            door: p::WALL_TEAL,
+            ..Coat::default()
+        };
+        s.annex("garage", 0.18, brick);
+        s.fit(gate(&s.wing("garage"), 1.55, p::WALL_TEAL, p::TRIM_CREAM));
+        s.put(driveway(3.0, 1.7), -7.3, 5.05, 0.0);
+        let bare = (p::CONCRETE.mix(p::CLOUD, 0.45), BRICKS);
+        s.dens(
+            0.2,
+            vec![("garage.s0.car", bare, |d| {
+                d.stand(-8.5, 1.5, 0.0, car(p::DOOR_RED))
+                    .wall(North, -6.0, crates())
+                    .wall(East, 2.6, barrel())
+            })],
+        );
+    }
+    if s.has("shed") {
+        let boards = Coat {
+            wall: (p::WALL_TEAL, BOARDS),
+            roof: (p::ROOF_PLUM, BOARDS),
+            door: p::TRIM_CREAM,
+            ..Coat::default()
+        };
+        s.annex("shed", 0.25, boards);
+        s.dens(
+            0.1,
+            vec![("shed.s0.tools", (p::WOOD_LIGHT.shade(1.05), BOARDS), |d| {
+                d.wall(North, 8.3, workbench(1.7))
+                    .wall(West, -2.2, sacks(p::ROOT))
+                    .stand(9.2, -1.4, 1.2, mower())
+            })],
+        );
+    }
+    if s.has("patio") {
+        let posts = Coat {
+            wall: (p::TRIM_CREAM, PLAIN),
+            roof: (p::WOOD_LIGHT, BOARDS),
+            trim: p::WALL_TEAL,
+            ..Coat::default()
+        };
+        s.annex("patio", 0.2, posts);
+        s.fit(vine(&s.wing("patio"), p::HEDGE, &[p::DOOR_RED, p::BLOSSOM]));
+        s.dens(
+            0.1,
+            vec![("patio.s0.table", (p::TRIM_CREAM, PLAIN), |d| {
+                d.stand(7.0, 2.4, 0.0, coffee_table(p::WALL_TEAL)).wall(
+                    North,
+                    7.0,
+                    sofa(1.6, p::WALL_CORAL),
+                )
+            })],
+        );
+    }
     s.home
 }

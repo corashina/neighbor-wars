@@ -108,7 +108,7 @@ impl Lot {
 
 /// Smoke comes out of a chimney at `from`, on a thing that stands at `foot`.
 pub fn smoke(set: &mut Set, from: Vec3, foot: Vec2, yaw: f32) {
-    let at = on(foot, 0.0) + glam::Quat::from_rotation_y(yaw) * from;
+    let at = set.apart(on(foot, 0.0)) + glam::Quat::from_rotation_y(yaw) * from;
     set.chimneys.push(at);
 }
 

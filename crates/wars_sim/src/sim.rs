@@ -608,6 +608,21 @@ impl Sim {
         &self.house.rooms
     }
 
+    /// The ground below the buildings of a house, as the lowest and highest corner of each room there.
+    #[must_use]
+    pub fn grounds(&self, owner: Owner) -> Vec<(Vector, Vector)> {
+        let own = self.rooms().iter().filter(|room| room.owner == owner);
+        own.filter(|room| room.min.y < 1.0 && !room.id.ends_with(".stack"))
+            .map(|room| (room.min, room.max.with_y(room.min.y)))
+            .collect()
+    }
+
+    /// From the middle of the plot to its sides, in metres.
+    #[must_use]
+    pub fn edge(&self) -> f32 {
+        -self.soil.origin().x
+    }
+
     /// The room that a point is in, as an index in [`Sim::rooms`]. Fallen rooms count too.
     #[must_use]
     pub fn room_at(&self, at: Vector) -> Option<usize> {

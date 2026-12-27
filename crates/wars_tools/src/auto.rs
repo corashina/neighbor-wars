@@ -5,10 +5,8 @@ use wars_core::Owner;
 
 use crate::{World, scramble};
 
-/// The other house, seen from the middle of the fence: half its width, and where it begins and
-/// ends, in metres.
-const WIDTH: f32 = 4.8;
-const DEPTH: [f32; 2] = [8.2, 15.8];
+/// Everything farther from the fence than this belongs to a house, in metres.
+const FRONT: f32 = 7.0;
 /// The heights that straight shots go for, in metres.
 const HEIGHTS: [f32; 2] = [0.7, 5.6];
 /// Higher than every roof, in metres.
@@ -110,9 +108,18 @@ fn random_place(
     reach: Reach,
     mut roll: impl FnMut() -> f32,
 ) -> Option<Vec3> {
+    let grounds = world.grounds(foe);
+    let area = |(low, high): &(Vec3, Vec3)| (high.x - low.x) * (high.z - low.z);
+    let all: f32 = grounds.iter().map(area).sum();
     let mut between = |[low, high]: [f32; 2]| low + (high - low) * roll();
     (0..TRIES).find_map(|_| {
-        let (x, z) = (between([-WIDTH, WIDTH]), between(DEPTH) * foe.sign());
+        // Every square metre is as likely as the others.
+        let mut left = between([0.0, all]);
+        let (low, high) = grounds.iter().find(|ground| {
+            left -= area(ground);
+            left <= 0.0
+        })?;
+        let (x, z) = (between([low.x, high.x]), between([low.z, high.z]));
         let (start, end) = match reach {
             Reach::Above => (Vec3::new(x, SKY, z), Vec3::new(x, 0.0, z)),
             Reach::Straight => (from, Vec3::new(x, between(HEIGHTS), z)),
@@ -206,5 +213,5 @@ pub(crate) fn facing(world: &impl World, foe: Owner, at: Vec3) -> Vec3 {
 
 /// Whether a place is on the house and not on rubble or the lawn.
 pub(crate) fn stands(at: Vec3, foe: Owner) -> bool {
-    Owner::of_side(at.z) == foe && at.z.abs() > DEPTH[0] - 1.2 && at.y > RUBBLE
+    Owner::of_side(at.z) == foe && at.z.abs() > FRONT && at.y > RUBBLE
 }

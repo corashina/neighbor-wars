@@ -229,7 +229,9 @@ fn dots(mesh: &Mesh) -> Vec<Vector> {
 /// Does something for every house, for a few at the same time.
 fn everywhere<T: Send>(what: impl Fn(&Campaign, &House) -> T + Sync) -> Vec<(String, T)> {
     let campaign = wars_levels::campaign().expect("the levels load");
-    let next = Mutex::new(campaign.houses.iter());
+    // Your own house with everything that you won, too.
+    let houses = campaign.houses.iter().chain(campaign.own.last());
+    let next = Mutex::new(houses);
     let done = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..4 {
@@ -279,7 +281,8 @@ fn closed_doors_keep_you_out() {
         let all = house
             .rooms()
             .iter()
-            .filter(|r| !r.id.ends_with(".stack"))
+            // A patio has no walls.
+            .filter(|r| !r.id.ends_with(".stack") && !house.block_of(&r.id).open)
             .count();
         (walk.closed_rooms().len(), all)
     }) {
