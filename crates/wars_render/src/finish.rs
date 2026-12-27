@@ -31,6 +31,8 @@ pub struct Air<'a> {
     /// Width and height of the picture one metre from the eye, and the nearest and farthest
     /// distance that it holds.
     pub lens: [f32; 4],
+    /// Seconds, to move the grain.
+    pub seconds: f32,
 }
 
 pub struct Finish {
@@ -178,6 +180,7 @@ impl Finish {
         self.join.bind(gl, &slots);
         read(DEPTH_SLOT, canvas.corners[1].texture);
         self.join.set(gl, "u_beam", &[beam.x, beam.y, beam.z, 0.55]);
+        self.join.set(gl, "u_grain", &[air.seconds * 977.0 % 97.0]);
         read(SOFT, canvas.soft[0].texture);
         read(SCENE, canvas.scene.texture);
         draw(None, canvas.size);

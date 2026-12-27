@@ -8,7 +8,7 @@ What makes the picture richer, what each part costs, and how to measure a new on
 |---|---|---|
 | Simple | PCs that are too slow for plain | Plain with hard shadow edges, and stains only on old outer walls and roofs |
 | Plain | Most PCs | Everything in the one solid shader and the sky: colour, haze, traced daylight, contact shade, clouds, stars, wind, reflections |
-| Rich | PCs that keep up | Plain, and god rays, window shafts, glow, a darker rim, dark corners, soft shadow edges, fine grain and sharper floors at a slant |
+| Rich | PCs that keep up | Plain, and god rays, window shafts, glow, a darker rim, finer detail, light on edges, deeper dark tones, dark corners, soft shadow edges, fine grain and sharper floors at a slant |
 | Shapes | PCs with time to spare | Rich, and small shapes near the player: standing grass, loose leaves, parts of windows, doors and roofs, torn edges |
 
 `AutoResolution` starts at shapes. When frames take too long, its first step leaves out the small shapes, its second the rich part, and its third goes down to simple. All three keep the full resolution. Only later steps make the picture less sharp. Shapes that were too much twice are not tried again before the next fight. There is no setting for it.
@@ -122,6 +122,24 @@ Changed on 2026-12-27, so that the colour of the sky no longer covers house, law
 - **Light on things is close to white** (`Daylight` in `sky/skies.rs`). The full colour of the sky is in `beam` and only tints the rays.
 - **Rays and shafts are weak in front of near things** and as strong as before in front of the sky (`finish.rs`). The veil also made the shaded fronts brighter, so the light from sky and ground is stronger instead. That helps the plain level too.
 - **Only what is almost white glows** below the sky: lamps and lit windows, from 0.94 instead of 0.84.
+
+## Effects over the finished picture
+
+Added on 2026-12-27. They live in the steps that were there before, so there is no new step, draw call or triangle. Milliseconds for one picture of 640 x 360 in software, the lower half of 14 rounds in turns with the version before:
+
+| View | Plain before | Plain | Rich before | Rich |
+|---|---|---|---|---|
+| House, close | 126 | 124 | 167 | 159 |
+| Garden | 115 | 117 | 150 | 154 |
+| Room | 136 | 136 | 154 | 159 |
+
+On average that is 0.4% more at both levels, less than the noise of about 3%. **A real graphics card was not measured.** There, the four new reads for each pixel count most.
+
+- **Softer whites** are part of the tone of every shader (`GRADE`), so they show at every level.
+- **Sharpening** reads the four pixels around each one, but not in the sky. It holds back where the contrast is high already, and never leaves the range of those five colours.
+- **Light on edges and shade behind things** use the eight looks of the dark corners and two free channels of their texture.
+- **Deeper dark tones** spare the darkest ones, or rooms and nights would be hard to see into.
+- **Dropped:** blur of moving or distant things, colour fringes, more glow and one tint over everything. Outlines, warm light with cool shade, and a stronger rim were tried and look good, but change the style more.
 
 ## Walls first, and the simple level
 
