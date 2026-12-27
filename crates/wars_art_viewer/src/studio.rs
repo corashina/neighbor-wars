@@ -2,6 +2,7 @@
 #![expect(unsafe_code, reason = "every WebGL call in glow is unsafe")]
 
 use glow::{HasContext, PixelPackData};
+use wars_art::garden::Between;
 use wars_render::Studio;
 use wasm_bindgen::prelude::*;
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext};
@@ -23,7 +24,7 @@ pub struct Photographer {
     canvas: HtmlCanvasElement,
     all: Vec<Picture>,
     /// The fight in front of the camera, the neighbour's house in it, and whether that has come down.
-    fight: Option<(Fight, usize, bool)>,
+    fight: Option<(Fight, usize, bool, Option<Between>)>,
 }
 
 fn fail(e: impl std::fmt::Debug) -> JsError {
@@ -109,20 +110,22 @@ impl Photographer {
             on(None, STEP)?;
             on(None, STEP)?
         };
-        self.fight = Some((fight, picture.house, picture.ruin));
+        self.fight = Some((fight, picture.house, picture.ruin, picture.fence));
         Ok(pixels)
     }
 
     /// The fight for a picture, with everything in it ready.
     fn set_up(&mut self, picture: &Picture) -> Result<Fight, JsError> {
         let (mut fight, ruin) = match self.fight.take() {
-            Some((fight, house, ruin)) if house == picture.house && ruin <= picture.ruin => {
+            Some((fight, house, ruin, fence))
+                if (house, fence) == (picture.house, picture.fence) && ruin <= picture.ruin =>
+            {
                 (fight, ruin)
             }
             _ => {
                 let gl = glow::Context::from_webgl2_context(self.context.clone());
                 let houses = [YOURS, picture.house];
-                let mut fight = Fight::new(gl, houses).map_err(fail)?;
+                let mut fight = Fight::new(gl, houses, picture.fence).map_err(fail)?;
                 fight.stage = Some(Stage::default());
                 // Many tiles of the sky at once.
                 fight.clouds = 20.0;

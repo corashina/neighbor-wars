@@ -44,7 +44,7 @@ impl Viewer {
         let houses = [2, 0];
         let gl = glow::Context::from_webgl2_context(context.clone());
         Ok(Viewer {
-            fight: Fight::new(gl, houses).map_err(fail)?,
+            fight: Fight::new(gl, houses, None).map_err(fail)?,
             context,
             houses,
             scene: scenes::find("fight"),
@@ -59,7 +59,7 @@ impl Viewer {
 
     pub fn rebuild(&mut self) -> Result<(), JsError> {
         let gl = glow::Context::from_webgl2_context(self.context.clone());
-        self.fight = Fight::new(gl, self.houses).map_err(fail)?;
+        self.fight = Fight::new(gl, self.houses, None).map_err(fail)?;
         Ok(())
     }
 
