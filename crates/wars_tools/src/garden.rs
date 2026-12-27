@@ -17,7 +17,7 @@ use crate::{Gadget, Input, Item, Person, STEP, Threat, over};
 pub(crate) use hose::SPEED as WATER_SPEED;
 pub(crate) use pan::{FILL as PAN_FILL, RANGE as PAN_RANGE};
 pub(crate) use slingshot::SPEED as SLINGSHOT_SPEED;
-pub(crate) use slingshot::{FILL as SLINGSHOT_FILL, MUZZLE as SLINGSHOT_MUZZLE};
+pub(crate) use slingshot::{MUZZLE as SLINGSHOT_MUZZLE, PULL as SLINGSHOT_PULL};
 pub(crate) use throw::{BALL, GNOMES, PAINT};
 
 /// Makes the tool for one of the items here.
