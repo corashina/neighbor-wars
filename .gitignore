@@ -3,3 +3,5 @@
 node_modules/
 /tests/web/test-results/
 /tests/web/playwright-report/
+# Packages of test tools, which are installed outside the repository.
+*.whl
