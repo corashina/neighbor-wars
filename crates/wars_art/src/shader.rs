@@ -2,7 +2,7 @@
 //!
 //! One program draws every solid thing. It costs seven texture reads per pixel (stains, detail,
 //! daylight and four filtered shadow), one more near the eye and two more for a lawn. A PC that keeps
-//! up reads the shadow six times. Everything that a player needs to see is here.
+//! up reads the shadow six times, and a very slow one once and without most stains. Everything that a player needs to see is here.
 //! What only makes the picture richer is in [`crate::finish`].
 
 use crate::detail;
@@ -361,6 +361,7 @@ uniform sampler2D u_yard;
 // Half the size of the plot, and how much of your and the neighbour's house still stands.
 uniform vec4 u_plot;
 // Metres from the eye that have a fine grain, and those that have the finest of all. 0 on a slow PC.
+// Then 1 on a very slow one, which gets hard shadows, and stains only where the weather was.
 uniform vec4 u_near;
 // How much of the sky each half metre sees, and the sun that comes back to it from things around,
 // see [`crate::daylight`].
@@ -388,7 +389,10 @@ void main() {
             : v_side == 2 ? v_local.xy : v_local.zx;
         // On an old outer wall the rain has drawn the stains out into streaks.
         bool flat_top = kind == TILES || v_normal.y > 0.3;
-        vec3 stains = texture(u_pattern, v_age.x > 0.0 && !flat_top ? p * vec2(0.55, 0.05) : p * 0.35).rgb;
+        vec3 stains = vec3(0.5);
+        if (u_near.z < 0.5 || v_age.x > 0.0) {
+            stains = texture(u_pattern, v_age.x > 0.0 && !flat_top ? p * vec2(0.55, 0.05) : p * 0.35).rgb;
+        }
         float stain = stains.r;
         vec2 at = p * layer.xy;
         // The slope across and up, half the shade, and the mask.
@@ -500,6 +504,8 @@ void main() {
                 vec2 o = i == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide;
                 lit += 0.2 * texture(u_shadow, vec3(v_shadow.xy + o, v_shadow.z - 0.0008));
             }
+        } else if (u_near.z > 0.5) {
+            lit = texture(u_shadow, vec3(v_shadow.xy, v_shadow.z - 0.0008));
         } else {
             for (int i = 0; i < 4; i++) {
                 vec2 o = vec2(float(i & 1), float(i >> 1)) * 1.6 - 0.8;
@@ -588,7 +594,8 @@ layout(location=3) in vec4 a_info;
 uniform mat4 u_shadow_proj;
 //JOINT
 void main() {
-    gl_Position = u_shadow_proj * joint() * vec4(a_pos, 1.0);
+    // In the order of the picture's shader, because the walls of a picture also begin with this one.
+    gl_Position = u_shadow_proj * (joint() * vec4(a_pos, 1.0));
 }";
 
 pub const SHADOW_FRAGMENT: &str = "#version 300 es
