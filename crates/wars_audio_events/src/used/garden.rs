@@ -89,12 +89,9 @@ pub fn hums(used: &mut Used, owner: Owner, cx: &mut Cx) {
         last.filter(|(moment, _)| matches!(moment, Moment::Fires | Moment::Works))
     };
 
-    // The pull is heard from the first centimetre, and the wait before the shot is a full pull.
-    let power = match used.last(owner, Item::Slingshot) {
-        Some((Moment::Warns, _)) => Some(1.0),
-        _ if cx.tools.holds(owner) == Some(Item::Slingshot) => cx.tools.power(owner),
-        _ => None,
-    };
+    // The pull is heard from the first centimetre, also when somebody of the family pulls.
+    let puller = cx.tools.user(owner, Item::Slingshot);
+    let power = puller.and_then(|who| cx.tools.power(who));
     let sling = cx.tools.body(owner, Item::Slingshot);
     if let (Some(power), Some(body)) = (power, sling.filter(|body| !body.broken())) {
         let pitch = 0.8 + 0.6 * power;

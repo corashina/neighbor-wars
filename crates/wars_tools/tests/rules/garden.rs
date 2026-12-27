@@ -207,19 +207,49 @@ fn the_pan_comes_back_and_a_click_catches_it() {
 }
 
 #[test]
-fn the_slingshot_warns_for_two_seconds_and_hits_there() {
+fn the_slingshot_shoots_when_let_go_and_warns_while_pulled() {
     let mut fight = Fight::new(&[Item::Slingshot], &[]);
     fight.take(YOU, Item::Slingshot);
-    fight.shoot(YOU, Weapon::Slingshot, WALL);
+    let body = fight.tools.body(YOU, Item::Slingshot).expect("it is there");
+    let from = Weapon::Slingshot.muzzle(body.at);
+    let aim = aim(Weapon::Slingshot, from, WALL).expect("in reach");
+    let intent = fight.intent(YOU);
+    (intent.yaw, intent.pitch, intent.fire) = (aim.yaw, aim.pitch, true);
+    fight.wait(0.6);
     let threat = fight.tools.threats(THEM).next().expect("a warning");
-    assert!(threat.left > 1.95, "{threat:?}");
-    assert!(threat.at.distance(WALL) < 1.0, "{threat:?}");
-    fight.wait(1.3);
+    fight.wait(aim.hold - 0.6);
+    let held = fight.tools.threats(THEM).next().expect("still a warning");
+    assert_eq!(held.id, threat.id);
+    assert!(held.at.distance(WALL) < 1.0, "{held:?}");
+    // Whoever the computer plays gives 2 seconds from the first pull to the hit.
+    assert!(aim.hold + held.left > 1.95, "{held:?}");
+    assert!(fight.launched().is_empty());
+    fight.intent(YOU).fire = false;
+    fight.step();
     let (load, at, velocity) = fight.launched()[0];
     assert_eq!(load, Load::FlowerPot);
     assert!(lands(at, velocity).distance(WALL) < 1.0);
-    fight.wait(1.5);
+    fight.wait(1.0);
     assert_eq!(fight.tools.threats(THEM).count(), 0);
+    // It turns with its owner while it loads.
+    fight.intent(YOU).yaw = aim.yaw + 0.3;
+    fight.step();
+    let body = fight.tools.body(YOU, Item::Slingshot).expect("it is there");
+    assert!((body.yaw - aim.yaw - 0.3).abs() < 0.01, "{}", body.yaw);
+}
+
+#[test]
+fn a_pull_that_nobody_finishes_shoots_nothing() {
+    let mut fight = Fight::new(&[Item::Slingshot], &[]);
+    fight.take(YOU, Item::Slingshot);
+    fight.intent(YOU).fire = true;
+    fight.wait(0.4);
+    assert_eq!(fight.tools.threats(THEM).count(), 1);
+    // Taking something else in the hand lets go of the machine.
+    fight.intent(YOU).tool = Tool::Item(Item::Gnomes);
+    fight.wait(0.1);
+    assert_eq!(fight.tools.threats(THEM).count(), 0);
+    assert!(fight.launched().is_empty());
 }
 
 #[test]
