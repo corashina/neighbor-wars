@@ -6,6 +6,7 @@ use std::f32::consts::{PI, TAU};
 
 use wars_tools::{Help, Item, Kit, Tool};
 use wars_ui::GameAction;
+use wars_ui::fight::PICKS;
 
 /// Just short of straight up and down, where the view would flip over.
 const STEEPEST_LOOK: f32 = 1.5;
@@ -112,6 +113,32 @@ impl Controls {
         stands
     }
 
+    /// Picks something out of the player's parcel with the first keys of the tools. `helps` says what
+    /// would do something, for as long as the parcel is open. Returns what the player asked for in
+    /// vain. Call it before [`Self::choose`], and `pressed` must tell of each press only once, so that
+    /// the same press takes no tool.
+    pub fn pick(
+        &mut self,
+        helps: Option<[bool; Help::ALL.len()]>,
+        mut pressed: impl FnMut(GameAction) -> bool,
+    ) -> Option<Help> {
+        let Some(helps) = helps else {
+            self.intent.picks = None;
+            return None;
+        };
+        let mut in_vain = None;
+        for ((key, help), does_something) in PICKS.into_iter().zip(Help::ALL).zip(helps) {
+            if pressed(key) {
+                // It stays until the parcel is gone, because a frame can pass without a step.
+                match does_something {
+                    true => self.intent.picks = Some(help),
+                    false => in_vain = Some(help),
+                }
+            }
+        }
+        in_vain
+    }
+
     /// Takes this tool in the hand. What the player does not have turns into rocks in the next
     /// [`Self::choose`].
     pub fn take(&mut self, tool: Tool) {
@@ -131,6 +158,10 @@ impl Controls {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+
+    use wars_ui::controls::PlayInput;
+
     use super::*;
 
     #[test]
@@ -142,6 +173,31 @@ mod tests {
         press(None);
         assert_eq!(press(Some(GameAction::Tool1)), Some(Item::Catapult));
         controls.release_all();
+        assert_eq!(controls.intent().tool, Tool::PLANE);
+    }
+
+    #[test]
+    fn a_number_key_picks_from_an_open_parcel_and_takes_no_tool() {
+        let mut controls = Controls::default();
+        let open = Some([false, true, true]);
+        let press = |controls: &mut Controls, helps, key| {
+            let mut input = PlayInput::default();
+            input.press(key);
+            let in_vain = controls.pick(helps, |key| input.take_pressed(key));
+            let input = RefCell::new(input);
+            controls.choose(&Kit::default(), |key| input.borrow_mut().take_pressed(key));
+            in_vain
+        };
+        let in_vain = press(&mut controls, open, GameAction::Tool1);
+        assert_eq!(
+            (in_vain, controls.intent().picks),
+            (Some(Help::Machines), None)
+        );
+        assert_eq!(press(&mut controls, open, GameAction::Tool2), None);
+        assert_eq!(controls.intent().picks, Some(Help::Call));
+        assert_eq!(controls.intent().tool, Tool::Rocks);
+        press(&mut controls, None, GameAction::Tool2);
+        assert_eq!(controls.intent().picks, None);
         assert_eq!(controls.intent().tool, Tool::PLANE);
     }
 }

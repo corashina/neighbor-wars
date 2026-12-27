@@ -180,6 +180,8 @@ pub struct Fight {
     triumph: Option<f32>,
     /// Seconds since the end.
     over: f32,
+    /// See [`Fight::bring_parcel`].
+    behind: Option<Owner>,
 }
 
 /// What a win pays for, as it is at that moment.
@@ -246,6 +248,7 @@ impl Fight {
             settled: None,
             triumph: None,
             over: 0.0,
+            behind: None,
             sim,
         }
     }
@@ -480,8 +483,11 @@ impl Fight {
             ..scene
         };
         let family = self.family.step(you.feet(), &scene, &world);
-        self.tools
-            .tell_damage(Owner::BOTH.map(|owner| self.sim.damage_share(owner)));
+        let mut damage = Owner::BOTH.map(|owner| self.sim.damage_share(owner));
+        if let Some(owner) = self.behind.take() {
+            damage[owner.index()] += 1.0;
+        }
+        self.tools.tell_damage(damage);
         self.tools
             .step_with(&[you, them], &family, &self.jobs, &world);
         self.family.heard(self.tools.events());
@@ -730,6 +736,11 @@ impl Fight {
     /// Makes the machines against this person fire at one place. For tests.
     pub fn fix_target(&mut self, foe: Owner, place: Option<Vector>) {
         self.tools.fix_target(foe, place);
+    }
+
+    /// Sends this side its parcel now, as if it were far behind. For tests and pictures.
+    pub fn bring_parcel(&mut self, owner: Owner) {
+        self.behind = Some(owner);
     }
 
     #[must_use]

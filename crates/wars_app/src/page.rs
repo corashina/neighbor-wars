@@ -16,7 +16,7 @@ use web_sys::{
 use crate::menus::{Menus, Request};
 use crate::speaker::Speaker;
 use crate::view::Moment;
-use crate::{Controls, Loading, Playing, Progress, Start, View};
+use crate::{Controls, Loading, Playing, Progress, Start, View, display};
 
 const STEPS_PER_SECOND: u32 = 60;
 const MAX_STEPS_PER_FRAME: u32 = 4;
@@ -77,6 +77,17 @@ thread_local! {
 
 pub(crate) fn with_page<R>(work: impl FnOnce(&mut Page) -> R) -> Option<R> {
     PAGE.with_borrow_mut(|page| page.as_mut().map(work))
+}
+
+/// Sends you or the neighbour a parcel, for tests and pictures.
+#[wasm_bindgen]
+pub fn bring_parcel(yours: bool) {
+    with_page(|page| {
+        let owner = if yours { Owner::You } else { Owner::Neighbour };
+        if let Some(playing) = &mut page.playing {
+            playing.fight.bring_parcel(owner);
+        }
+    });
 }
 
 #[wasm_bindgen(start)]
@@ -205,6 +216,12 @@ impl Page {
         let kit = self.playing.as_ref().map_or(Kit::new([]), |playing| {
             *playing.fight.tools().kit(Owner::You)
         });
+        if let Some(playing) = &mut self.playing {
+            let helps = display::helps(playing.fight.tools());
+            if let Some(help) = self.menus.pick(&mut self.controls, helps) {
+                playing.refuse(help);
+            }
+        }
         let stands = self.menus.steer(&mut self.controls, &kit);
         if let (Some(item), Some(playing)) = (stands, &mut self.playing) {
             playing.lead.choose(Pick::Tool(Tool::Item(item)));
@@ -286,7 +303,8 @@ impl Page {
             self.menus.learnt(lessons);
         }
         let yaw = self.controls.intent().yaw;
-        self.menus.show_guide(&playing.help(yaw), playing.way(yaw));
+        let way = playing.way(yaw, self.menus.settings().hints);
+        self.menus.show_guide(&playing.help(yaw), way);
     }
 
     fn follow_menus(&mut self) {

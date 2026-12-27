@@ -2,7 +2,9 @@
 //! all tools. It knows nothing about the browser.
 
 use wars_core::Owner;
-use wars_tools::{Control, Item, MOST_PLANKS, STEP, Supply, Tool, Tools, Vec3, Way as Kind};
+use wars_tools::{
+    Control, Gift, GiftState, Item, MOST_PLANKS, STEP, Supply, Tool, Tools, Vec3, Way as Kind,
+};
 use wars_ui::GameAction;
 use wars_ui::guide::{Tip, Way, Word};
 use wars_ui::screens::Pick;
@@ -39,6 +41,12 @@ const PLANKS: &[Word] = &[
     Word::Say("Walk up to the pile and press"),
     Word::Key(GameAction::Interact),
     Word::Say("to take some."),
+];
+
+const PARCEL: &[Word] = &[
+    Word::Say("Stand next to it and hold"),
+    Word::Key(GameAction::Interact),
+    Word::Say("to open it."),
 ];
 
 const CAR: &[Word] = &[
@@ -154,6 +162,24 @@ pub fn car(tools: &Tools, eye: Vec3, yaw: f32) -> Option<Tip> {
         way: Some(Way::new(eye.to_array(), car.at.to_array(), yaw)),
         brief: false,
         done: false,
+    })
+}
+
+/// The arrow to the player's parcel, from its parachute until it is open or smashed.
+#[must_use]
+pub fn parcel(tools: &Tools, eye: Vec3, yaw: f32) -> Option<Tip> {
+    let you = Owner::You;
+    let gift = tools.gift(you)?;
+    (gift.state != GiftState::Open).then(|| {
+        // It leads to where the parcel lands.
+        let at = gift.middle().with_y(Gift::place(you).y);
+        Tip {
+            title: "Your parcel",
+            words: PARCEL,
+            way: Some(Way::new(eye.to_array(), at.to_array(), yaw)),
+            brief: true,
+            done: false,
+        }
     })
 }
 

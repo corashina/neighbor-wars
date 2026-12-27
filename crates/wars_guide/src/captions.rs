@@ -3,7 +3,7 @@
 //! What means "run" is not here: the display shows that to everybody in the middle of the screen.
 
 use wars_sim::{BurstKind, Event as Seen, MissileKind, Owner, STEP, Sim, Vector, Who};
-use wars_tools::{Event, Item, Moment, StormKind};
+use wars_tools::{Event, GiftMoment, Help, Item, Moment, StormKind};
 use wars_ui::guide::{Caption, MAX_CAPTIONS, Side};
 
 /// How long a line stays, in seconds.
@@ -164,6 +164,21 @@ impl Captions {
                     (THEM, Item::PartySpeaker, Moment::Fires) => {
                         "Their party speaker plays. Get behind your house!"
                     }
+                    _ => return,
+                };
+                self.say(text, at, 2);
+            }
+            Event::Gift { owner, moment, at } => {
+                let text = match (owner, moment) {
+                    (_, GiftMoment::Comes) => "A parachute flutters",
+                    (_, GiftMoment::Lands) => "A parcel lands with a thud",
+                    (THEM, GiftMoment::Opens) => "They tear their parcel open",
+                    (THEM, GiftMoment::Picked(Help::Machines)) => "All their machines start up",
+                    (_, GiftMoment::Smashed) => of(
+                        owner,
+                        "Your parcel goes to pieces",
+                        "Their parcel goes to pieces",
+                    ),
                     _ => return,
                 };
                 self.say(text, at, 2);

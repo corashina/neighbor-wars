@@ -3,7 +3,10 @@
 use std::f32::consts::TAU;
 
 use wars_sim::{Event as Seen, Owner, STEP, Sim, Vector, Who};
-use wars_tools::{Catapult, CatapultState, Event, Item, JobKind, Refusal, Supply, Tools};
+use wars_tools::{
+    Catapult, CatapultState, Event, Gift, GiftMoment, GiftState, Item, JobKind, Refusal, Supply,
+    Tools,
+};
 use wars_ui::GameAction;
 
 /// The arrow for a throw points this high up on the other house, in metres.
@@ -36,6 +39,10 @@ pub enum Deed {
     /// They went back to their garden at once.
     WentHome,
     AskedFamily,
+    /// They opened their parcel.
+    OpenedParcel,
+    /// Their side smashed the neighbour's parcel.
+    SmashedParcel,
     /// They opened the window that explains the tools.
     OpenedTools,
 }
@@ -86,6 +93,9 @@ pub struct Facts {
     /// The nearest hole and the nearest cracking room of the player's house.
     pub hole: Option<Vector>,
     pub cracking: Option<Vector>,
+    /// Where the player's parcel and the neighbour's land, until somebody opens or smashes them.
+    pub parcel: Option<Vector>,
+    pub their_parcel: Option<Vector>,
 }
 
 impl Facts {
@@ -122,6 +132,8 @@ impl Facts {
             stone: None,
             hole: None,
             cracking: None,
+            parcel: None,
+            their_parcel: None,
         }
     }
 
@@ -181,6 +193,16 @@ impl Facts {
                 Event::TookPlanks { owner: YOU } => Deed::TookPlanks,
                 Event::Propped { owner: YOU, .. } => Deed::Propped,
                 Event::MachineFixed { owner: YOU, .. } => Deed::Fixed,
+                Event::Gift {
+                    owner: YOU,
+                    moment: GiftMoment::Opens,
+                    ..
+                } => Deed::OpenedParcel,
+                Event::Gift {
+                    owner: Owner::Neighbour,
+                    moment: GiftMoment::Smashed,
+                    ..
+                } => Deed::SmashedParcel,
                 Event::Refused {
                     owner: YOU,
                     why: Refusal::NoPlanks,
@@ -206,6 +228,11 @@ impl Facts {
         self.planks = tools.planks(YOU);
         self.pile = tools.pile(YOU);
         self.plane = tools.plane(YOU).is_some();
+        [self.parcel, self.their_parcel] = Owner::BOTH.map(|owner| {
+            let gift = tools.gift(owner);
+            let closed = gift.filter(|gift| gift.state != GiftState::Open);
+            closed.map(|_| Gift::place(owner))
+        });
     }
 
     fn look_around(&mut self, sim: &Sim, tools: &Tools) {

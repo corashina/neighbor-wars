@@ -2,12 +2,12 @@
 //! Open the page with `#` and one of these names, such as `#phone`. `#won`, `#perfect`, `#street`,
 //! `#lost` and `#building` show the screens around a fight.
 
-use wars_core::Relative;
-use wars_tools::{Cue, Item};
+use wars_core::{Owner, Relative};
+use wars_tools::{Cue, Help, Item};
 use wars_ui::controls::GameAction;
 use wars_ui::family::{FamilyView, Member, Order, Task};
 use wars_ui::fight::{
-    Aim, FightView, HouseView, Named, Prompt, Refusal, Threat, Tool, ToolState, ToolView,
+    Aim, FightView, HouseView, Named, News, Prompt, Refusal, Threat, Tool, ToolState, ToolView,
 };
 use wars_ui::guide::{Height, Tip, Way, Word};
 use wars_ui::screens::{Ending, Pick};
@@ -43,6 +43,23 @@ const fn house(destroyed: f32, cracking: u8) -> HouseView {
     HouseView {
         destroyed,
         cracking,
+        sheltered: 0.0,
+    }
+}
+
+const fn sheltered(house: HouseView, seconds: f32) -> HouseView {
+    HouseView {
+        sheltered: seconds,
+        ..house
+    }
+}
+
+/// A tool whose next call costs nothing.
+const fn free(tool: ToolView) -> ToolView {
+    ToolView {
+        price: 0,
+        free: true,
+        ..tool
     }
 }
 
@@ -74,6 +91,21 @@ const FULL: &[ToolView] = &[
     tool(Tool::Item(Item::Laser), ToolState::Off),
     tool(Tool::Item(Item::Washer), ToolState::Broken),
 ];
+
+/// The same after a win, or with a free call from the parcel.
+const FULL_AND_FREE: &[ToolView] = &{
+    let mut all = [ROCKS; FULL.len()];
+    let mut at = 0;
+    while at < FULL.len() {
+        all[at] = if FULL[at].price > 0 {
+            free(FULL[at])
+        } else {
+            FULL[at]
+        };
+        at += 1;
+    }
+    all
+};
 
 const fn family(grandpa: Task, son: Task, order: Option<Order>) -> FamilyView {
     let grandpa = Member {
@@ -320,7 +352,62 @@ impl Sample {
                 family: family(Task::Done(Order::Repair), Task::Down, None),
                 ..middle
             },
+            // The parcel: it comes, it can be opened, it is open, and what comes out of it.
+            "parcel" | "at-parcel" => {
+                let there = name == "at-parcel";
+                tip = Some(Tip {
+                    title: "Your parcel",
+                    words: &[],
+                    way: Some(way(20, if there { 1 } else { 6 })),
+                    brief: true,
+                    done: false,
+                });
+                FightView {
+                    news: (!there).then_some(News::Comes(Owner::You)),
+                    prompt: there.then_some((Prompt::OpenParcel, 0.6)),
+                    ..middle
+                }
+            }
+            "their-parcel" => FightView {
+                news: Some(News::Comes(Owner::Neighbour)),
+                ..calling
+            },
+            "pick" => FightView {
+                helps: Some([true; 3]),
+                ..middle
+            },
+            "pick-in-vain" => {
+                refusal = Some(Refusal::NoUse(Help::Machines));
+                FightView {
+                    helps: Some([false, false, true]),
+                    ..middle
+                }
+            }
+            "shelter" => FightView {
+                yours: sheltered(house(0.44, 2), 12.0),
+                theirs: sheltered(house(0.24, 0), 4.0),
+                tools: const { &[ROCKS, free(held(PHONE)), CATAPULT] },
+                aim: Aim::Mark { allowed: true },
+                ..middle
+            },
+            "triumph" => FightView {
+                triumph_s: Some(12.4),
+                tools: FULL_AND_FREE,
+                ..Self::named("crowded")?.view
+            },
             // Everything that can show at once.
+            "crowded-pick" => {
+                refusal = Some(Refusal::NoUse(Help::Call));
+                tip = Self::named("start")?.tip;
+                FightView {
+                    yours: sheltered(house(0.55, 2), 14.0),
+                    theirs: sheltered(house(0.3, 11), 9.0),
+                    helps: Some([true, false, true]),
+                    tools: FULL,
+                    carried: [3, 6, 2],
+                    ..Self::named("crowded")?.view
+                }
+            }
             "crowded" => {
                 refusal = Some(Refusal::NoPlanks);
                 tip = Self::named("start")?.tip;
