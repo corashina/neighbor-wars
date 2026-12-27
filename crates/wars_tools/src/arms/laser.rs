@@ -36,6 +36,8 @@ enum State {
     },
     Cooling {
         left: f32,
+        /// Of the whole wait.
+        of: f32,
     },
 }
 
@@ -45,7 +47,7 @@ enum State {
 pub struct Laser {
     owner: Owner,
     state: State,
-    /// Seconds to cool down.
+    /// Seconds to cool down, if that began now.
     cool: f32,
     /// How far it points up, in radians.
     pitch: f32,
@@ -108,13 +110,20 @@ impl Laser {
         }
     }
 
+    fn cooling(&self) -> State {
+        State::Cooling {
+            left: self.cool,
+            of: self.cool,
+        }
+    }
+
     fn burning(&self) -> bool {
         matches!(self.state, State::Burning { .. })
     }
 
     /// Lets time pass.
     fn wait(&mut self, at: Vec3, cx: &mut Context) {
-        let (State::Warming { left } | State::Burning { left } | State::Cooling { left }) =
+        let (State::Warming { left } | State::Burning { left } | State::Cooling { left, .. }) =
             &mut self.state
         else {
             return;
@@ -132,7 +141,7 @@ impl Laser {
             }
             State::Burning { .. } => {
                 cx.happens(Item::Laser, Moment::Ends, at);
-                State::Cooling { left: self.cool }
+                self.cooling()
             }
             _ => State::Ready,
         };
@@ -197,6 +206,7 @@ impl Laser {
 
 impl Gadget for Laser {
     fn step(&mut self, _input: &Input, cx: &mut Context) {
+        self.cool = Self::COOL * cx.tuning.wait;
         if let (0, State::Warming { .. }, Some(at)) =
             (self.shot, self.state, cx.body.as_deref().map(Body::middle))
         {
@@ -218,7 +228,7 @@ impl Gadget for Laser {
             // The light goes out, and it begins anew at home.
             self.cut_off = !self.beam.is_empty();
             self.beam.clear();
-            self.state = State::Cooling { left: self.cool };
+            self.state = self.cooling();
             return;
         }
         let others = others(self.owner, cx.solids);
@@ -257,7 +267,7 @@ impl Gadget for Laser {
     fn broke(&mut self) {
         self.cut_off = !self.beam.is_empty();
         self.beam.clear();
-        self.state = State::Cooling { left: self.cool };
+        self.state = self.cooling();
     }
 
     fn quit(&mut self) {
@@ -278,7 +288,7 @@ impl Gadget for Laser {
         match self.state {
             State::Ready => Readiness::Ready,
             State::Warming { .. } | State::Burning { .. } => Readiness::Waiting(1.0),
-            State::Cooling { left } => Readiness::Waiting(left / self.cool),
+            State::Cooling { left, of } => Readiness::Waiting(left / of),
         }
     }
 

@@ -70,6 +70,7 @@ impl Tools {
         });
         self.attacks.close();
         self.close_specials();
+        self.close_rooms();
         self.aids.iter_mut().for_each(super::Aid::close);
         for who in Who::ALL.into_iter().filter(|who| who.side() != owner) {
             self.let_go(who);
@@ -203,9 +204,15 @@ impl Tools {
     /// A free call is used up as soon as somebody pays nothing for it. `before` is how many orders
     /// there were.
     pub(super) fn use_free_call(&mut self, owner: Owner, before: usize) {
-        let calls = |order: &Order| matches!(order, Order::Pay { owner: who, .. } if *who == owner);
-        if self.orders[before..].iter().any(calls) {
+        if self.has_called(owner, before) {
             self.aids[owner.index()].free_call = false;
         }
+    }
+
+    /// Whether this side has made a call since there were `before` orders. It pays for each one, also
+    /// if that is nothing.
+    pub(super) fn has_called(&self, owner: Owner, before: usize) -> bool {
+        let calls = |order: &Order| matches!(order, Order::Pay { owner: who, .. } if *who == owner);
+        self.orders[before..].iter().any(calls)
     }
 }

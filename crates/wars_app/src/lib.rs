@@ -57,7 +57,7 @@ pub use controls::{Controls, Intent};
 pub use display::Display;
 pub use dust::Dust;
 pub use family::{Family, Helper};
-pub use fight::Fight;
+pub use fight::{Fight, RoomSign};
 pub use loading::{Loading, Progress, Start};
 pub use playing::Playing;
 pub use view::View;

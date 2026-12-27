@@ -1,3 +1,4 @@
+use wars_core::RoomKind;
 use wars_levels::{Campaign, Owner, Plot, campaign, problems};
 
 fn load() -> Campaign {
@@ -28,6 +29,36 @@ fn both_houses_are_equal_and_face_each_other_across_the_fence() {
             assert!(part.max[0] < plot.half[0] - 3.0, "{}", part.id);
             assert!(part.max[2] < plot.half[1] - 3.0, "{}", part.id);
         }
+    }
+}
+
+#[test]
+fn every_house_has_one_room_of_each_kind_that_matters() {
+    let Campaign { houses, own, .. } = load();
+    let names = |house: &wars_levels::House| {
+        RoomKind::ALL.map(|kind| {
+            let id = house.key_room(kind);
+            assert!(house.rooms().iter().any(|room| room.id == id), "{id}");
+            let (block, name) = (house.main().id.as_str(), id.rsplit('.').next());
+            assert_eq!(id.split('.').next(), Some(block), "never in an annex");
+            name.unwrap_or_default().to_owned()
+        })
+    };
+    let expected = [
+        ["kitchen", "den", "bathroom", "bedroom"],
+        ["kitchen", "living", "washroom", "bunks"],
+        ["kitchen", "living", "bathroom", "bedroom"],
+        ["kitchen", "lounge", "bathroom", "bedroom"],
+        ["galley", "lounge", "bathroom", "bedroom"],
+        ["kitchen", "salon", "bathroom", "bedroom"],
+        ["kitchen", "parlour", "bathroom", "bedroom"],
+        ["kitchen", "spinning", "bathroom", "bedroom"],
+        ["kitchen", "living", "bathroom", "bedroom"],
+        ["kitchen", "salon", "bathroom", "bedroom"],
+    ];
+    assert_eq!(houses.iter().map(names).collect::<Vec<_>>(), expected);
+    for stage in &own {
+        assert_eq!(names(stage), expected[2]);
     }
 }
 

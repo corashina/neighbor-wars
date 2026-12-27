@@ -5,7 +5,7 @@ use crate::{
     Aim, Body, Context, Gadget, Input, Item, Load, Model, Moment, Order, Part, Reach, Readiness,
     STEP, Tuning,
     aim::{flat_throw, launch},
-    over,
+    garden::Wait,
 };
 
 /// Speed of a potato in metres per second. It crosses both gardens in half a second.
@@ -31,7 +31,7 @@ const CLOSE: f32 = 0.01;
 /// place, and they leave a cloud of gas there.
 #[derive(Clone, Copy, Debug)]
 pub struct Cannon {
-    /// Potatoes in one round, and seconds until the next round.
+    /// Potatoes in one round, and seconds until the next round if that wait began now.
     full: u32,
     fill: f32,
     /// What is left of this round, and where it goes.
@@ -39,8 +39,8 @@ pub struct Cannon {
     /// The round is the first thing that waits in it.
     thing: bool,
     target: Vec3,
-    /// Seconds until the next round, or 0.
-    filling: f32,
+    /// Until the next round.
+    filling: Wait,
     /// Seconds since the last shot. Large if there was none for a while.
     since: f32,
     /// How far the barrel points up, in radians.
@@ -61,7 +61,7 @@ impl Cannon {
             potatoes: 0,
             thing: false,
             target: Vec3::ZERO,
-            filling: 0.0,
+            filling: Wait::default(),
             since: 100.0,
             pitch: 0.0,
         }
@@ -121,7 +121,7 @@ impl Cannon {
         self.since = 0.0;
         self.potatoes -= 1;
         if self.potatoes == 0 {
-            self.filling = self.fill;
+            self.filling.begin(self.fill);
             cx.happens(Item::Cannon, Moment::Works, body.middle());
         }
     }
@@ -134,10 +134,8 @@ impl Cannon {
         if body.broken() || cx.pulled {
             return;
         }
-        if self.filling > 0.0 {
-            self.filling -= STEP;
-            if over(self.filling) {
-                self.filling = 0.0;
+        if !self.filling.over() {
+            if self.filling.pass() {
                 cx.happens(Item::Cannon, Moment::Ends, body.middle());
             }
             return;
@@ -174,6 +172,7 @@ fn aim_at(target: Vec3, pivot: Vec3, speed: f32) -> Option<Aim> {
 impl Gadget for Cannon {
     fn step(&mut self, _input: &Input, cx: &mut Context) {
         self.since += STEP;
+        self.fill = Self::FILL * cx.tuning.wait;
         self.work(cx);
         // Its house draws what lies in the barrel, so it must be there in every step.
         if let Some(body) = cx.body.as_deref()
@@ -190,7 +189,7 @@ impl Gadget for Cannon {
     fn broke(&mut self) {
         // The potatoes roll away.
         self.potatoes = 0;
-        self.filling = self.fill;
+        self.filling.begin(self.fill);
     }
 
     fn quit(&mut self) {
@@ -202,14 +201,14 @@ impl Gadget for Cannon {
     }
 
     fn hurry(&mut self) {
-        self.filling = 0.0;
+        self.filling = Wait::default();
     }
 
     fn readiness(&self) -> Readiness {
-        if self.filling > 0.0 {
-            Readiness::Waiting(self.filling / self.fill)
-        } else {
+        if self.filling.over() {
             Readiness::Ready
+        } else {
+            Readiness::Waiting(self.filling.share())
         }
     }
 

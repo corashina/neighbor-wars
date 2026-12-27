@@ -41,7 +41,7 @@ enum State {
     Thrown(Toss),
     /// Seconds for which it still lies on its side.
     Lying(f32),
-    /// Seconds until it can go again.
+    /// Seconds until it can go again, the way home included.
     Drying(f32),
 }
 
@@ -59,6 +59,8 @@ pub(crate) struct Washer {
     /// It works against its owner now.
     turned: bool,
     id: u32,
+    /// How long it dries this time, in seconds.
+    dries: f32,
 }
 
 impl Default for Washer {
@@ -71,6 +73,7 @@ impl Default for Washer {
             wall: false,
             turned: false,
             id: 0,
+            dries: DRIES,
         }
     }
 }
@@ -129,6 +132,7 @@ impl Washer {
             wall: wall.is_some_and(|at| Owner::of_side(at.z) == foe),
             turned: self.turned,
             id,
+            dries: self.dries,
         };
     }
 
@@ -157,7 +161,8 @@ impl Washer {
     fn end(&mut self, cx: &mut Context) -> State {
         self.turned = false;
         cx.happens(Item::Washer, Moment::Ends, self.at);
-        State::Drying(RETURNS + DRIES * cx.tuning.wait)
+        self.dries = DRIES * cx.tuning.wait;
+        State::Drying(RETURNS + self.dries)
     }
 
     /// Knocks at the wall, a little beside the last place each time.
@@ -235,7 +240,7 @@ impl Gadget for Washer {
             State::Drying(left) if over(left - STEP) => self.state = State::Home,
             State::Drying(left) => self.state = State::Drying(left - STEP),
         }
-        let back = DRIES * cx.tuning.wait;
+        let back = self.dries;
         let away = self.is_out() || matches!(self.state, State::Drying(left) if left > back);
         if let Some(body) = cx.body.as_deref_mut() {
             body.away = away;
@@ -262,7 +267,7 @@ impl Gadget for Washer {
             State::Hopping(left, since) => Readiness::OnItsWay(left as f32 * HOP - since),
             State::Rattling(since) => Readiness::OnItsWay((RATTLES - since).max(0.0)),
             State::Thrown(_) | State::Lying(_) => Readiness::Waiting(1.0),
-            State::Drying(left) => Readiness::Waiting((left / DRIES).min(1.0)),
+            State::Drying(left) => Readiness::Waiting((left / self.dries).min(1.0)),
         }
     }
 

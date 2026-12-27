@@ -160,6 +160,8 @@ impl Sky {
                     tell(event);
                 }
             }
+            // It has no sounds yet.
+            Event::Room { .. } => {}
             Event::Gift { owner, moment, at } => tell(used::gift(owner, moment, at)),
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {

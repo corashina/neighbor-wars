@@ -1,7 +1,7 @@
 //! One fight while it is played: the simulation, the tools and the neighbour, and everything that
 //! joins them. It decides who wins. It knows nothing about the browser.
 
-use wars_core::Relative;
+use wars_core::{Relative, RoomKind};
 use wars_levels::{House, Plot, Rules, Side};
 use wars_rival::{Character, Command, Foe, Rival, Scene, View as Seen, Yard as Ground};
 use wars_sim::{
@@ -30,6 +30,8 @@ const LAST_CHANCE: f32 = 2.0;
 const TRIUMPH: f32 = 15.0;
 /// From the neighbour's feet to their eyes.
 const EYE: Vector = Vector::new(0.0, 1.6, 0.0);
+/// How far you see which room you aim at, in metres.
+const AIMS: f32 = 60.0;
 /// How near the neighbour comes to the fence, in metres.
 const FENCE: f32 = 0.5;
 
@@ -190,6 +192,28 @@ pub struct Fight {
     over: f32,
     /// See [`Fight::bring_parcel`].
     behind: Option<Owner>,
+    /// The rooms that matter, as places in [`Sim::rooms`], and whether they are lost. By
+    /// [`Owner::index`] and [`RoomKind::index`].
+    rooms: [[usize; RoomKind::ALL.len()]; 2],
+    lost: [[bool; RoomKind::ALL.len()]; 2],
+    /// Where you look.
+    look: Vector,
+}
+
+/// How a room that matters is, for its sign on the display.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RoomSign {
+    Whole,
+    /// It falls in `left` seconds, unless somebody holds it up.
+    Cracks {
+        left: f32,
+    },
+    /// It has fallen, and its owner feels that for `left` more seconds.
+    Hurts {
+        left: f32,
+    },
+    /// It has fallen, and that has no effect any more.
+    Lost,
 }
 
 /// What a win pays for, as it is at that moment.
@@ -260,6 +284,9 @@ impl Fight {
             triumph: None,
             over: 0.0,
             behind: None,
+            rooms: sim.key_rooms(houses),
+            lost: Default::default(),
+            look: wars_sim::Intent::default().look(),
             sim,
         }
     }
@@ -332,7 +359,11 @@ impl Fight {
             let won = self.winner == Some(Owner::You) && owner == Owner::You;
             let safe = won || self.tools.sheltered(owner) > 0.0;
             self.sim.shelter(owner, safe);
+            self.sim.lie_for(owner, self.tools.down_for(owner));
         }
+        self.rival.lie_for(self.tools.down_for(Owner::Neighbour));
+        self.family.lie_for(self.tools.down_for(Owner::You));
+        self.look = intent.walk().look();
         self.sim.set_machines(obstacles::machines(&self.tools));
         let steers = intent.forward != 0.0 || intent.right != 0.0;
         self.steers = steers && (self.steers || self.tools.drives(Owner::You));
@@ -381,6 +412,7 @@ impl Fight {
             self.rival.move_to(at, yaw);
         }
         self.family.lie(&self.sim);
+        self.miss_rooms();
         // The tools rest after the end, so what they report is old.
         let used = if playing { self.tools.events() } else { &[] };
         self.since_throw += STEP;
@@ -396,6 +428,18 @@ impl Fight {
         }
         self.dust.step(&self.sim, used, self.tools.clouds());
         self.count();
+    }
+
+    /// Tells the tools which of the rooms that matter have fallen.
+    fn miss_rooms(&mut self) {
+        for owner in Owner::BOTH {
+            for kind in RoomKind::ALL {
+                let room = &self.sim.rooms()[self.rooms[owner.index()][kind.index()]];
+                if room.status == RoomStatus::Fallen {
+                    self.lose_room(owner, kind);
+                }
+            }
+        }
     }
 
     /// Ends the last seconds of a win before their time.
@@ -780,6 +824,44 @@ impl Fight {
         self.tools.hasten_special(Owner::Neighbour);
     }
 
+    /// This side feels from now on that the room is gone, as if it had fallen. Nothing happens if it
+    /// is lost already. Tests and pictures can call it while the room still stands.
+    pub fn lose_room(&mut self, owner: Owner, kind: RoomKind) {
+        let lost = &mut self.lost[owner.index()][kind.index()];
+        if !std::mem::replace(lost, true) && self.winner.is_none() {
+            let room = &self.sim.rooms()[self.rooms[owner.index()][kind.index()]];
+            let middle = (room.min + room.max) / 2.0;
+            self.tools.lose_room(owner, kind, middle);
+        }
+    }
+
+    /// The rooms of this side that matter, in the order of [`RoomKind::ALL`].
+    #[must_use]
+    pub fn signs(&self, owner: Owner) -> [RoomSign; RoomKind::ALL.len()] {
+        RoomKind::ALL.map(|kind| {
+            let place = self.rooms[owner.index()][kind.index()];
+            let hurts = self.tools.room_hurts(owner, kind);
+            match self.sim.rooms()[place].status {
+                _ if hurts > 0.0 => RoomSign::Hurts { left: hurts },
+                _ if self.lost[owner.index()][kind.index()] => RoomSign::Lost,
+                RoomStatus::Cracking { left } => RoomSign::Cracks { left },
+                RoomStatus::Fallen => RoomSign::Lost,
+                RoomStatus::Standing => RoomSign::Whole,
+            }
+        })
+    }
+
+    /// The room that matters that you look at, in either house. This follows your look through both
+    /// gardens, so ask once for a picture.
+    #[must_use]
+    pub fn aims_at(&self) -> Option<(Owner, RoomKind)> {
+        let seen = self.sim.look_at(self.sim.person().eye(), self.look, AIMS)?;
+        let (owner, room) = (seen.owner?, seen.room?);
+        let mut kinds = RoomKind::ALL.into_iter();
+        let kind = kinds.find(|kind| self.rooms[owner.index()][kind.index()] == room)?;
+        Some((owner, kind))
+    }
+
     #[must_use]
     pub fn rival(&self) -> &Rival {
         &self.rival
@@ -981,6 +1063,31 @@ mod tests {
             assert_eq!(seconds > 1.0, lost, "the rest may fall in peace");
             assert_eq!(fight.triumph().is_some(), !lost);
         }
+    }
+
+    #[test]
+    fn a_room_that_falls_hurts_its_owner_until_the_end() {
+        let mut fight = first();
+        let them = Owner::Neighbour;
+        assert_eq!(fight.signs(them), [RoomSign::Whole; 4]);
+        fight.lose_room(Owner::You, RoomKind::Bedroom);
+        run(&mut fight, 1.0, Intent::default());
+        let [.., bedroom] = fight.signs(Owner::You);
+        assert!(matches!(bedroom, RoomSign::Hurts { left } if (58.0..60.0).contains(&left)));
+        // You look straight ahead at the shed, which has no other rooms.
+        assert!(fight.aims_at().is_some_and(|(owner, _)| owner == them));
+
+        undermine(&mut fight, them);
+        let (mut cracked, mut hurt) = (false, false);
+        while fight.winner().is_none() {
+            fight.step(&Intent::default());
+            let signs = fight.signs(them);
+            cracked |= signs.iter().any(|s| matches!(s, RoomSign::Cracks { .. }));
+            hurt |= signs.iter().any(|s| matches!(s, RoomSign::Hurts { .. }));
+        }
+        assert!(cracked && hurt);
+        assert!(fight.signs(them).contains(&RoomSign::Lost));
+        assert_eq!(fight.signs(Owner::You)[3], RoomSign::Lost);
     }
 
     #[test]

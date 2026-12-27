@@ -14,7 +14,7 @@ use wars_core::Owner;
 
 use crate::{Gadget, Input, Item, Person, STEP, Threat, over};
 
-pub(crate) use hose::SPEED as WATER_SPEED;
+pub(crate) use hose::{DRIES, SPEED as WATER_SPEED};
 pub(crate) use pan::{FILL as PAN_FILL, RANGE as PAN_RANGE};
 pub(crate) use slingshot::SPEED as SLINGSHOT_SPEED;
 pub(crate) use slingshot::{MUZZLE as SLINGSHOT_MUZZLE, PULL as SLINGSHOT_PULL};
@@ -97,6 +97,8 @@ struct Tank {
     /// From 0 to 1.
     left: f32,
     on: bool,
+    /// Seconds from empty to full, as they were when it last went off.
+    fills: f32,
 }
 
 impl Default for Tank {
@@ -104,6 +106,7 @@ impl Default for Tank {
         Self {
             left: 1.0,
             on: false,
+            fills: 1.0,
         }
     }
 }
@@ -117,7 +120,14 @@ impl Tank {
         let was = self.on;
         let least = if was { 0.0 } else { Self::AGAIN };
         self.on = wanted && self.left > least;
-        let change = if self.on { -1.0 / lasts } else { 1.0 / fills };
+        if self.on {
+            self.fills = fills;
+        }
+        let change = if self.on {
+            -1.0 / lasts
+        } else {
+            1.0 / self.fills
+        };
         self.left = (self.left + change * STEP).clamp(0.0, 1.0);
         (was != self.on).then_some(self.on)
     }

@@ -19,7 +19,7 @@ const FILLS: f32 = 45.0;
 const EVERY: f32 = 0.2;
 /// A wall gets wet this far around the water, in metres, and dries after this many seconds.
 const RADIUS: f32 = 1.1;
-const DRIES: f32 = 12.0;
+pub(crate) const DRIES: f32 = 12.0;
 /// The jet is shown in parts, each this many seconds in the air long.
 const APART: f32 = 0.16;
 /// The nozzle in the hand is this far to the right and above the start of the jet, in metres, and

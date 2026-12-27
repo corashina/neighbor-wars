@@ -6,7 +6,8 @@
 //! and how often whoever led at half time won. With `all`, the last lines have the sums.
 //! Another line has the special move of the neighbour: in how many fights the warning came, how often
 //! a hit delayed it, how often it was stopped, and what it did on average when nobody stopped it.
-//! For one house, that is also compared with the same fights without the move.
+//! One more line says how often each side lost each of the four rooms that matter.
+//! For one house, the special move is also compared with the same fights without it.
 //! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
 //!
 //! The person who lives in the house plays it, with the tools that they bring. The player lives in
@@ -20,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wars_core::{Owner, Parcel, Relative, Who};
+use wars_core::{Owner, Parcel, Relative, RoomKind, Who};
 use wars_levels::{Campaign, House, PartKind, Plot};
 use wars_rival::{Character, Command, Foe, Rival, Scene, Yard};
 use wars_sim::{Burst, Event as Seen, Missile, MissileKind, RoomStatus, Sim, Strike, Whirl};
@@ -197,6 +198,8 @@ struct Count {
     blocks: [u32; 3],
     parcel: Parcels,
     special: Move,
+    /// The rooms that matter and have fallen, by [`RoomKind::index`].
+    lost: [bool; RoomKind::ALL.len()],
 }
 
 /// What became of the special move of one side in one fight.
@@ -395,6 +398,8 @@ struct Tally {
     /// Whoever led at half time won.
     kept: usize,
     parcels: [Parcels; 2],
+    /// In how many fights each side lost each room, by [`RoomKind::index`].
+    lost: [[usize; RoomKind::ALL.len()]; 2],
 }
 
 impl Tally {
@@ -410,6 +415,8 @@ impl Tally {
             turned: count(&Outcome::turned),
             kept: count(&Outcome::kept),
             parcels,
+            lost: [0, 1]
+                .map(|i| RoomKind::ALL.map(|kind| count(&|one| one.counts[i].lost[kind.index()]))),
         }
     }
 
@@ -420,6 +427,14 @@ impl Tally {
         self.kept += other.kept;
         for (sum, more) in self.parcels.iter_mut().zip(&other.parcels) {
             sum.add(more);
+        }
+        for (sum, more) in self
+            .lost
+            .iter_mut()
+            .flatten()
+            .zip(other.lost.iter().flatten())
+        {
+            *sum += more;
         }
     }
 }
@@ -433,7 +448,13 @@ impl std::fmt::Display for Tally {
             self.turned, self.kept
         )?;
         writeln!(f, "    parcels of the player: {you}")?;
-        write!(f, "    parcels of the neighbour: {them}")
+        writeln!(f, "    parcels of the neighbour: {them}")?;
+        let [you, them] = self.lost.map(|rooms| {
+            let each = RoomKind::ALL.into_iter().zip(rooms);
+            let each = each.map(|(kind, times)| format!("{kind:?} {times}").to_lowercase());
+            each.collect::<Vec<_>>().join(", ")
+        });
+        write!(f, "    rooms lost: player {you}; neighbour {them}")
     }
 }
 
@@ -571,6 +592,7 @@ fn fight(
     });
     let mut helpers: Vec<_> = helpers.collect();
 
+    let rooms = sim.key_rooms(houses);
     let mut coins = [0.0_f32; 2];
     let mut before = [0.0_f32; 2];
     let mut last = [0.0_f32; 2];
@@ -639,6 +661,11 @@ fn fight(
         tools.step_with(&people, &family, &work, &Houses(&sim));
         for owner in Owner::BOTH {
             sim.shelter(owner, tools.sheltered(owner) > 0.0);
+            sim.lie_for(owner, tools.down_for(owner));
+            rivals[owner.index()].lie_for(tools.down_for(owner));
+        }
+        for helper in &mut helpers {
+            helper.lie_for(tools.down_for(Owner::You));
         }
         for order in tools.orders() {
             match *order {
@@ -892,6 +919,16 @@ fn fight(
                     }
                 }
                 _ => {}
+            }
+        }
+        for owner in Owner::BOTH {
+            let lost = &mut counts[owner.index()].lost;
+            for kind in RoomKind::ALL {
+                let room = &sim.rooms()[rooms[owner.index()][kind.index()]];
+                if room.status == RoomStatus::Fallen && !lost[kind.index()] {
+                    lost[kind.index()] = true;
+                    tools.lose_room(owner, kind, (room.min + room.max) / 2.0);
+                }
             }
         }
         for (who, rival) in WHO.into_iter().zip(&mut rivals) {
