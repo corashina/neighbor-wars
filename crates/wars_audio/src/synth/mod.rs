@@ -12,6 +12,7 @@ pub mod machines;
 pub mod menu;
 pub mod neighbour;
 pub mod people;
+pub mod rooms;
 pub mod special;
 pub mod support;
 mod voice;

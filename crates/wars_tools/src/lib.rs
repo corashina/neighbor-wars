@@ -13,7 +13,7 @@
 use std::f32::consts::{PI, TAU};
 
 use wars_core::Owner;
-pub use wars_core::{BurstKind, Parcel, StormKind, Who};
+pub use wars_core::{BurstKind, Parcel, RoomKind, StormKind, Who};
 
 pub mod aim;
 mod animals;
@@ -38,6 +38,7 @@ mod mover;
 mod paint;
 mod phone;
 mod repair;
+mod rooms;
 mod solid;
 mod special;
 mod supply;
@@ -66,6 +67,7 @@ pub use mover::{Fate, Mover, Moving};
 pub use paint::Paint;
 pub use phone::{CALL_PRICE, Plane};
 pub use repair::{Job, JobKind, MOST_PLANKS, Use};
+pub use rooms::{HURTS, RoomMoment};
 pub use solid::Solid;
 pub use special::{Answer, Special, SpecialMoment, SpecialMove, SpecialState};
 pub use supply::{Lying, MOST_CARRIED, Supply};

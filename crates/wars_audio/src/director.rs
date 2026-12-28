@@ -473,7 +473,8 @@ impl Director {
             return;
         }
         self.breaks -= price;
-        self.play_at(sound, at, 0.55 + 0.09 * many, 1.0 - 0.04 * many);
+        let gain = (0.55 + 0.09 * many) * self.fight.wreckage(self.now);
+        self.play_at(sound, at, gain, 1.0 - 0.04 * many);
     }
 
     /// Hundreds of pieces land in a collapse. The hardest few hits are played one by one and the
@@ -492,7 +493,7 @@ impl Director {
             self.play_at(
                 material.sound(),
                 at,
-                0.12 + 0.88 * force,
+                (0.12 + 0.88 * force) * self.fight.wreckage(self.now),
                 1.18 - 0.36 * force,
             );
         }
@@ -642,6 +643,7 @@ impl Director {
 
     fn steer_rumble(&mut self) {
         let level = if self.rumble < 0.01 { 0.0 } else { self.rumble };
+        let level = level * self.fight.wreckage(self.now);
         if (level - self.rumble_sent).abs() < 0.015 && (level > 0.0 || self.rumble_sent == 0.0) {
             return;
         }

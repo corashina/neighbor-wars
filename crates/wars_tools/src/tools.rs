@@ -1,5 +1,5 @@
 use glam::Vec3;
-use wars_core::{BurstKind, Owner, Parcel, Who};
+use wars_core::{BurstKind, Owner, Parcel, RoomKind, Who};
 
 use crate::{
     Animal, Attack, Body, Cargo, Catapult, CatapultState, Context, Control, Cooking, Cue, Effect,
@@ -19,6 +19,7 @@ use crate::{
     gift::{Aid, opened},
     over,
     repair::{Progress, Work},
+    rooms::{Late, Loss},
     scramble,
     special::{Act, Plan},
     supply::Stock,
@@ -26,6 +27,7 @@ use crate::{
 
 mod aid;
 mod carry;
+mod rooms;
 mod special;
 
 use aid::Triumph;
@@ -331,6 +333,12 @@ pub struct Tools {
     extra_planes: [Option<Plane>; 2],
     /// What hurt the house of each side.
     hurt: [Hurt; 2],
+    /// The rooms that each side has lost, by [`Owner::index`] and [`RoomKind::index`].
+    losses: [[Option<Loss>; RoomKind::ALL.len()]; 2],
+    /// Calls after which the next one has to wait longer.
+    calls: Vec<Late>,
+    /// Where pipes burst since the last step.
+    pipes: Vec<Vec3>,
     /// Somebody has won.
     triumph: Option<Triumph>,
     jobs: Vec<Job>,
@@ -400,6 +408,9 @@ impl Tools {
             plans: [None; 2],
             extra_planes: [None; 2],
             hurt: Default::default(),
+            losses: [[None; RoomKind::ALL.len()]; 2],
+            calls: Vec::new(),
+            pipes: Vec::new(),
             triumph: None,
             kits,
             yards,
@@ -446,6 +457,7 @@ impl Tools {
         self.orders.clear();
         self.events.clear();
         self.drop_lost();
+        self.step_rooms();
         self.combos.step();
         self.attacks.follow(&world.flying(), world);
         self.step_aids(&crew);
@@ -790,11 +802,16 @@ impl Tools {
         let user = self.user_of(index, crew);
         let clouded = self.clouded(index);
         let mut tuning = self.slots[index].tuning;
-        if self.calls_free(self.slots[index].owner) {
+        let (owner, item) = (self.slots[index].owner, self.slots[index].item);
+        if self.calls_free(owner) {
             tuning.price = 0.0;
         }
+        let acts = self.slots[index].act.is_some();
+        if !acts {
+            tuning.wait *= self.slowness(owner, item);
+        }
+        let waits = !acts && self.late_call(owner, item).is_some();
         let slot = &mut self.slots[index];
-        let owner = slot.owner;
         if slot.used.is_some() && slot.used != user {
             slot.gadget.let_go();
         }
@@ -804,10 +821,15 @@ impl Tools {
             [true, fire, fire && !self.hands[who.index()].fired]
         };
         let person = crew[user.unwrap_or(owner.into()).index()].1;
-        let (borrowed, [used, fire, pressed]) = match &slot.act {
+        let (borrowed, [used, fire, mut pressed]) = match &slot.act {
             Some(act) => special::used(act, slot.item, person),
             None => (*person, user.map_or([false; 3], presses)),
         };
+        if pressed && waits {
+            pressed = false;
+            let why = Refusal::LineBusy;
+            self.events.push(Event::Refused { owner, why });
+        }
         let input = Input {
             person: &borrowed,
             foe: crew[owner.other().index()].1,
@@ -845,7 +867,6 @@ impl Tools {
         };
         let (before, happened) = (cx.orders.len(), cx.events.len());
         slot.gadget.step(&input, &mut cx);
-        let item = slot.item;
         self.blame_tool(owner, item, before);
         if self.slots[index].act.is_some() {
             return self.finish_act(index, before, happened);
@@ -856,6 +877,7 @@ impl Tools {
             }
         }
         self.use_free_call(owner, before);
+        self.note_call(owner, item, before);
     }
 
     /// Whether another tool of the same side has a cloud over the other house, where only one fits.
@@ -1373,6 +1395,9 @@ impl Tools {
             };
         }
         if item == Item::Plane {
+            if let Some(left) = self.line_waits(owner, item) {
+                return Readiness::Waiting(left);
+            }
             let lands = self.plane(owner).map_or(0.0, Plane::lands_in);
             return if lands > 0.0 {
                 Readiness::OnItsWay(lands)
@@ -1395,7 +1420,10 @@ impl Tools {
         match self.slot(owner, item) {
             None => Readiness::Ready,
             Some(slot) => {
-                let ready = slot.gadget.readiness();
+                let ready = match self.line_waits(owner, item) {
+                    Some(left) => Readiness::Waiting(left),
+                    None => slot.gadget.readiness(),
+                };
                 let Some(body) = &slot.body else { return ready };
                 match item.control() {
                     _ if body.broken() => Readiness::Broken,
@@ -1476,6 +1504,7 @@ impl Tools {
             });
         }
         self.close_specials();
+        self.close_rooms();
         self.see_off();
         self.tidy_specials();
         for owner in Owner::BOTH {
@@ -1626,7 +1655,13 @@ impl Tools {
     }
 
     fn run_catapult(&mut self, owner: Owner, world: &impl World) {
+        let wait = self.kit(owner).tuning(Item::Catapult).wait;
+        let load = Catapult::LOAD * wait * self.slowness(owner, Item::Catapult);
         let machine = &mut self.catapults[owner.index()];
+        if !matches!(machine.state, CatapultState::Loading { .. }) {
+            // For the wait that begins next.
+            machine.load = load;
+        }
         let at = machine.middle();
         match machine.wait_on() {
             Some(Done::Shot) => {
@@ -2031,6 +2066,7 @@ impl Tools {
 
     fn throw_rock(&mut self, who: Who, person: &Person) {
         let owner = who.side();
+        let pause = Rock::PAUSE * self.slowness_of(owner, Some(RoomKind::Kitchen));
         let hands = &mut self.hands[who.index()];
         if person.intent.fire {
             if over(hands.pause) {
@@ -2041,7 +2077,7 @@ impl Tools {
         let Some(filled) = hands.filled.take() else {
             return;
         };
-        hands.pause = Rock::PAUSE;
+        hands.pause = pause;
         let [slow, fast] = Rock::SPEED;
         let speed = slow + (fast - slow) * (filled / Rock::FILL).min(1.0);
         let look = person.intent.look();
@@ -2059,6 +2095,9 @@ impl Tools {
         let owner = who.side();
         if self.plane(owner).is_some() {
             return self.refuse(who, Refusal::PlaneOnItsWay);
+        }
+        if self.late_call(owner, Item::Plane).is_some() {
+            return self.refuse(who, Refusal::LineBusy);
         }
         let coins = self.price(owner, Item::Plane);
         if person.coins < coins {
@@ -2081,6 +2120,7 @@ impl Tools {
         let before = self.orders.len();
         self.orders.push(Order::Pay { owner, coins });
         self.use_free_call(owner, before);
+        self.note_call(owner, Item::Plane, before);
         self.planes[owner.index()] = Some(plane);
     }
 }

@@ -284,6 +284,9 @@ pub enum Fight {
     RoomCracks { side: Side, at: Vec3 },
     /// One room falls and the rest stays up. `size` is the share of the house in it, 0 to 1.
     RoomFalls { side: Side, at: Vec3, size: f32 },
+    /// This side will miss the room that has just fallen here. `sound` is the last that is heard
+    /// from it, as soon as the crash lets it through. Your own is the louder one.
+    Misses { side: Side, sound: Sound, at: Vec3 },
     /// Somebody is knocked over for a few seconds. Unhurt. `voice` is only used for the neighbour.
     KnockedOver { side: Side, at: Vec3, voice: f32 },
     /// The neighbour says something.
@@ -324,11 +327,24 @@ pub(super) struct Mood {
     /// Whether a click was perfect in the last [`Fight::Cue`], and when that was.
     perfect: bool,
     cued: f64,
+    /// From when until when the rooms that somebody misses are heard.
+    missed: (f64, f64),
 }
 
 impl Mood {
     pub fn cool(&mut self, dt: f32) {
         self.heat *= (-dt / 9.0).exp();
+    }
+
+    /// How loud wreckage may be at `now`. It gives way to the last sound of a room, which would drown
+    /// in it.
+    pub fn wreckage(&self, now: f64) -> f32 {
+        let (from, until) = self.missed;
+        if (from..until).contains(&now) {
+            0.35
+        } else {
+            1.0
+        }
     }
 
     fn warm(&mut self, amount: f32) {
@@ -497,6 +513,7 @@ impl Director {
             Fight::Takes { side, at } => self.from(side, Sound::WoodHit, at, 0.3),
             Fight::RoomCracks { side, at } => self.room_cracks(side, at),
             Fight::RoomFalls { side, at, size } => self.room_falls(side, at, size),
+            Fight::Misses { side, sound, at } => self.misses(side, sound, at),
             Fight::KnockedOver { side, at, voice } => {
                 self.from(side, Sound::KnockedOver, at, 1.0);
                 match side {
@@ -685,6 +702,24 @@ impl Director {
         // Your own room is bad news, and there is a moment to hear it.
         let decibels = if side == Side::Mine { -8.0 } else { -5.0 };
         self.make_room(1.3, decibels);
+    }
+
+    fn misses(&mut self, side: Side, sound: Sound, at: Vec3) {
+        // The pieces of the room land first, and the neighbour cries out.
+        let (after, least, gain) = match side {
+            Side::Mine => (1.0, 0.7, 1.0),
+            Side::Theirs => (1.7, 0.5, 0.75),
+        };
+        // Several rooms that fall together are heard one after the other.
+        let (from, until) = self.fight.missed;
+        let start = (self.now + after).max(until - 0.4);
+        let from = if until > self.now { from } else { start };
+        self.fight.missed = (from, start + 1.3);
+        let mut heard = self.place(sound, at, gain);
+        // Distance may not hide it.
+        heard.gain = heard.gain.max(least);
+        self.play(sound, Bus::Effects, heard, start - self.now);
+        self.make_room(start - self.now + 1.0, -6.0);
     }
 
     fn says(&mut self, line: Line, at: Vec3, voice: f32) {

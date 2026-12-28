@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use wars_art::scenery::{Kind, Scenery};
 use wars_audio::{Ear, Scene};
-use wars_core::{AutoResolution, FixedStep, Owner};
+use wars_core::{AutoResolution, FixedStep, Owner, RoomKind};
 use wars_gear::diary::{ERRORS_KEY, with_error};
 use wars_gear::save::SaveStore;
 use wars_sim::Sim;
@@ -116,6 +116,18 @@ pub fn bring_special() {
     with_page(|page| {
         if let Some(playing) = &mut page.playing {
             playing.fight.bring_special();
+        }
+    });
+}
+
+/// Lets you or the neighbour feel that a room is gone, for tests and pictures. `kind` is 0 for the
+/// kitchen, 1 for the living room, 2 for the bathroom and 3 for the bedroom. The room itself stands.
+#[wasm_bindgen]
+pub fn lose_room(yours: bool, kind: usize) {
+    with_page(|page| {
+        let owner = if yours { Owner::You } else { Owner::Neighbour };
+        if let (Some(playing), Some(kind)) = (&mut page.playing, RoomKind::ALL.get(kind)) {
+            playing.fight.lose_room(owner, *kind);
         }
     });
 }

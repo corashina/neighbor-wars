@@ -193,3 +193,38 @@ Measured in 80 scripted fights with the houses of PR 140: gnomes 8.6 points, sli
 - `wars_rival` decides nothing about when. It only plays the warning (`Doing::Warning`) and what a person does in the move.
 - The copy of the pest controller picks the tool of the player that has done the most damage to their house so far. It copies only what one of the other nine moves or a single use of that tool can do.
 - The page shows the warning in the place of the attacks, with the name of the move, the seconds and the way to stop it.
+
+## 10. Contract of step 3
+
+What is not marked **[T]** in section 6 is a choice of the game designer.
+
+**Which rooms.** Only rooms of the main house count, never a garage or shed beside it. Each house has exactly one room of each kind. Where the name is missing, the first of these that the house has takes its place:
+
+| Kind | Names, best first |
+|---|---|
+| Kitchen | kitchen, galley |
+| Living | living, lounge, salon, parlour, den, spinning |
+| Bathroom | bathroom, washroom |
+| Bedroom | bedroom, bunks |
+
+**When.** The effect begins when the room falls for the first time (`RoomStatus::Fallen`) and lasts 60 seconds. It never comes back. Effects of different rooms run side by side. After a win nothing begins, and what runs ends, without an `Over`.
+
+**What.**
+
+- Kitchen and bathroom: a wait that begins in these 60 seconds is 1.25 times as long. A wait that already runs stays as it is. The kitchen counts for everything in the hand, rocks and animals too, and the bathroom for machines. Shields have no waits. The fixed waits after a hit stay as they are: a broken magnet or tennis machine, and a frying pan that somebody catches.
+- Living room: a call that is made in these 60 seconds takes 10 seconds longer until the next one of the same kind can be made. The 10 seconds begin when whoever came has left. The tool then shows a usual wait, and a call is refused with `LineBusy`.
+- Bathroom: the pipe also wets the walls around it at once, so they are soft for 12 seconds, as after a hit with the hose. It reaches 3 m from the middle of the room, which is as far as the corners of the largest one.
+- Bedroom: whoever of this side falls in these 60 seconds lies there for 5 seconds. Family counts too.
+
+The same rule holds for both sides, and for the machines and calls of a special move it does not count.
+
+**The parts.**
+
+- `wars_core::RoomKind { Kitchen, Living, Bathroom, Bedroom }` with `ALL` in the order of the signs.
+- `wars_levels::House::key_room(kind) -> String`, the id of the room as in `House::rooms`, such as `cottage.s1.bathroom`. No `&str`, because these ids are put together. `Sim::key_rooms(houses)` has the same rooms as places in `Sim::rooms`. A test checks all ten houses and all stages of the own cottage.
+- `Tools::lose_room(owner, kind, at)` from the page and the duel, `Tools::room_hurts(owner, kind) -> f32` with the seconds that are left, and `Event::Room { owner, kind, moment, at }` with `RoomMoment::{Lost, Over}`. The page and the duel look at the status of the rooms in each step, because a room that hits have taken apart piece by piece is lost without `Event::RoomFell`.
+- `Sim::lie_for(owner, seconds)` sets how long a person of this side lies on the ground after the next hit. `Tools::down_for(owner)` says how long that is now, and `Rival::lie_for(seconds)` tells it to the people of the computer, who count their own time.
+- `Fight::signs(owner) -> [RoomSign; 4]` for the display: `Whole`, `Cracks { left }`, `Hurts { left }` or `Lost`. `Fight::aims_at() -> Option<(Owner, RoomKind)>` is the room beside the aim. It follows the look through both gardens, so ask once for a picture. `Aim::room` of the simulation is new for that.
+- `window.loseRoom(yours, kind)` lets a side feel a loss while the room still stands, for pictures. `kind` is the place in `RoomKind::ALL`.
+
+Measured in 80 scripted fights: the player lost the kitchen in 1, the living room in 0, the bathroom in 17 and the bedroom in 23. The neighbours lost them in 8, 10, 28 and 48. Kitchen and living room are mostly on the ground floor and seldom fall before the fight is decided.

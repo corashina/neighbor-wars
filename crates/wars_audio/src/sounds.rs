@@ -2,7 +2,7 @@
 
 use crate::dsp::{Biquad, Rng, SR, fade_out, samples};
 use crate::synth::{
-    animals, blasts, defence, fight, garden, gift, house, machines, menu, neighbour, people,
+    animals, blasts, defence, fight, garden, gift, house, machines, menu, neighbour, people, rooms,
     special, support, weather,
 };
 
@@ -323,6 +323,17 @@ sounds! {
     SpecialStarts = "Special move: here it comes", spec(-14.0, 1, 30.0, 2, 0.5, 0.0), special::starts;
     /// The player has stopped it for good.
     SpecialStopped = "Special move: stopped", spec(-16.0, 1, 40.0, 2, 0.5, 0.0), special::stopped;
+
+    /// A kitchen is gone, and its owner will miss it for a while.
+    KitchenLost = "Lost room: kitchen", spec(-14.0, 1, 34.0, 2, 0.5, 0.0), rooms::kitchen;
+    /// A living room is gone.
+    LivingLost = "Lost room: living room", spec(-15.0, 1, 34.0, 2, 0.5, 0.0), rooms::living;
+    /// A bathroom is gone.
+    BathroomLost = "Lost room: bathroom", spec(-15.0, 1, 34.0, 2, 0.5, 0.0), rooms::bathroom;
+    /// A bedroom is gone.
+    BedroomLost = "Lost room: bedroom", spec(-14.0, 1, 34.0, 2, 0.5, 0.0), rooms::bedroom;
+    /// The player does not miss a room any more.
+    RoomForgotten = "Lost room: forgotten", spec(-23.0, 1, 40.0, 1, 0.5, 0.0), rooms::forgotten;
 
     /// A vacuum cleaner. Its pitch says what it does.
     VacuumRuns = "Vacuum cleaner", endless(-19.0, 14.0, 2), machines::vacuum_runs;

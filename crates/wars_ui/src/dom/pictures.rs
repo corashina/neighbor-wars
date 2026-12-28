@@ -4,6 +4,7 @@
 
 use super::build::{add_shape, add_svg};
 pub(super) use super::tools::picture as tool;
+use wars_core::RoomKind;
 use wars_levels::Role;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
@@ -74,6 +75,36 @@ pub(super) const FLAG: Icon = &[("n", "M12 45V4"), ("p", "M13 5 42 14 13 25z")];
 pub(super) const STAR: Icon = &[("y", "M24 3l6 14 15 1-12 10 4 16-13-9-14 9 5-16L3 18l15-1z")];
 
 pub(super) const ARROW_LEFT: Icon = &[("a", "M5 24 24 7v11h19v12H24v11z")];
+
+/// The sign of a room that matters: a pot, a sofa, a tap and a bed. They are drawn large and simple,
+/// because they are the smallest pictures on the display.
+pub(super) fn room(kind: RoomKind) -> Icon {
+    match kind {
+        RoomKind::Kitchen => &[
+            ("n", "M8 26H1M40 26h7"),
+            ("stone", "M8 21h32v17c0 4-2 6-6 6H14c-4 0-6-2-6-6z"),
+            ("a", "M5 21c2-13 36-13 38 0z"),
+            ("k", "M20 4h8v7h-8z"),
+        ],
+        RoomKind::Living => &[
+            ("k", "M8 38h6v7H8zM34 38h6v7h-6z"),
+            ("a", "M9 28V13c0-4 2-6 6-6h18c4 0 6 2 6 6v15z"),
+            ("n", "M24 8v17"),
+            ("a", "M2 22c5-4 10-1 10 6h24c0-7 5-10 10-6v18H2z"),
+        ],
+        RoomKind::Bathroom => &[
+            ("k", "M10 2h18v6h-6v7h-6V8h-6z"),
+            ("stone", "M2 14h27c9 0 14 5 14 15H31c0-3-1-4-4-4H2z"),
+            ("glass", "M37 32c4 5 6 7 6 10a6 6 0 0 1-12 0c0-3 2-5 6-10z"),
+        ],
+        RoomKind::Bedroom => &[
+            ("light", "M2 8h6v36H2z"),
+            ("light", "M8 34h38v10h-6v-4H8z"),
+            ("p", "M8 34V24c0-5 13-5 13 0v10z"),
+            ("glass", "M17 34v-8c0-3 2-5 5-5h16c5 0 8 3 8 8v5z"),
+        ],
+    }
+}
 
 /// The sign for what a tool is for. They differ in shape, not only in colour.
 pub(super) fn role(role: Role) -> Icon {

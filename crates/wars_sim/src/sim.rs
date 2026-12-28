@@ -1,6 +1,6 @@
 use rapier3d::math::{Pose, Rotation, Vector};
 use rapier3d::parry::shape::Voxels;
-use wars_core::Owner;
+use wars_core::{Owner, RoomKind};
 use wars_levels::{House, Plot, Rules};
 
 use crate::{
@@ -40,6 +40,9 @@ pub struct Aim {
     pub normal: Vector,
     /// Whose house it is. `None` for the ground.
     pub owner: Option<Owner>,
+    /// The room that what it meets belongs to, as a place in [`Sim::rooms`]. `None` for the ground
+    /// and for what has come loose.
+    pub room: Option<usize>,
 }
 
 /// One fight: two houses, their gardens, you, and everything that flies.
@@ -396,6 +399,12 @@ impl Sim {
         self.people.landed(who.into())
     }
 
+    /// Sets how long whoever of this side falls from now on lies on the ground, in seconds. It is
+    /// [`wars_core::DOWN`] if nobody calls this. Those who lie there already get up as usual.
+    pub fn lie_for(&mut self, owner: Owner, seconds: f32) {
+        self.people.lie_for(owner, seconds);
+    }
+
     /// Seconds that somebody still lies on the ground after a hit. 0 while they stand.
     #[must_use]
     pub fn down(&self, who: impl Into<Who>) -> f32 {
@@ -624,6 +633,19 @@ impl Sim {
         &self.house.rooms
     }
 
+    /// The rooms of each kind that their owners miss when they fall, as places in [`Sim::rooms`]: by
+    /// [`Owner::index`] and [`RoomKind::index`]. `houses` are the same as in [`Sim::new`].
+    #[must_use]
+    pub fn key_rooms(&self, houses: [&House; 2]) -> [[usize; 4]; 2] {
+        Owner::BOTH.map(|owner| {
+            RoomKind::ALL.map(|kind| {
+                let id = houses[owner.index()].key_room(kind);
+                let is_it = |room: &RoomState| room.owner == owner && room.id == id;
+                self.rooms().iter().position(is_it).unwrap_or_default()
+            })
+        })
+    }
+
     /// The ground below the buildings of a house, as the lowest and highest corner of each room there.
     #[must_use]
     pub fn grounds(&self, owner: Owner) -> Vec<(Vector, Vector)> {
@@ -823,12 +845,14 @@ impl Sim {
                 at,
                 normal: self.soil.normal(at),
                 owner: None,
+                room: None,
             });
         }
         wall.map(|(piece, distance, normal)| Aim {
             at: from + direction * distance,
             normal,
             owner: Some(self.pieces()[piece].owner),
+            room: self.piece_stands(piece).then(|| self.pieces()[piece].room),
         })
     }
 

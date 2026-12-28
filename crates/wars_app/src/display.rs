@@ -5,7 +5,8 @@ use wars_rival::Command;
 use wars_sim::{Sim, Who};
 use wars_tools::{
     Answer, Cargo, GiftMoment, GiftState, Help, Item, JobKind, Parcel, Readiness,
-    Refusal as Refused, SpecialMoment, SpecialState, Supply, Threat as Coming, Tool, Tools, Use,
+    Refusal as Refused, RoomMoment, SpecialMoment, SpecialState, Supply, Threat as Coming, Tool,
+    Tools, Use,
 };
 use wars_ui::family::{FamilyView, MOST, Member, Order, Task};
 use wars_ui::fight::{
@@ -36,6 +37,7 @@ impl Display {
             destroyed: fight.damage(owner),
             cracking: fight.cracking(owner) as u8,
             sheltered: tools.sheltered(owner),
+            rooms: fight.signs(owner),
         };
         let work = tools.work(you).unwrap_or(0.0);
         let aim = match tools.power(you) {
@@ -65,6 +67,7 @@ impl Display {
                 }),
                 tools: &[],
                 aim,
+                aims_at: fight.aims_at(),
                 prompt: match fight.opens_door() {
                     Some(true) => Some((Prompt::OpenDoor, 0.0)),
                     Some(false) => Some((Prompt::CloseDoor, 0.0)),
@@ -323,10 +326,15 @@ pub fn praise(events: &[wars_tools::Event]) -> Option<Praise> {
     special.or_else(others)
 }
 
-/// What has just happened to a parcel, if the player has to hear of it.
-#[must_use]
-pub fn news(events: &[wars_tools::Event]) -> Option<News> {
-    events.iter().find_map(|event| match *event {
+/// What has just happened to a parcel or to a room that matters, if the player has to hear of it.
+pub fn news(events: &[wars_tools::Event]) -> impl Iterator<Item = News> {
+    events.iter().filter_map(|event| match *event {
+        wars_tools::Event::Room {
+            owner,
+            kind,
+            moment: RoomMoment::Lost,
+            ..
+        } => Some(News::RoomLost(owner, kind)),
         wars_tools::Event::Gift { owner, moment, .. } => match (owner, moment) {
             (_, GiftMoment::Comes) => Some(News::Comes(owner)),
             (_, GiftMoment::Smashed) => Some(News::Smashed(owner)),
@@ -350,9 +358,11 @@ pub fn paint(events: &[wars_tools::Event]) -> Option<f32> {
     })
 }
 
-/// Why the player's last press did nothing, if that is news.
+/// Why the last press of a player with `held` in the hand did nothing, if that is news.
 #[must_use]
-pub fn refusal(events: &[wars_tools::Event]) -> Option<Refusal> {
+pub fn refusal(events: &[wars_tools::Event], tools: &Tools, held: Tool) -> Option<Refusal> {
+    let line_waits =
+        || matches!(held, Tool::Item(item) if tools.line_waits(Owner::You, item).is_some());
     events.iter().find_map(|event| match *event {
         wars_tools::Event::Refused {
             owner: Owner::You,
@@ -366,6 +376,8 @@ pub fn refusal(events: &[wars_tools::Event]) -> Option<Refusal> {
             Refused::NothingToLoad(item) => Refusal::NothingToLoad(item),
             Refused::TooBig(item) => Refusal::TooBig(item),
             Refused::Full(item) => Refusal::Full(item),
+            // Whoever came has left, but the living room with the phone is gone.
+            Refused::LineBusy if line_waits() => Refusal::LineDamaged,
             Refused::LineBusy => Refusal::LineBusy,
             Refused::NothingToSuck => Refusal::NothingToSuck,
             Refused::NoMetal => Refusal::NoMetal,

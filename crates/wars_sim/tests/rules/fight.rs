@@ -241,6 +241,16 @@ fn a_rock_knocks_a_person_over_for_a_moment_and_then_they_are_safe() {
     assert_eq!(falls(&wait(&mut sim, 3.0)), 0, "still safe");
     rock(&mut sim);
     assert_eq!(falls(&wait(&mut sim, 0.5)), 1);
+
+    // Without a bedroom it takes longer, but not for somebody who lies there already.
+    sim.lie_for(Owner::Neighbour, 5.0);
+    wait(&mut sim, 3.5);
+    assert_eq!(sim.down(Owner::Neighbour), 0.0);
+    wait(&mut sim, 3.0);
+    sim.stand_at(Owner::Neighbour, Some(feet), 0.0);
+    rock(&mut sim);
+    assert_eq!(falls(&wait(&mut sim, 0.5)), 1);
+    assert!((4.4..5.0).contains(&sim.down(Owner::Neighbour)));
 }
 
 #[test]

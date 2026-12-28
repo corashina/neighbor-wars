@@ -69,7 +69,7 @@ pub fn springs_shoot(rng: &mut Rng) -> Vec<f32> {
 
 /// The voice of a springy cloth. `mouth` opens and shuts with the swing, which makes it say
 /// "boy-oy-oy-oing".
-fn boing(
+pub(super) fn boing(
     b: &mut [f32],
     (from, to): (f32, f32),
     length: f32,

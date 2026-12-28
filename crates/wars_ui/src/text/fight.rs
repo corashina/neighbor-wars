@@ -2,12 +2,12 @@
 
 use std::borrow::Cow;
 
-use wars_core::Owner;
+use wars_core::{Owner, RoomKind};
 use wars_tools::{Cooking, Help, Item, Special, Supply, Way};
 
 use crate::fight::{
-    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, SpecialValues,
-    Stop, ThreatValues, Tool, ToolValues,
+    HouseValues, Line, Named, News, PhoneLine, Praise, Prompt, Readiness, Refusal, RoomValue,
+    SpecialValues, Stop, ThreatValues, Tool, ToolValues,
 };
 
 /// On a machine that nobody has switched on.
@@ -102,10 +102,34 @@ pub fn house(name: &str, house: HouseValues) -> String {
         0 => String::new(),
         seconds => format!(", safe for {seconds} s"),
     };
-    match house.cracking {
-        0 => format!("{name}: {left} left{safe}"),
-        1 => format!("{name}: {left} left, a room is cracking{safe}"),
-        rooms => format!("{name}: {left} left, {rooms} rooms are cracking{safe}"),
+    let cracking = match house.cracking {
+        0 => String::new(),
+        1 => ", a room is cracking".to_owned(),
+        rooms => format!(", {rooms} rooms are cracking"),
+    };
+    let rooms: String = RoomKind::ALL
+        .into_iter()
+        .zip(house.rooms)
+        .filter_map(|(kind, value)| {
+            let state = match value {
+                RoomValue::Whole => return None,
+                RoomValue::Cracks => "cracks",
+                RoomValue::Hurts(_) => "just lost",
+                RoomValue::Lost => "lost",
+            };
+            Some(format!(", {} {state}", room(kind)))
+        })
+        .collect();
+    format!("{name}: {left} left{cracking}{safe}{rooms}")
+}
+
+/// A room that matters.
+fn room(kind: RoomKind) -> &'static str {
+    match kind {
+        RoomKind::Kitchen => "kitchen",
+        RoomKind::Living => "living room",
+        RoomKind::Bathroom => "bathroom",
+        RoomKind::Bedroom => "bedroom",
     }
 }
 
@@ -140,6 +164,18 @@ fn news(news: News) -> &'static str {
         News::TheyPicked(Help::Machines) => "Their parcel: all their machines are ready again",
         News::TheyPicked(Help::Call) => "Their parcel: their next call is free",
         News::TheyPicked(Help::Shelter) => "Their parcel: nothing breaks their house for 15 s",
+        News::RoomLost(Owner::You, room) => match room {
+            RoomKind::Kitchen => "Kitchen lost. Hand tools take longer for a minute",
+            RoomKind::Living => "Living room lost. Calls take longer for a minute",
+            RoomKind::Bathroom => "Bathroom lost. Your machines are slower for a minute",
+            RoomKind::Bedroom => "Bedroom lost. A hit keeps you down longer for a minute",
+        },
+        News::RoomLost(Owner::Neighbour, room) => match room {
+            RoomKind::Kitchen => "Their kitchen is gone. Their hand tools are slower for a minute",
+            RoomKind::Living => "Their living room is gone. Their calls take longer for a minute",
+            RoomKind::Bathroom => "Their bathroom is gone. Their machines are slower for a minute",
+            RoomKind::Bedroom => "Their bedroom is gone. A hit keeps them down longer for a minute",
+        },
     }
 }
 
@@ -349,6 +385,7 @@ fn refusal(refusal: Refusal) -> &'static str {
         Refusal::StillLoading => "Still loading.",
         Refusal::Broken => "It is broken. Repair it first.",
         Refusal::LineBusy => "They are still there from your last call.",
+        Refusal::LineDamaged => "Your phone line is damaged. Try again in a moment.",
         Refusal::CannotMarkThere => "Point at something on their side of the fence.",
         Refusal::NoPlanks => "No planks left. There are more on the pile in your garden.",
         Refusal::NothingToLoad(item) => match item.supply() {

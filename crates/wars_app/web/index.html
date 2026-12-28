@@ -23,7 +23,7 @@
     <div id="ui"></div>
     <p id="problem" role="alert" hidden></p>
     <script type="module">
-      import init, { bring_parcel, bring_special, game_state } from "./wars_app.js";
+      import init, { bring_parcel, bring_special, game_state, lose_room } from "./wars_app.js";
 
       function show(message) {
         const problem = document.getElementById("problem");
@@ -42,6 +42,8 @@
       window.bringParcel = bring_parcel;
       // The neighbour begins their special move as soon as they have their hands free.
       window.bringSpecial = bring_special;
+      // True is the player, false the neighbour. 0 is the kitchen, 1 the living room, 2 the bathroom, 3 the bedroom.
+      window.loseRoom = lose_room;
       init().catch((error) => {
         console.error(error);
         show(`The game could not start. ${error?.message ?? error}`);

@@ -2,7 +2,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use wars_core::Owner;
+use wars_core::{DOWN, Owner};
 use wars_tools::{
     Aim, Control, Gift, GiftState, Intent, Item, Job, JobKind, MOST_CARRIED, Person, Readiness,
     STEP, Supply, Threat, Tool, Use, Vec3, Way, Weapon, Who, World,
@@ -26,9 +26,8 @@ const CHEST: Vec3 = Vec3::new(0.0, 0.9, 0.0);
 const WAIST: f32 = 1.2;
 /// Both sides get this long to look around before the neighbour attacks.
 const PEACE: f32 = 10.0;
-/// Seconds on the ground after a hit, and then without being hit again.
-const DOWN: f32 = 3.0;
-/// A little less than in the simulation, which decides whether a hit counts.
+/// Seconds without being hit again after they are up. A little less than in the simulation, which
+/// decides whether a hit counts.
 const SAFE: f32 = 2.9;
 /// The neighbour looks for the player in every sixth step.
 const LOOK_EVERY: u32 = 6;
@@ -232,6 +231,8 @@ pub struct Rival {
     /// Repairs that did not work, and until when to leave them.
     given_up: Vec<(Job, f32)>,
     up_at: f32,
+    /// See [`Rival::lie_for`].
+    lies: f32,
     last_hits: [f32; 2],
     /// Damage to the player's house and when it was noted.
     pride_mark: (f32, f32),
@@ -298,6 +299,7 @@ impl Rival {
             last_landing: None,
             given_up: Vec::new(),
             up_at: 0.0,
+            lies: DOWN,
             last_hits: [f32::NEG_INFINITY; 2],
             pride_mark: (0.0, 0.0),
             acted: false,
@@ -332,6 +334,12 @@ impl Rival {
         self.time() < self.up_at + SAFE && self.last_hits[1].is_finite()
     }
 
+    /// Sets how many seconds they lie on the ground after each hit from now on, as in the simulation.
+    /// It is [`DOWN`] if nobody calls this.
+    pub fn lie_for(&mut self, seconds: f32) {
+        self.lies = seconds;
+    }
+
     /// Something hit the neighbour. Returns false when it does nothing.
     pub fn knock_over(&mut self) -> bool {
         if self.is_safe() {
@@ -339,7 +347,7 @@ impl Rival {
         }
         let now = self.time();
         self.last_hits = [self.last_hits[1], now];
-        self.up_at = now + DOWN;
+        self.up_at = now + self.lies;
         self.think_at = self.up_at;
         self.task = None;
         self.dodging = None;
@@ -696,7 +704,7 @@ impl Rival {
             .filter(|_| now >= self.next_hole);
         // The older of the hits that count.
         let first = self.last_hits[if self.who.nerves > 1 { 0 } else { 1 }];
-        let shaken = now - first < SHAKEN && self.last_hits[1] + DOWN + 0.5 > now;
+        let shaken = now - first < SHAKEN && self.last_hits[1] + self.lies + 0.5 > now;
         let cover = if shaken { self.cover(world) } else { None };
         let foe = self
             .seen_foe

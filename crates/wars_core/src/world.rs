@@ -4,6 +4,9 @@
 /// feels quicker. Nothing in the game is slowed down by the air.
 pub const GRAVITY: f32 = 11.0;
 
+/// Seconds for which somebody usually lies on the ground after a hit.
+pub const DOWN: f32 = 3.0;
+
 /// Whose house, garden or tool something is.
 ///
 /// The fence runs along x at z = 0. Your side is the one with positive z, so at the start you look

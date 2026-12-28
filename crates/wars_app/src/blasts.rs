@@ -3,7 +3,7 @@
 
 use wars_art::effects::{Shape, Spray};
 use wars_art::palette::{self, Rgb};
-use wars_core::BurstKind;
+use wars_core::{BurstKind, RoomKind};
 use wars_render::Burst;
 use wars_sim::Vector;
 use wars_tools::{CloudKind, GiftMoment, SpecialMoment};
@@ -465,6 +465,112 @@ pub fn special(moment: SpecialMoment) -> Option<(Burst, f32)> {
     Some((Burst::Blast(sprays), 3.0))
 }
 
+/// What flies up when a room that matters is lost. The pipe of a bathroom goes on for longer, see
+/// [`pipe`].
+pub fn room(kind: RoomKind) -> Option<Burst> {
+    let sprays = match kind {
+        RoomKind::Kitchen => STEAM,
+        RoomKind::Living => PAPERS,
+        RoomKind::Bathroom => return None,
+        RoomKind::Bedroom => FEATHERS,
+    };
+    Some(Burst::Blast(sprays))
+}
+
+/// All of them last longer than the dust of the fall.
+const STEAM: &[Spray] = &[Spray {
+    count: 9,
+    colors: &[WHITE],
+    size: [0.3, 1.0],
+    out: 1.0,
+    up: 4.5,
+    drag: 0.9,
+    life: 2.4,
+    apart: 0.15,
+    cover: 0.8,
+    ..SMOKE
+}];
+
+const PAPERS: &[Spray] = &[Spray {
+    shape: Shape::Slab,
+    count: 12,
+    colors: &[WHITE, palette::PAPER],
+    size: [0.36, 0.36],
+    out: 3.5,
+    up: 6.5,
+    ..FEATHER
+}];
+
+const FEATHERS: &[Spray] = &[Spray {
+    count: 18,
+    ..FEATHER
+}];
+
+const FEATHER: Spray = Spray {
+    shape: Shape::Petal,
+    colors: &[WHITE],
+    size: [0.28, 0.28],
+    out: 3.8,
+    up: 5.5,
+    falls: 2.0,
+    drag: 1.4,
+    life: 3.4,
+    ..Spray::STILL
+};
+
+/// One breath of a burst pipe, and how many steps lie between two of them. It is a fountain that
+/// shows from the other garden, or a few drops.
+pub fn pipe(gushes: bool) -> (Burst, u32) {
+    if gushes {
+        (Burst::Blast(FOUNTAIN), 6)
+    } else {
+        (Burst::Blast(DRIPS), 12)
+    }
+}
+
+/// So high that it shows over a roof, because most bathrooms lie at the back.
+const FOUNTAIN: &[Spray] = &[
+    Spray {
+        count: 3,
+        colors: &[
+            palette::PIPE_WATER,
+            palette::WATER_LIGHT,
+            palette::WATER_LIGHT,
+            WHITE,
+        ],
+        size: [0.3, 0.9],
+        out: 0.3,
+        up: 11.5,
+        falls: 9.8,
+        drag: 0.0,
+        life: 1.8,
+        cover: 1.0,
+        ..SMOKE
+    },
+    Spray {
+        size: [0.24, 0.16],
+        out: 1.5,
+        up: 11.5,
+        life: 2.2,
+        ..DROPS
+    },
+];
+
+const DRIPS: &[Spray] = &[Spray {
+    count: 2,
+    size: [0.13, 0.08],
+    out: 0.8,
+    up: 4.5,
+    life: 1.1,
+    ..DROPS
+}];
+
+const DROPS: Spray = Spray {
+    shape: Shape::Drop,
+    colors: &[palette::PIPE_WATER, palette::WATER_LIGHT],
+    ..BITS
+};
+
 const STARTS: &[Spray] = &[
     Spray {
         colors: &[palette::HAZARD],
@@ -853,13 +959,16 @@ mod tests {
             };
             assert!(count(sprays(kind)) <= few, "{kind:?}");
         }
+        let alive = |all: &[Spray], every: u32| -> f32 {
+            let each = all.iter().map(|one| f32::from(one.count) * one.life);
+            each.sum::<f32>() * 60.0 / every as f32
+        };
         for kind in CLOUDS {
             let (all, every) = haze(kind);
-            let alive: f32 = all
-                .iter()
-                .map(|one| f32::from(one.count) * one.life * 60.0 / every as f32)
-                .sum();
+            let alive = alive(all, every);
             assert!(alive <= 21.0, "{kind:?} has {alive} sprites");
         }
+        // Both houses can have one at the same time.
+        assert!(alive(FOUNTAIN, pipe(true).1) <= 80.0);
     }
 }

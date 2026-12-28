@@ -164,6 +164,13 @@ impl Family {
         }
     }
 
+    /// They all lie on the ground for so many seconds after each hit from now on.
+    pub(crate) fn lie_for(&mut self, seconds: f32) {
+        for member in &mut self.members {
+            member.rival.lie_for(seconds);
+        }
+    }
+
     /// Somebody was hit.
     pub(crate) fn knock_over(&mut self, number: u8) {
         if let Some(member) = self.members.get_mut(usize::from(number)) {

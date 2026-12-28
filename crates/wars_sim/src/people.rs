@@ -1,7 +1,7 @@
 //! Everybody in a fight: who stands where, who was knocked over, and their limp bodies.
 
 use rapier3d::math::Vector;
-use wars_core::{GRAVITY, Who};
+use wars_core::{DOWN, GRAVITY, Owner, Who};
 
 use crate::{
     Event, STEP, Soil,
@@ -11,10 +11,9 @@ use crate::{
     solid::Solids,
 };
 
-/// Seconds on the ground after a hit, and seconds after that in which nothing knocks you over.
-const DOWN: f32 = 3.0;
+/// Seconds after somebody is up again in which nothing knocks them over.
 const SAFE: f32 = 3.0;
-/// The last seconds of [`DOWN`], in which they get up.
+/// The last seconds on the ground, in which they get up.
 const RISES: f32 = 1.15;
 /// Who was thrown again lies on until they rest, at most this many seconds longer.
 const LONGER: f32 = 1.5;
@@ -84,8 +83,22 @@ pub(crate) struct Target {
     pub shape: Shape,
 }
 
-#[derive(Clone, Debug, Default)]
-pub(crate) struct People([Human; Who::ALL.len()]);
+#[derive(Clone, Debug)]
+pub(crate) struct People {
+    /// By [`Who::index`].
+    all: [Human; Who::ALL.len()],
+    /// Seconds that each side lies on the ground after a hit, by [`Owner::index`].
+    lies: [f32; 2],
+}
+
+impl Default for People {
+    fn default() -> Self {
+        Self {
+            all: Default::default(),
+            lies: [DOWN; 2],
+        }
+    }
+}
 
 /// The things around a body, kept between steps to save memory work.
 #[derive(Default)]
@@ -96,11 +109,16 @@ pub(crate) struct Scratch {
 
 impl People {
     fn of(&self, who: Who) -> &Human {
-        &self.0[who.index()]
+        &self.all[who.index()]
     }
 
     fn of_mut(&mut self, who: Who) -> &mut Human {
-        &mut self.0[who.index()]
+        &mut self.all[who.index()]
+    }
+
+    /// Whoever of this side falls from now on lies there for so many seconds.
+    pub fn lie_for(&mut self, owner: Owner, seconds: f32) {
+        self.lies[owner.index()] = seconds;
     }
 
     pub fn set_build(&mut self, who: Who, build: Build) {
@@ -186,7 +204,7 @@ impl People {
 
     /// Time goes on for everybody. Returns who stands again since this step.
     pub fn tick(&mut self) {
-        for human in &mut self.0 {
+        for human in &mut self.all {
             let knock = &mut human.knock;
             let flies = |doll: &Doll| !doll.rises() && !doll.rests();
             if knock.longer > 0.0
@@ -211,6 +229,7 @@ impl People {
     /// Does what the hits of this step do.
     pub fn fall(&mut self, soil: &Soil, events: &mut Vec<Event>) {
         for who in Who::ALL {
+            let down = self.lies[who.side().index()];
             let human = self.of_mut(who);
             let Some(mut blow) = human.blow.take() else {
                 continue;
@@ -228,7 +247,7 @@ impl People {
                 continue;
             }
             human.knock = Knock {
-                down: DOWN,
+                down,
                 safe: SAFE,
                 longer: LONGER,
             };
