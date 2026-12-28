@@ -11,7 +11,7 @@ mod people;
 pub(crate) mod rig;
 pub(crate) mod shape;
 
-pub use fight::{BEAT_SECONDS, FALL_SECONDS, RELEASE_SECONDS};
+pub use fight::{BEAT_SECONDS, FALL_SECONDS, RELEASE_SECONDS, WARN_SECONDS};
 pub use limp::{Limp, Measures, PARTS, measures};
 
 use crate::mesh::Mesh;
@@ -94,6 +94,9 @@ pub enum Action {
     Hide,
     /// Dances after a good hit.
     Gloat,
+    /// Rubs both hands and then swings an arm round and round: something big begins after
+    /// [`WARN_SECONDS`]. A shorter warning starts later in it.
+    Warn,
     /// Has lost: waves a white tea towel from side to side, for as long as it takes.
     GiveUp,
     /// Has to dance to the music of somebody else, with a beat every [`BEAT_SECONDS`] from the start.
@@ -313,12 +316,12 @@ pub fn build(kind: Kind) -> Character {
 fn turns(kind: Kind, action: Action, t: f32) -> [Turn; MAX_JOINTS] {
     use Action::{
         Aim, Alert, Carry, Dance, Dazed, Fall, Gloat, Hide, Idle, Operate, Panic, Phone, Repair,
-        Run, Strike, Throw, WindUp, Work,
+        Run, Strike, Throw, Warn, WindUp, Work,
     };
     let action = match (kind, action) {
         // The dog cannot fight. It does what comes closest.
         (Kind::Dog, Run) => Panic,
-        (Kind::Dog, Aim | Hide) => Alert,
+        (Kind::Dog, Aim | Hide | Warn) => Alert,
         (Kind::Dog, Throw | Phone | Repair | Operate | Carry { .. }) => Work,
         (Kind::Dog, Gloat | Dance) => Idle,
         (Kind::Dog, Fall) => Dazed,

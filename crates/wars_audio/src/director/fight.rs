@@ -309,7 +309,7 @@ const CRASH: f32 = -10.5;
 /// The neighbour gives up so many seconds after a win: when the last chord of its music fades, and
 /// before the next piece begins.
 const GIVES_UP: f64 = 3.1;
-/// A creak of the house needs this many seconds without loud party music.
+/// A creak of the house needs this many seconds without loud party music or drums.
 const CREAKS_FOR: f64 = 1.1;
 
 /// What the fight has to remember.
@@ -452,7 +452,17 @@ impl Director {
                 at,
                 pitch,
                 level,
-            } => self.loop_on(LoopId(id), sound, at, sane_pitch(pitch), unit(level)),
+            } => {
+                let mut level = unit(level);
+                if sound == Sound::SpecialRolls {
+                    // The music holds its breath for a drum roll, but a creak still goes first.
+                    self.make_room(0.1, -6.0);
+                    if self.now < self.last_creak + CREAKS_FOR {
+                        level *= 0.5;
+                    }
+                }
+                self.loop_on(LoopId(id), sound, at, sane_pitch(pitch), level);
+            }
             Fight::Stops { id } => self.loop_off(LoopId(id)),
             Fight::Greets { who, at } => self.speaks(
                 who.greeting(),

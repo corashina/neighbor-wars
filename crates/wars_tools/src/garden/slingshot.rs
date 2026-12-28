@@ -265,6 +265,10 @@ impl Gadget for Slingshot {
         }
     }
 
+    fn at_rest(&self) -> bool {
+        self.danger.is_none()
+    }
+
     fn hurry(&mut self) {
         self.wait = Wait::default();
     }

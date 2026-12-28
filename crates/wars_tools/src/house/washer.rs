@@ -246,6 +246,10 @@ impl Gadget for Washer {
         self.state = State::Home;
     }
 
+    fn at_rest(&self) -> bool {
+        !self.is_out()
+    }
+
     fn hurry(&mut self) {
         if matches!(self.state, State::Drying(_)) {
             self.state = State::Home;

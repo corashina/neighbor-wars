@@ -564,10 +564,12 @@ impl Shed {
     }
 }
 
-/// What a neighbour holds. `hand` is where the grip is, with the handle along Y.
-pub fn held(held: Held, hand: Mat4) -> Drawn {
+/// What a neighbour holds, with `throws` in place of a rock. `hand` is where the grip is, with the
+/// handle along Y.
+pub fn held(held: Held, throws: Option<ThingKind>, hand: Mat4) -> Drawn {
     // Their fists are huge and would hide things that fit into yours.
     let (shape, size, up) = match held {
+        Held::Rock if let Some(kind) = throws => (Shape::Thing(kind), 1.6, 1.2 * kind.ball().1),
         Held::Rock => (Shape::Thing(ThingKind::Rock), 1.35, 0.12),
         Held::Phone => (Shape::Phone, 1.8, 0.03),
         Held::Hammer => (Shape::Hammer, 1.8, 0.0),

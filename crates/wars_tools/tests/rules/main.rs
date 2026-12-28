@@ -12,6 +12,7 @@ mod garden;
 mod gift;
 mod house;
 mod houses;
+mod special;
 mod storm;
 mod support;
 mod tools;

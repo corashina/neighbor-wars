@@ -121,6 +121,10 @@ struct Pack {
     from: Vec3,
     goal: Vec3,
     loot: Option<Loot>,
+    /// They run into the wall instead of eating it.
+    butts: bool,
+    /// A room above them is about to fall, so those go to another wall.
+    shaky: Option<Vec3>,
     /// Bites or digs so far.
     count: u32,
     /// The bees are around somebody.
@@ -143,6 +147,8 @@ pub(crate) struct Animals {
     whole_rest: f32,
     /// Something landed beside them since the last step.
     scared: bool,
+    /// Goats that run into walls which they can't eat.
+    wild: bool,
 }
 
 impl Animals {
@@ -154,6 +160,15 @@ impl Animals {
             rest: 0.0,
             whole_rest: 1.0,
             scared: false,
+            wild: false,
+        }
+    }
+
+    /// Goats for a special move. A brick house does not stop them.
+    pub fn wild(item: Item, owner: Owner) -> Self {
+        Self {
+            wild: true,
+            ..Self::new(item, owner)
         }
     }
 
@@ -168,9 +183,14 @@ impl Animals {
         let person = input.person;
         let mark = cx.mark(person).ok_or(Refusal::NothingToMark)?;
         let side = self.owner.other();
-        let mut loot = None;
+        let (mut loot, mut butts) = (None, false);
         let goal = match self.item {
             Item::Moles => cx.world.corner(side, mark).ok_or(Refusal::NothingToMark)?,
+            Item::Goats if self.wild => {
+                butts = true;
+                let place = goats::place_before(cx.world, side, mark, None);
+                place.ok_or(Refusal::NothingToMark)?
+            }
             Item::Goats => match goats::place(cx.world, side, mark) {
                 Some(place) => place,
                 None => {
@@ -208,6 +228,8 @@ impl Animals {
             from,
             goal,
             loot,
+            butts,
+            shaky: None,
             count: 0,
             around: false,
             gone: false,
@@ -233,6 +255,8 @@ impl Animals {
             from: from.with_y(bees::HEIGHT),
             goal,
             loot: None,
+            butts: false,
+            shaky: None,
             count: 0,
             around: false,
             gone: false,
@@ -310,7 +334,9 @@ impl Gadget for Animals {
         let below = matches!(self.item, Item::Moles | Item::Goats);
         if let Some(pack) = self.out.as_mut().filter(|_| below) {
             let near = (pack.at - at).with_y(0.0).length() <= RUN_CLEAR;
-            if near && pack.doing == Doing::Working {
+            if near && pack.butts {
+                pack.shaky = Some(at);
+            } else if near && pack.doing == Doing::Working {
                 pack.set(Doing::GoingHome);
             }
         }
@@ -348,6 +374,16 @@ impl Gadget for Animals {
             Fate::Caught => pack.gone = true,
         }
         true
+    }
+
+    fn quit(&mut self) {
+        if let Some(pack) = self.out.as_mut().filter(|pack| pack.can_be_scared()) {
+            pack.set(Doing::Startled);
+        }
+    }
+
+    fn at_rest(&self) -> bool {
+        self.out.is_none()
     }
 
     fn hurry(&mut self) {

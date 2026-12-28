@@ -169,3 +169,27 @@ pub enum GiftMoment { Comes, Lands, Opens, Smashed, Picked(Help), ShelterEnds }
 - `wars_rival`: a wish to open the own parcel and one to smash the other one, and `Doing::GivingUp` for the white tea towel.
 
 Two people of the scripts in `duel` use the parcel by the same code as the neighbour.
+
+## 9. Contract of step 2
+
+What is not marked **[T]** in section 5 is a choice of the game designer, and can change after somebody has played.
+
+**When.** The move comes when the house of the neighbour has lost 35% for the first time. Planks can bring the damage back below that, and the move still comes. It never comes twice, not after a win or a loss, and not for the player.
+
+**Warning.** 6 seconds for the first four neighbours, 3 seconds for the others. The neighbour stands in plain sight and does nothing else in this time. A warning does not begin while they lie on the ground, open their parcel or hold a machine. It waits for them.
+
+**Delay.** Whoever is knocked over in the warning begins the whole warning again after they are up. This can happen twice at most, or a good player could stop each move with rocks alone.
+
+**Stop.** The answer in the table ends the move at once and for good, also in the warning. For "knock them over" this counts only once the move has begun, because before that a hit delays it. What has already been thrown still flies.
+
+**Strength.** A move that nobody stops takes 6 to 10 points of damage from an average house, measured with `duel`. It costs the neighbour no coins and leaves the waits of their tools alone. Everything that it throws or sends obeys the same rules as the tool itself, so every other defence works on it too.
+
+Measured in 80 scripted fights with the houses of PR 140: gnomes 8.6 points, slingshot 3.2, second catapult 6.4, cannon 7.5, laser 9.0, goats 6.3, plane and crane 8.1, the copy 3.0. The dogs break nothing and steal two or three things. The repairs win back 5.7 points. Goats, laser, plane and crane end early once they have broken enough (`Special::enough`), because one more wall can bring a whole house down.
+
+**The parts.**
+
+- `wars_tools::Special` names the ten moves. `Tools::special(owner)` tells the state: `Warns { left, of }` or `Runs { left }`. `Event::Special { owner, special, moment, at }` has the moments `Warns`, `Delayed`, `Starts`, `Stopped` and `Ends`.
+- `Tools` counts the time and does the work, so the page, the duel and the tests share it. It takes the damage from `Tools::tell_damage`, as the parcel does.
+- `wars_rival` decides nothing about when. It only plays the warning (`Doing::Warning`) and what a person does in the move.
+- The copy of the pest controller picks the tool of the player that has done the most damage to their house so far. It copies only what one of the other nine moves or a single use of that tool can do.
+- The page shows the warning in the place of the attacks, with the name of the move, the seconds and the way to stop it.

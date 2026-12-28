@@ -8,8 +8,8 @@ use wars_core::{Owner, Parcel};
 use wars_rival::Event as Did;
 use wars_sim::{Board, Burst, Furniture, Missile, MissileKind, STEP, Sim, Strike, Vector};
 use wars_tools::{
-    Aim, Flyer, Gift, Intent, Item, Kit, Load, Order, Person, Tool, Tools, Wall, Weapon, World,
-    Yard, aim::aim,
+    Aim, Flyer, Gift, Intent, Item, Kit, Load, Order, Person, Special, Tool, Tools, Wall, Weapon,
+    World, Yard, aim::aim,
 };
 
 const CATAPULT: Vector = Vector::new(-4.0, 0.0, 4.5);
@@ -757,9 +757,10 @@ fn clapping_on_the_beat_plays_a_tune() {
     assert_eq!(heard(Sound::CueTick).count(), 0);
 }
 
-/// You must know without a look whose parcel comes, and hear when the neighbour opens one.
+/// You must know without a look whose parcel comes, and hear when the neighbour opens one. The same
+/// for how close their special move is, and what became of it.
 #[test]
-fn a_parcel_says_whose_it_is_and_rustles_while_it_is_opened() {
+fn a_parcel_and_a_special_move_are_heard_from_afar() {
     let mut fight = Fight::new(0);
     fight.run(1.0);
     fight.tools.tell_damage([0.0, 0.3]);
@@ -779,6 +780,34 @@ fn a_parcel_says_whose_it_is_and_rustles_while_it_is_opened() {
     fight.run(0.3);
     assert!(!fight.voices.contains_key(&Sound::GiftRustles));
     assert_eq!(fight.count(&[Sound::GiftOpens], 0.0, 99.0), 1);
+
+    fight.people[1].intent = Intent::default();
+    fight
+        .tools
+        .set_special(Owner::Neighbour, Special::Gnomes, 3.0);
+    fight.tools.hasten_special(Owner::Neighbour);
+    let roll = |fight: &Fight| fight.voices.get(&Sound::SpecialRolls).copied();
+    fight.run(1.0);
+    let early = roll(&fight).expect("the drums roll");
+    fight.run(1.5);
+    let late = roll(&fight).expect("they still roll");
+    assert!(late.rate > early.rate && late.gain > early.gain);
+    // A hit makes it begin again, and a second one in the move ends it.
+    for _ in 0..2 {
+        fight.people[1].down = true;
+        fight.run(0.5);
+        assert!(roll(&fight).is_none());
+        fight.people[1].down = false;
+        fight.run(3.5);
+    }
+    let told = [
+        Sound::SpecialWarns,
+        Sound::SpecialDelayed,
+        Sound::SpecialStarts,
+        Sound::SpecialStopped,
+    ];
+    let told = told.map(|one| fight.count(&[one], 0.0, 99.0));
+    assert_eq!(told, [2, 1, 1, 1]);
 }
 
 /// The last seconds of a win: your tools are heard, and then nothing lasts.

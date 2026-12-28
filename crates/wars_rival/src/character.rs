@@ -4,7 +4,7 @@
 //! Strength, reload times and prices are not here, because the tools have them for both sides. Which
 //! tools a neighbour brings is in `wars_levels/data/neighbours.json`.
 
-use wars_tools::Item;
+use wars_tools::{Item, Special};
 
 /// One neighbour's habits. Times in seconds, distances in metres.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +70,10 @@ pub struct Character {
     pub fetches: bool,
     /// Has another weak point after so many seconds.
     pub moods: Option<f32>,
+
+    /// What they do once in a fight when their house is in a bad way, and for how many seconds they
+    /// warn of it. For [`wars_tools::Tools::set_special`]. The player has none.
+    pub special: Option<(Special, f32)>,
 }
 
 impl Character {
@@ -111,6 +115,7 @@ impl Character {
             forgets: 0.0,
             fetches: false,
             moods: None,
+            special: None,
         }
     }
 

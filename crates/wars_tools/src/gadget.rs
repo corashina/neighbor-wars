@@ -12,8 +12,8 @@ use glam::Vec3;
 use wars_core::Owner;
 
 use crate::{
-    Animal, Attack, Cannon, CloudKind, Cue, Event, Fate, Flyer, Goods, Item, Laser, Load, Moment,
-    Mover, Order, Paint, Person, Pile, Refusal, Shield, Solid, Threat, Tuning, Use, World,
+    Animal, Attack, Cannon, Catapult, CloudKind, Cue, Event, Fate, Flyer, Goods, Item, Laser, Load,
+    Moment, Mover, Order, Paint, Person, Pile, Refusal, Shield, Solid, Threat, Tuning, Use, World,
     animals::Animals,
     arms::first_met,
     auto::{Dice, Reach},
@@ -46,6 +46,20 @@ pub trait Gadget: Debug + Send + Sync {
 
     /// Ends its wait, so that it can be used at once. What it is doing now goes on as usual.
     fn hurry(&mut self) {}
+
+    /// It stops at once, because somebody has stopped the special move that brought it. What it has
+    /// thrown still flies.
+    fn quit(&mut self) {}
+
+    /// Whether nothing of it is out or under way, so that it can go once its special move is over.
+    fn at_rest(&self) -> bool {
+        true
+    }
+
+    /// The second catapult, for drawing. `body` is its machine.
+    fn catapult(&self, _body: &Body) -> Option<Catapult> {
+        None
+    }
 
     /// The other side has a leaf blower on. `in_wind` says whether a place is in its wind, which
     /// blows along `look`.

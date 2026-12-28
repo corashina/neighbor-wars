@@ -49,8 +49,10 @@ pub use renderer::{Frame, Level, Person, Place, Renderer, Site, Stats};
 pub use studio::Studio;
 pub use tools::{Animal, Catapult, Hands, Loot, Mark, Plane, Thing, in_net, in_pot};
 pub use wars_art::animals::{AnimalAction, AnimalKind, JUMP_SECONDS, STARTLED_SECONDS};
-pub use wars_art::characters::{Action, BEAT_SECONDS, Carried, Kind, Limp, held_at, measures};
-pub use wars_art::effects::Burst;
+pub use wars_art::characters::{
+    Action, BEAT_SECONDS, Carried, Kind, Limp, WARN_SECONDS, held_at, measures,
+};
+pub use wars_art::effects::{Burst, Sign};
 pub use wars_art::home::Home;
 pub use wars_art::soil::Soil;
 pub use wars_art::things::ThingKind;

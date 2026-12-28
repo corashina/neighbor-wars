@@ -745,11 +745,19 @@ void main() {
     } else if (kind == 14) {
         d = x - 0.5 * (1.0 - y * y) * (0.8 - 0.3 * y);
         c *= u_light * (0.85 + 0.2 * step(0.0, v_uv.x));
+    } else if (kind == 16) {
+        // The seed says how full it is. It fills up clockwise from the top.
+        float turn = atan(v_uv.x, y) / 6.2832;
+        d = r - 0.97 + (0.06 + 0.16 * v_kind.y) * abs(fract(turn * 11.0) * 2.0 - 1.0);
+        bool full = fract(turn) < v_kind.y;
+        float mark = min(max(abs(y - 0.13) - 0.37, x - 0.13 - 0.10 * y), length(v_uv - vec2(0.0, -0.43)) - 0.14);
+        vec3 inside = full ? c : vec3(0.96, 0.88, 0.70);
+        c = mix(vec3(0.02, 0.012, 0.03), inside, clamp(0.5 + min(mark, 0.68 - r) / px, 0.0, 1.0));
     } else {
         a *= max(exp(-r * r * 4.0) - 0.02, 0.0);
     }
     // What has a hard outline.
-    if (kind == 7 || kind == 10 || kind >= 12 && kind <= 14) a *= clamp(0.5 - d / px, 0.0, 1.0);
+    if (kind == 7 || kind == 10 || kind >= 12 && kind != 15) a *= clamp(0.5 - d / px, 0.0, 1.0);
     frag = vec4(sqrt(clamp(c, 0.0, 1.0)), a);
 }";
 

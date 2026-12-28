@@ -3,9 +3,16 @@
 //! Each has a favourite tool and a weak point that a player can find out and use. Section 7 of
 //! `docs/plan.md` has the list. `examples/duel.rs` measures how hard each one is.
 
+use wars_tools::Special;
+
 use crate::Character;
 
 type Who = fn() -> Character;
+
+/// Seconds of warning before the special move: of the first four, whom a new player meets, and of the
+/// others.
+const EARLY: f32 = 6.0;
+const LATE: f32 = 3.0;
 
 /// The people by the id of their house, in the order in which they are fought.
 const PEOPLE: [(&str, Who); 10] = [
@@ -50,6 +57,7 @@ impl Character {
             timing: (0.1, 0.25),
             alertness: 0.5,
             reaction: 0.6,
+            special: Some((Special::Gnomes, EARLY)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -76,6 +84,7 @@ impl Character {
             alertness: 0.7,
             reaction: 2.4,
             repair_pause: Some(18.0),
+            special: Some((Special::Slingshot, EARLY)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -121,6 +130,7 @@ impl Character {
             forgets: 0.0,
             fetches: false,
             moods: None,
+            special: Some((Special::Catapult, EARLY)),
         }
     }
 
@@ -151,6 +161,7 @@ impl Character {
             smashes: (0.6, 0.7),
             repair_pause: Some(10.0),
             call_pause: 35.0,
+            special: Some((Special::Dogs, EARLY)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -181,6 +192,7 @@ impl Character {
             breaks: Some((9, 6.0)),
             call_pause: 20.0,
             repair_pause: Some(6.0),
+            special: Some((Special::Cannon, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -211,6 +223,7 @@ impl Character {
             alertness: 0.75,
             reaction: 0.4,
             forgets: 0.7,
+            special: Some((Special::Repairs, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -242,6 +255,7 @@ impl Character {
             reaction: 0.45,
             stubborn: 14,
             machines_stare: 8,
+            special: Some((Special::Laser, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -276,6 +290,7 @@ impl Character {
             reaction: 0.4,
             nerves: 1,
             hide: 8.0,
+            special: Some((Special::Goats, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -308,6 +323,7 @@ impl Character {
             timing: (0.4, 0.3),
             alertness: 0.85,
             reaction: 0.3,
+            special: Some((Special::Calls, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()
@@ -344,6 +360,7 @@ impl Character {
             alertness: 0.9,
             reaction: 0.3,
             moods: Some(40.0),
+            special: Some((Special::Copy, LATE)),
             ..Self::pensioner()
         }
         .without_machine_love()

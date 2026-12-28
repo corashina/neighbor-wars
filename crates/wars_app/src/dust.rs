@@ -69,9 +69,12 @@ impl Dust {
             }
         }
         for event in used {
-            if let Used::Gift { moment, at, .. } = *event
-                && let Some((burst, up)) = blasts::gift(moment)
-            {
+            let shows = match *event {
+                Used::Gift { moment, at, .. } => blasts::gift(moment).map(|one| (one, at)),
+                Used::Special { moment, at, .. } => blasts::special(moment).map(|one| (one, at)),
+                _ => None,
+            };
+            if let Some(((burst, up), at)) = shows {
                 let at = at + Vector::Y * up;
                 self.waiting.push((burst, at.to_array(), UP));
             }

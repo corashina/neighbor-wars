@@ -23,6 +23,7 @@ pub(super) struct Triumph {
 impl Tools {
     /// Call it before each step, with the damage of both houses from 0 to 1, by [`Owner::index`].
     pub fn tell_damage(&mut self, damage: [f32; 2]) {
+        self.learn(damage);
         self.damage = damage;
     }
 
@@ -68,6 +69,7 @@ impl Tools {
             again: 0.0,
         });
         self.attacks.close();
+        self.close_specials();
         self.aids.iter_mut().for_each(super::Aid::close);
         for who in Who::ALL.into_iter().filter(|who| who.side() != owner) {
             self.let_go(who);
@@ -171,7 +173,8 @@ impl Tools {
     /// Makes the machines of this side whole and full, switches them on and ends their waits.
     /// `all` ends the waits of all other tools too.
     fn freshen(&mut self, owner: Owner, all: bool) {
-        for slot in self.slots.iter_mut().filter(|slot| slot.owner == owner) {
+        let own = |slot: &&mut super::Slot| slot.owner == owner && slot.act.is_none();
+        for slot in self.slots.iter_mut().filter(own) {
             let machine = slot.item.way() == Way::Machine;
             if machine || all {
                 slot.gadget.hurry();

@@ -123,13 +123,14 @@ The dog cannot fight. It has fewer moves.
 | `Operate` | cranks the catapult |
 | `Repair` | hammers at a wall |
 | `Hide`, `Gloat` | crouches with both hands over the head; dances after a good hit |
+| `Warn` | before a special move: crouches and rubs both hands, then swings an arm round with the other fist on the hip. The move begins at `WARN_SECONDS`, so a shorter warning starts later in it |
 | `GiveUp` | waves a white tea towel on a wooden spoon slowly from side to side, the other hand up; the towel comes by itself |
 | `Carry` | holds the net, the rug, its cord, the folded cardboard or barbecue, the remote control, or the speaker on a shoulder, also on the run; `held_at` says where it is |
 | `Dance` | hips to one side and an arm up on every beat, 100 beats a minute (`BEAT_SECONDS`); second 0 is a beat |
 | `Fall` | topples over and gets up again, 3 s in all |
 
 - A change of action takes 0.15 s. The renderer does this by itself.
-- The rock, phone and hammer come by themselves too. They are larger than yours, because a neighbour has huge fists.
+- The rock, phone and hammer come by themselves too. `Person::throws` puts something else in place of the rock. They are larger than yours, because a neighbour has huge fists.
 - A new move goes into `characters/fight.rs`. Take all places from the measurements of the `Rig`, so that it fits other bodies. `clear`, `belly` and `back` keep hands out of hats and bellies, and people on top of the lawn when they lie.
 - How somebody walks and stands is a `Manner` in `characters/motion.rs`.
 - To see them, open the scenes "Neighbour", "Everybody" and "Your family" of the viewer.
@@ -229,7 +230,8 @@ Only PCs with time to spare draw them, so nothing that the player needs may be o
 - `wars_app/src/blasts.rs` has one table entry for each thing that goes off and for each cloud that lingers. Each has a shape in colours of its own, so that it can be told apart from 12 to 20 m away.
 - An entry is a list of `Spray`s: a `Shape`, colours, sizes and speeds. A new `Shape` needs a branch in `SPRITE_FRAGMENT`.
 - Use few large puffs. A blast has up to 28 sprites, and one that comes in eights up to 12.
-- `gift` in the same file has the moments of a parcel, and `BOUNCE` is what hits a house under shelter.
+- `effects::Sign` stands over whoever warns of a special move. It must read from 20 m: dark spikes around a pale disc that fills like a clock, all of it growing. It is one more sprite, so it costs no draw call, and it shines by itself at night. It never flashes. With "Less flashing" it does not tremble either. Green means repairs, which harm nobody.
+- `special` in the same file has the end of that sign. `gift` has the moments of a parcel, and `BOUNCE` is what hits a house under shelter.
 - At most one flash in 0.4 s, however much goes off. "Less flashing" leaves all of them out, so nothing may depend on a flash.
 - Fire is orange, then soot. It harms houses and nobody else.
 

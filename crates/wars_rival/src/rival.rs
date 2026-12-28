@@ -424,6 +424,9 @@ impl Rival {
             return self.intent();
         }
 
+        if let Some(intent) = self.special(scene) {
+            return intent;
+        }
         if let Some(intent) = self.dance(scene, world) {
             return intent;
         }
@@ -535,6 +538,27 @@ impl Rival {
         if let Some((foe, _)) = self.seen_foe {
             self.turn_to(foe);
         }
+    }
+
+    /// They have a button down or their hands in the parcel, and end that first.
+    pub(crate) fn is_bound(&self) -> bool {
+        let opens = |task: Task| task.wish == Wish::OpenGift && task.acting.is_some();
+        self.task
+            .is_some_and(|task| task.holds_button() || opens(task))
+    }
+
+    /// Drops everything for something more important.
+    pub(crate) fn forget_all(&mut self) {
+        (self.task, self.dodging) = (None, None);
+        self.think_at = self.time();
+    }
+
+    pub(crate) fn take_task(&mut self) -> Option<Task> {
+        self.task.take()
+    }
+
+    pub(crate) fn put_task(&mut self, task: Task) {
+        self.task = Some(task);
     }
 
     /// Stops what they do, but a shot that has begun leaves first.
@@ -1231,7 +1255,12 @@ impl Rival {
     }
 
     /// Goes on with a task for one step. Returns false when it is over.
-    fn carry_out(&mut self, task: &mut Task, scene: &Scene, intent: &mut Intent) -> bool {
+    pub(crate) fn carry_out(
+        &mut self,
+        task: &mut Task,
+        scene: &Scene,
+        intent: &mut Intent,
+    ) -> bool {
         let now = self.time();
         let Some(arrived) = task.acting else {
             let hurries = matches!(
