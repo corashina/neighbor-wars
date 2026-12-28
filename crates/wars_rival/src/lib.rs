@@ -24,7 +24,7 @@ mod scene;
 mod special;
 mod support;
 
-pub use character::Character;
+pub use character::{Character, SLOWER_TOOLS};
 pub use nav::NavGrid;
 pub use orders::Command;
 pub use rival::{Rival, View};

@@ -515,8 +515,7 @@ impl Rival {
             self.task = Some(task);
         } else {
             self.last_wish = Some(task.wish);
-            let (calm, angry) = self.who.rest;
-            let mut rest = calm + (angry - calm) * losing(scene);
+            let mut rest = self.rest(scene);
             rest *= match task.wish {
                 wish if self.helps() => rest_after(wish),
                 Wish::RockAtHouse | Wish::RockAtFoe | Wish::SmashGift | Wish::ScareAnimals => 0.5,
@@ -529,6 +528,17 @@ impl Rival {
             self.think_at = now + rest * (0.7 + 0.6 * self.rng.unit());
         }
         intent
+    }
+
+    /// The usual pause between two activities, as the fight stands now.
+    fn rest(&self, scene: &Scene) -> f32 {
+        let (calm, angry) = self.who.rest;
+        calm + (angry - calm) * losing(scene) + calm * self.who.eases * winning(scene)
+    }
+
+    /// The same between two calls. Whoever is behind phones sooner, by the same share.
+    fn call_pause(&self, scene: &Scene) -> f32 {
+        self.who.call_pause * self.rest(scene) / self.who.rest.0
     }
 
     pub(crate) fn intent(&self) -> Intent {
@@ -1485,7 +1495,7 @@ impl Rival {
                 shot.pressed = Some(self.steps);
                 self.attacks += 1;
                 if weapon == Weapon::Phone && !sends {
-                    self.next_call = now + self.who.call_pause;
+                    self.next_call = now + self.call_pause(scene);
                 }
                 if let Some(rare) = item.filter(|item| pause(*item) > 0.0) {
                     self.rests.retain(|(other, _)| *other != rare);
@@ -1589,6 +1599,11 @@ impl Rival {
 /// How far the neighbour is behind, from 0 to 1.
 fn losing(scene: &Scene) -> f32 {
     ((scene.damage - scene.foe_damage) / 0.3).clamp(0.0, 1.0)
+}
+
+/// How far they are ahead, in the same way.
+fn winning(scene: &Scene) -> f32 {
+    ((scene.foe_damage - scene.damage) / 0.3).clamp(0.0, 1.0)
 }
 
 /// Whether nothing blocks the view between two points.

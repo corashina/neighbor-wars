@@ -90,16 +90,35 @@ fn slider(parent: &Element, slider: Slider, content: &Content, controls: &mut Co
 
 fn toggle(parent: &Element, toggle: Toggle, content: &Content, controls: &mut Controls) -> Drawn {
     let on = content.settings.toggle(toggle);
+    switch(
+        parent,
+        text::toggle(toggle),
+        on,
+        Command::Flip(toggle),
+        controls,
+    )?;
+    Ok(())
+}
+
+/// Something that is on or off, in words and as a small switch.
+pub(super) fn switch(
+    parent: &Element,
+    label: &str,
+    on: bool,
+    command: Command,
+    controls: &mut Controls,
+) -> Result<Element, JsValue> {
     let row = add(parent, "button", "setting toggle")?;
     row.set_attribute("type", "button")?;
     row.set_attribute("role", "switch")?;
     row.set_attribute("aria-checked", if on { "true" } else { "false" })?;
-    add_text(&row, "span", "", text::toggle(toggle))?;
+    add_text(&row, "span", "", label)?;
     let knob = add(&row, "span", "switch")?;
     add(&knob, "i", "")?;
     let word = if on { heading::ON } else { heading::OFF };
     add_text(&row, "span", "word", word)?;
-    controls.attach(&row, Control::Press(Command::Flip(toggle)))
+    controls.attach(&row, Control::Press(command))?;
+    Ok(row)
 }
 
 fn key(parent: &Element, action: GameAction, content: &Content, controls: &mut Controls) -> Drawn {

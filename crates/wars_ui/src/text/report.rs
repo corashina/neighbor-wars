@@ -51,7 +51,11 @@ pub fn report(
 }
 
 fn fight(one: &Fought) -> String {
-    let free = if one.free { " (free play)" } else { "" };
+    let free = match one {
+        Fought { free: true, .. } => " (free play)",
+        Fought { slower: true, .. } => " (slower)",
+        _ => "",
+    };
     let end = match one.end {
         End::None => "still fighting",
         End::Won => "won",

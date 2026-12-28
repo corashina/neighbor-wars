@@ -1,6 +1,6 @@
 # Closer and more exciting fights
 
-Status: Tomasz agreed to all of it on 27 December 2026. Step 1 is being built.
+Status: Tomasz agreed to all of it on 27 December 2026. Steps 1 to 3 are in the game.
 
 Marks, as in [docs/plan.md](../../plan.md):
 - **[T]** Tomasz decided or agreed to it.
@@ -228,3 +228,23 @@ The same rule holds for both sides, and for the machines and calls of a special 
 - `window.loseRoom(yours, kind)` lets a side feel a loss while the room still stands, for pictures. `kind` is the place in `RoomKind::ALL`.
 
 Measured in 80 scripted fights: the player lost the kitchen in 1, the living room in 0, the bathroom in 17 and the bedroom in 23. The neighbours lost them in 8, 10, 28 and 48. Kitchen and living room are mostly on the ground floor and seldom fall before the fight is decided.
+
+## 11. Contract of step 4
+
+What is not marked **[T]** in section 7 is a choice of the game designer.
+
+**How the later neighbours get close.** Neighbours five to ten hurry when they are behind, and take it easy when they are ahead (`Character::rest` and `Character::eases`). Both begin at any lead and are full at 30 points. Calls follow the same rule. They play by the player's rules in every other way: their aim, tools, waits and coins do not change. The first four never take it easy, because they seldom lead.
+
+**What they bring now.**
+
+| Neighbour | Changed | Why |
+|---|---|---|
+| Walter | Gnomes and a lawnmower instead of the hose | He spent all his coins on the water truck, which breaks little |
+| Valentine | Fireworks and a laser instead of the magnet and the trampoline | Never throws rocks, so machines have to do the damage |
+| Ron | A magnet instead of the laser | He won three of four fights |
+
+`toughness` counts for both houses. It sets how long a fight is and hardly who wins it.
+
+**The offer.** `HouseRecord::lost_in_a_row` counts the fights that were lost against one neighbour since the last win there. From two on, the result and the screen before the next fight show a switch. It is off until the player turns it on, and the next win takes it away. A fight that the player leaves does not count. A slower neighbour walks, runs, reacts and rests at a slower pace (`Character::slower`), and their tools need a quarter more time (`SLOWER_TOOLS`).
+
+**Prizes.** They stay. Ten wins pay 13,900 coins with what is left of the damage, and everything in the shop costs 26,600. The bonus for more than 70% is small now, because the prize is fixed at the moment of the win.

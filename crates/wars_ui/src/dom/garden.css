@@ -103,6 +103,10 @@
 .wars-ui .switch i { display: block; width: 1.1em; height: 1.1em; background: #fff; border-radius: .2em; transition: transform .12s ease-out; }
 .wars-ui [aria-checked=true] .switch { background: #3d8f3a; }
 .wars-ui [aria-checked=true] .switch i { transform: translateX(1.4em); }
+/* The offer of a slower neighbour, after a lost fight and before the next one */
+.wars-ui .offer { display: flex; flex-wrap: wrap; align-items: center; gap: .2em 1.6em; }
+.wars-ui .offer .setting { grid-template-columns: auto auto 2em; width: auto; margin-left: -.5em; font-size: 1.15em; font-weight: 600; }
+.wars-ui .offer .word { text-align: left; }
 .wars-ui input[type=range] { font: inherit; appearance: none; -webkit-appearance: none; width: 100%; height: 1.7em; margin: 0; background: none; cursor: pointer; }
 .wars-ui input[type=range]::-webkit-slider-runnable-track { height: .45em; background: #c9b48e; border-radius: .2em; }
 .wars-ui input[type=range]::-moz-range-track { height: .45em; background: #c9b48e; border-radius: .2em; }

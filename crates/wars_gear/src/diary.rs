@@ -41,6 +41,8 @@ pub struct Fought {
     pub house: String,
     /// It was in free play.
     pub free: bool,
+    /// The player had asked for a slower neighbour.
+    pub slower: bool,
     /// How long it took without the pauses.
     pub seconds: u32,
     /// How it ended.

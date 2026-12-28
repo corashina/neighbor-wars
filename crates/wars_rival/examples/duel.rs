@@ -8,7 +8,7 @@
 //! a hit delayed it, how often it was stopped, and what it did on average when nobody stopped it.
 //! One more line says how often each side lost each of the four rooms that matter.
 //! For one house, the special move is also compared with the same fights without it.
-//! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
+//! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended | slower] [toughness]
 //!
 //! The person who lives in the house plays it, with the tools that they bring. The player lives in
 //! the brick cottage and has what the prizes of all fights before this one can pay for. With `here`
@@ -16,14 +16,15 @@
 //! `family` the player buys their family as soon as they can, and gives orders in the fight, or with
 //! `grandpa` or `son` only that one. `with:catapult,gnomes` gives the player exactly these tools.
 //! `+trampoline,paint_balloon` gives both sides these tools too. With `defended` the neighbour never
-//! attacks, but has ten tools to defend and support, and blocks at the perfect moment. A number at
-//! the end takes the place of the toughness in the file of the house, to try one out.
+//! attacks, but has ten tools to defend and support, and blocks at the perfect moment. With `slower`
+//! the player has accepted the offer of a slower neighbour. A number at the end takes the place of the
+//! toughness in the file of the house, to try one out.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use wars_core::{Owner, Parcel, Relative, RoomKind, Who};
 use wars_levels::{Campaign, House, Improvement, PartKind, Plot};
-use wars_rival::{Character, Command, Foe, Rival, Scene, Yard};
+use wars_rival::{Character, Command, Foe, Rival, SLOWER_TOOLS, Scene, Yard};
 use wars_sim::{Burst, Event as Seen, Missile, MissileKind, RoomStatus, Sim, Strike, Whirl};
 use wars_tools::{
     BurstKind, Event, Flyer, GiftMoment, Help, Item, Job, JobKind, Kit, Load, Moment, Order, STEP,
@@ -1135,6 +1136,14 @@ fn measure(
             timing: (1.0, 0.0),
             ..them
         };
+    }
+    if how == Some("slower") {
+        let tuning = Tuning {
+            wait: SLOWER_TOOLS,
+            ..Tuning::default()
+        };
+        kits[1] = Kit::tuned(kits[1].items().map(|item| (item, tuning)));
+        them = them.slower();
     }
     let family = &family;
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);

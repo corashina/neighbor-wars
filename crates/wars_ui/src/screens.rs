@@ -132,6 +132,9 @@ pub enum UiAction {
     Buy(String),
     /// Take the tool with this id along, or leave it at home, and call `Ui::show_progress`.
     Pack(String),
+    /// Make the neighbour of the house with this id slower, or as fast as before, and call
+    /// `Ui::show_progress`.
+    SlowDown(String, bool),
     /// Put the sky of the house with this id over every fight of free play, or leave each house its
     /// own, and call `Ui::show_free_play`.
     ChooseSky(Option<String>),
@@ -174,6 +177,8 @@ pub enum Command {
     Start(String),
     Buy(String),
     Pack(String),
+    /// Make the neighbour of the house with this id slower, or as fast as before.
+    SlowDown(String, bool),
     ChooseSky(Option<String>),
     ChoosePlace(Option<String>),
     /// Open a question.
@@ -370,6 +375,7 @@ impl Screens {
                 self.looks_at = Some(id.clone());
                 return Some(UiAction::Buy(id));
             }
+            Command::SlowDown(id, slower) => return Some(UiAction::SlowDown(id, slower)),
             Command::Pack(id) => {
                 self.looks_at = Some(id.clone());
                 return Some(UiAction::Pack(id));
@@ -514,6 +520,8 @@ pub struct HouseCard {
     pub favourite: Option<(String, String)>,
     /// Id of a tool that the player gets for this fight only.
     pub lent: Option<String>,
+    /// Whether they are slower in the next fight. `None` as long as the game offers no such thing.
+    pub slower: Option<bool>,
     /// Coins for beating them now.
     pub prize: u32,
     /// Whether it can't be played yet.

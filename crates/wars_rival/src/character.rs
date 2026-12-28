@@ -14,6 +14,9 @@ pub struct Character {
     /// Pause between two activities when things go well, and when the neighbour is losing. Half as
     /// long after a rock.
     pub rest: (f32, f32),
+    /// How much longer than usual they rest while they are far ahead: 1 is twice as long. This gives
+    /// a player who is behind the time to come back.
+    pub eases: f32,
     /// How far the first shot at a spot can miss.
     pub spread: f32,
     /// Share of the miss that is left with each further shot at the same spot.
@@ -76,12 +79,30 @@ pub struct Character {
     pub special: Option<(Special, f32)>,
 }
 
+/// Share of the usual time that the tools of a slower neighbour need. See [`Character::slower`].
+pub const SLOWER_TOOLS: f32 = 1.25;
+
 impl Character {
     /// How much they like a tool, up to 1.
     #[must_use]
     pub fn likes(&self, item: Item) -> f32 {
         let found = self.likes.iter().find(|one| one.0 == item.id());
         found.map_or(0.0, |one| one.1)
+    }
+
+    /// The same person, a little slower at everything, for a player who has lost to them twice in a
+    /// row. Their tools need [`SLOWER_TOOLS`] of the usual time too.
+    #[must_use]
+    pub fn slower(self) -> Self {
+        Self {
+            walk: self.walk * 0.85,
+            run: self.run * 0.85,
+            rest: (self.rest.0 * 1.4, self.rest.1 * 1.4),
+            call_pause: self.call_pause * 1.4,
+            repair_pause: self.repair_pause.map(|pause| pause * 1.4),
+            reaction: self.reaction * 1.4,
+            ..self
+        }
     }
 
     /// Stands in for a player who has understood the game, to test fights.
@@ -91,6 +112,7 @@ impl Character {
             walk: 3.0,
             run: 4.2,
             rest: (1.2, 0.9),
+            eases: 0.0,
             spread: 1.8,
             learning: 0.6,
             shows_rocks: None,

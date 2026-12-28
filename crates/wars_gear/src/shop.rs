@@ -469,6 +469,7 @@ mod tests {
         let won = HouseRecord {
             completed: true,
             best_collapse_percent: 70,
+            ..HouseRecord::default()
         };
         Progress {
             money,
