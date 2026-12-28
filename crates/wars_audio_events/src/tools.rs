@@ -153,6 +153,13 @@ impl Sky {
             | Event::Blocked { .. }
             | Event::Combo { .. }
             | Event::Sold { .. } => {}
+            Event::Special {
+                owner, moment, at, ..
+            } => {
+                if let Some(event) = used::special(tools, owner, moment, at) {
+                    tell(event);
+                }
+            }
             Event::Gift { owner, moment, at } => tell(used::gift(owner, moment, at)),
             // The balloon itself has burst already. This says what it has hit.
             Event::Painted { who, at, .. } => {

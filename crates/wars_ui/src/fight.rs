@@ -5,7 +5,7 @@
 //! see, so the page is only touched when something visible changed.
 
 use wars_core::Owner;
-use wars_tools::{Cooking, Item};
+use wars_tools::{Answer, Cooking, Item, Special, SpecialMove, SpecialState};
 pub use wars_tools::{Cue, Help, Supply, Tool};
 
 use crate::controls::GameAction;
@@ -183,6 +183,37 @@ pub struct Threat {
     pub on_you: bool,
     /// Seconds until it hits.
     pub seconds: f32,
+    /// It belongs to the neighbour's special move.
+    pub special: bool,
+}
+
+/// The special move of the neighbour, from its warning until it is over.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpecialView {
+    /// What the rules say about it.
+    pub what: SpecialMove,
+    /// Whether the player has the tool that stops it, if it takes one.
+    pub has_answer: bool,
+    /// The neighbour or their machine, seen from the player. `None` if the player has to look at
+    /// what is on its way instead.
+    pub way: Option<Way>,
+}
+
+/// The tool that does the work of a special move. `None` for repairs.
+pub fn special_item(what: &SpecialMove) -> Option<Item> {
+    let item = match what.shows() {
+        Special::Gnomes => Item::Gnomes,
+        Special::Slingshot => Item::Slingshot,
+        Special::Catapult => Item::Catapult,
+        Special::Dogs => Item::Dog,
+        Special::Cannon => Item::Cannon,
+        Special::Laser => Item::Laser,
+        Special::Goats => Item::Goats,
+        Special::Calls => Item::Plane,
+        Special::Copy => return what.copies,
+        Special::Repairs => return None,
+    };
+    Some(item)
 }
 
 /// Something that the player did well, and what it paid. For [`Ui::praise`](crate::dom::Ui).
@@ -193,6 +224,20 @@ pub enum Praise {
     Block { coins: u32 },
     /// So many tools have hit the same place, one soon after the other.
     Combo { tools: u32, coins: u32 },
+    /// The special move of the neighbour has to begin again.
+    Delayed,
+    /// The special move of the neighbour is over for good.
+    Stopped,
+}
+
+impl Praise {
+    /// What it paid, if it was about coins.
+    pub fn coins(self) -> Option<u32> {
+        match self {
+            Self::Block { coins } | Self::Combo { coins, .. } => Some(coins),
+            Self::Delayed | Self::Stopped => None,
+        }
+    }
 }
 
 /// Why nothing happened. For [`Ui::refuse`](crate::dom::Ui).
@@ -275,6 +320,8 @@ pub struct FightView<'a> {
     pub prompt: Option<(Prompt, f32)>,
     /// The attacks on the player's side, the most urgent one first.
     pub threats: [Option<Threat>; MAX_THREATS],
+    /// The special move of the neighbour. It goes before every attack.
+    pub special: Option<SpecialView>,
     /// Who has come along, and what they do.
     pub family: FamilyView,
     /// Seconds until the player is up again, or 0.
@@ -308,6 +355,7 @@ impl Default for FightView<'_> {
             aim: Aim::Look,
             prompt: None,
             threats: [None; MAX_THREATS],
+            special: None,
             family: FamilyView::default(),
             down_s: 0.0,
             cue: None,
@@ -520,6 +568,67 @@ pub struct ThreatValues {
     pub degrees: i16,
     pub on_you: bool,
     pub seconds: u8,
+    pub special: bool,
+}
+
+/// How the player can end a special move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// Knock the neighbour over, once it has begun.
+    KnockOver,
+    /// Throw things at what they use.
+    Hit,
+    /// Use this tool.
+    Use(Item),
+    /// This tool would do it, but the player does not have it.
+    Lacks(Item),
+}
+
+/// A [`SpecialView`] rounded to what the player can see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialValues {
+    /// The move of this neighbour.
+    pub special: Special,
+    /// The tool that [`Special::Copy`] has chosen.
+    pub copies: Option<Item>,
+    /// The tool that does the work.
+    pub item: Option<Item>,
+    /// What to do about it.
+    pub stop: Stop,
+    /// Where the arrow points.
+    pub degrees: Option<i16>,
+    /// Whole seconds until it begins. `None` while it goes on.
+    pub seconds: Option<u8>,
+}
+
+impl SpecialValues {
+    /// `None` once it goes on and the player has nothing to stop it with. Then each attack of it says
+    /// what helps.
+    fn new(view: &SpecialView) -> Option<Self> {
+        let what = &view.what;
+        let seconds = match what.state {
+            SpecialState::Warns { left, .. } => Some(whole_seconds(left)),
+            SpecialState::Runs { .. } => None,
+        };
+        // Whoever breaks the machine stops it too.
+        let machine = matches!(what.shows(), Special::Cannon | Special::Laser);
+        let stop = match what.answer() {
+            Answer::KnockOver => Stop::KnockOver,
+            Answer::Hit => Stop::Hit,
+            Answer::Use(item) if view.has_answer => Stop::Use(item),
+            Answer::Use(item) if seconds.is_some() => Stop::Lacks(item),
+            Answer::Use(_) if machine => Stop::Hit,
+            Answer::Use(_) => return None,
+        };
+        Some(Self {
+            special: what.special,
+            copies: what.copies,
+            item: special_item(what),
+            stop,
+            degrees: view.way.map(|way| way.degrees),
+            seconds,
+        })
+    }
 }
 
 /// A [`FightView`] rounded to what the player can see.
@@ -537,6 +646,7 @@ pub struct FightValues {
     /// Holds the part that is done, 0 to [`STEPS`].
     pub prompt: Option<(Prompt, u8)>,
     pub threats: [Option<ThreatValues>; MAX_THREATS],
+    pub special: Option<SpecialValues>,
     pub family: FamilyView,
     pub line: Option<Line>,
     pub cue: Option<CueValue>,
@@ -604,8 +714,13 @@ impl FightValues {
                         degrees: threat.way.degrees,
                         on_you: threat.on_you,
                         seconds: whole_seconds(threat.seconds),
+                        special: threat.special,
                     })
             }),
+            special: view
+                .special
+                .filter(|_| view.triumph_s.is_none())
+                .and_then(|special| SpecialValues::new(&special)),
             // On the ground the player asks for nothing, and nobody listens who is busy.
             family: FamilyView {
                 order: view
@@ -716,7 +831,7 @@ mod tests {
     }
 
     #[test]
-    fn line_shows_only_what_matters_most() {
+    fn only_what_matters_most_shows() {
         let tools = [ToolView {
             in_use: true,
             price: 60,
@@ -744,6 +859,29 @@ mod tests {
             ..view
         };
         assert_eq!(line(down, broken), Some(Line::Down(2)));
+
+        // What nobody can stop any more is no news, unless its machine can break.
+        let stop = |special, state, has_answer| {
+            let what = SpecialMove {
+                owner: Owner::Neighbour,
+                special,
+                copies: None,
+                state,
+                target: None,
+            };
+            let special = SpecialView {
+                what,
+                has_answer,
+                way: None,
+            };
+            SpecialValues::new(&special).map(|values| values.stop)
+        };
+        let warns = SpecialState::Warns { left: 2.0, of: 3.0 };
+        let runs = SpecialState::Runs { left: 9.0 };
+        let lacks = Stop::Lacks(Item::Hose);
+        assert_eq!(stop(Special::Goats, warns, false), Some(lacks));
+        assert_eq!(stop(Special::Goats, runs, false), None);
+        assert_eq!(stop(Special::Laser, runs, false), Some(Stop::Hit));
     }
 
     #[test]

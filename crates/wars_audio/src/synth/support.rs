@@ -281,7 +281,7 @@ fn bass(b: &mut [f32], at: f32, length: f32, hz: f32, gain: f32) {
 }
 
 /// Many hands clap at almost the same time.
-fn clap(b: &mut [f32], rng: &mut Rng, gain: f32) {
+pub(super) fn clap(b: &mut [f32], rng: &mut Rng, gain: f32) {
     for (at, decay, level) in [(0.0, 0.012, 1.0), (0.011, 0.012, 0.8), (0.023, 0.13, 1.0)] {
         let palms = Biquad::band_pass(1500.0, 0.9);
         puff(b, rng, at, palms, 0.0005, decay, 1.6 * level * gain);

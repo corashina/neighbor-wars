@@ -179,6 +179,7 @@ impl Tumble {
             seconds: 0.0,
             position: sim.person().feet.to_array(),
             yaw: 0.0,
+            throws: None,
             limp: Some(limp),
         })
     }

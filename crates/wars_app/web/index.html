@@ -23,7 +23,7 @@
     <div id="ui"></div>
     <p id="problem" role="alert" hidden></p>
     <script type="module">
-      import init, { bring_parcel, game_state } from "./wars_app.js";
+      import init, { bring_parcel, bring_special, game_state } from "./wars_app.js";
 
       function show(message) {
         const problem = document.getElementById("problem");
@@ -40,6 +40,8 @@
       window.gameState = () => JSON.parse(game_state());
       // For tests and pictures: true sends the player a parcel, false the neighbour.
       window.bringParcel = bring_parcel;
+      // The neighbour begins their special move as soon as they have their hands free.
+      window.bringSpecial = bring_special;
       init().catch((error) => {
         console.error(error);
         show(`The game could not start. ${error?.message ?? error}`);

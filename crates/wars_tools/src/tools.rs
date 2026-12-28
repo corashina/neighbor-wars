@@ -20,13 +20,16 @@ use crate::{
     over,
     repair::{Progress, Work},
     scramble,
+    special::{Act, Plan},
     supply::Stock,
 };
 
 mod aid;
 mod carry;
+mod special;
 
 use aid::Triumph;
+use special::Hurt;
 
 /// How far away a place can be marked for the plane, in metres.
 const MARK_REACH: f32 = 60.0;
@@ -182,6 +185,8 @@ struct Slot {
     pulled: Option<Vec3>,
     /// Who uses it now.
     used: Option<Who>,
+    /// It is here only for a special move, and nobody has it in the hand.
+    act: Option<Act>,
 }
 
 /// What one person is doing.
@@ -242,7 +247,7 @@ impl Slot {
 
     /// The repair that a broken machine needs.
     fn job(&self, id: u32) -> Option<Job> {
-        let body = self.body.as_ref()?;
+        let body = self.body.as_ref().filter(|_| self.act.is_none())?;
         body.broken().then(|| Job {
             id,
             owner: self.owner,
@@ -320,6 +325,12 @@ pub struct Tools {
     damage: [f32; 2],
     /// The parcel of each side, by [`Owner::index`].
     aids: [Aid; 2],
+    /// The special move of each side, by [`Owner::index`].
+    plans: [Option<Plan>; 2],
+    /// The planes of these moves. Nobody has to wait with a usual call because of them.
+    extra_planes: [Option<Plane>; 2],
+    /// What hurt the house of each side.
+    hurt: [Hurt; 2],
     /// Somebody has won.
     triumph: Option<Triumph>,
     jobs: Vec<Job>,
@@ -359,6 +370,7 @@ impl Tools {
                     body: at.map(|at| Body::new(item, owner, at, tuning)),
                     pulled: None,
                     used: None,
+                    act: None,
                 })
             })
         });
@@ -385,6 +397,9 @@ impl Tools {
             sold: [0; 2],
             damage: [0.0; 2],
             aids: [Aid::default(); 2],
+            plans: [None; 2],
+            extra_planes: [None; 2],
+            hurt: Default::default(),
             triumph: None,
             kits,
             yards,
@@ -434,6 +449,7 @@ impl Tools {
         self.combos.step();
         self.attacks.follow(&world.flying(), world);
         self.step_aids(&crew);
+        self.step_specials(&crew, world);
         self.splash(&crew, world);
         self.jobs.clear();
         self.jobs.extend_from_slice(jobs);
@@ -494,6 +510,7 @@ impl Tools {
         for left in self.no_pile.iter_mut().chain(&mut self.fed) {
             *left = (*left - STEP).max(0.0);
         }
+        self.hear_answers();
     }
 
     /// Paint reaches the eyes of a person, or a house. Then it lasts for a while.
@@ -618,9 +635,11 @@ impl Tools {
         };
         let load = self.attacks.load(id);
         let shield = slot.item.way() == Way::Shield && load.is_some_and(|load| !load.ploughs());
-        let holds = shield || slot.item == Item::CardboardHouse;
+        let (owner, item) = (slot.owner, slot.item);
+        self.hear_shield(owner, item, load);
+        let holds = shield || item == Item::CardboardHouse;
         if holds {
-            self.stopped(slot.owner, id, false);
+            self.stopped(owner, id, false);
         }
     }
 
@@ -765,6 +784,9 @@ impl Tools {
     }
 
     fn run(&mut self, index: usize, crew: &[(Who, &Person)], world: &impl World, around: &Around) {
+        if self.slots[index].act.is_some_and(|act| !act.goes) {
+            return;
+        }
         let user = self.user_of(index, crew);
         let clouded = self.clouded(index);
         let mut tuning = self.slots[index].tuning;
@@ -777,17 +799,23 @@ impl Tools {
             slot.gadget.let_go();
         }
         slot.used = user;
-        let used = user.is_some();
-        let user = user.unwrap_or(owner.into());
-        let person = crew[user.index()].1;
+        let presses = |who: Who| {
+            let fire = crew[who.index()].1.intent.fire;
+            [true, fire, fire && !self.hands[who.index()].fired]
+        };
+        let person = crew[user.unwrap_or(owner.into()).index()].1;
+        let (borrowed, [used, fire, pressed]) = match &slot.act {
+            Some(act) => special::used(act, slot.item, person),
+            None => (*person, user.map_or([false; 3], presses)),
+        };
         let input = Input {
-            person,
+            person: &borrowed,
             foe: crew[owner.other().index()].1,
             hidden: self.hands[owner.other().index()].hidden,
             loot: &self.loot,
             used,
-            fire: used && person.intent.fire,
-            pressed: used && person.intent.fire && !self.hands[user.index()].fired,
+            fire,
+            pressed,
         };
         let mut cx = Context {
             owner,
@@ -815,9 +843,13 @@ impl Tools {
             events: &mut self.events,
             effects: &mut self.effects,
         };
-        let before = cx.orders.len();
+        let (before, happened) = (cx.orders.len(), cx.events.len());
         slot.gadget.step(&input, &mut cx);
         let item = slot.item;
+        self.blame_tool(owner, item, before);
+        if self.slots[index].act.is_some() {
+            return self.finish_act(index, before, happened);
+        }
         if self.triumph.is_none() {
             for order in &self.orders[before..] {
                 self.events.extend(self.combos.works(owner, item, order));
@@ -844,7 +876,11 @@ impl Tools {
                 Some(item) => item == slot.item,
                 None => slot.body.is_none() && person.intent.tool == Tool::Item(slot.item),
             };
-            who.side() == slot.owner && chosen && !person.down && !hands.busy()
+            slot.act.is_none()
+                && who.side() == slot.owner
+                && chosen
+                && !person.down
+                && !hands.busy()
         };
         let turn = |one: &&(Who, &Person)| match one.1.intent.fire {
             true if slot.used == Some(one.0) => 0,
@@ -1056,7 +1092,9 @@ impl Tools {
             // A stone goes to the catapult, if there is one.
             let stays =
                 load == Load::Stone && self.stocks[slot.owner.index()].wants(Supply::Stones);
-            if !(stays && slot.item == Item::Slingshot) {
+            // The animals of a special move know the noise of their own side.
+            let known = slot.act.is_some() && slot.owner == owner;
+            if !(stays && slot.item == Item::Slingshot || known) {
                 slot.gadget.landed(load, at);
             }
         }
@@ -1064,6 +1102,7 @@ impl Tools {
 
     /// Tells the tools that something of this person hit a wall or a roof.
     pub fn hit_house(&mut self, owner: Owner, load: Load, at: Vec3) {
+        self.blame(owner, load);
         // Combos are about coins, and after the end nobody gets any.
         if self.triumph.is_none() {
             let combo = self.combos.landed(owner, load, at);
@@ -1120,7 +1159,10 @@ impl Tools {
             return;
         }
         slot.gadget.broke();
-        let things = slot
+        if slot.act.is_some() {
+            self.answer(owner, true);
+        }
+        let things = self.slots[index]
             .body
             .as_mut()
             .map(|body| std::mem::take(&mut body.things));
@@ -1384,7 +1426,7 @@ impl Tools {
 
     fn slot(&self, owner: Owner, item: Item) -> Option<&Slot> {
         let mut slots = self.slots.iter();
-        slots.find(|slot| slot.owner == owner && slot.item == item)
+        slots.find(|slot| slot.act.is_none() && slot.owner == owner && slot.item == item)
     }
 
     /// Where the middle of a machine or shield is that a person can take hold of now.
@@ -1395,7 +1437,7 @@ impl Tools {
         let others = self.slots.iter().filter_map(move |slot| {
             let body = slot.body.as_ref()?;
             let free = matches!(slot.item.way(), Way::Machine | Way::Shield);
-            (free && slot.owner == owner && !body.away && !body.broken())
+            (free && slot.act.is_none() && slot.owner == owner && !body.away && !body.broken())
                 .then(|| (slot.item, body.middle()))
         });
         catapult.into_iter().chain(others)
@@ -1417,7 +1459,8 @@ impl Tools {
 
     /// All planes in the air, also those that fly away.
     pub fn planes(&self) -> impl Iterator<Item = &Plane> {
-        self.planes.iter().flatten().chain(&self.leaving)
+        let planes = self.planes.iter().chain(&self.extra_planes);
+        planes.flatten().chain(&self.leaving)
     }
 
     /// Takes the place of [`Self::step`] once the fight is over. What is on its way moves on, so
@@ -1432,7 +1475,9 @@ impl Tools {
                 plane.gone()
             });
         }
+        self.close_specials();
         self.see_off();
+        self.tidy_specials();
         for owner in Owner::BOTH {
             self.aids[owner.index()].step(owner, 0.0);
         }
@@ -1531,7 +1576,7 @@ impl Tools {
             radius: s.load.reach(),
             left: s.left,
         });
-        let planes = self.planes.iter().flatten();
+        let planes = self.planes.iter().chain(&self.extra_planes).flatten();
         let planes = planes
             .filter(|p| p.heard() && p.lands_in() > 0.0)
             .map(|p| Threat {
@@ -1749,7 +1794,7 @@ impl Tools {
 
     fn fly_planes(&mut self, world: &impl World) {
         self.see_off();
-        for slot in &mut self.planes {
+        for slot in self.planes.iter_mut().chain(&mut self.extra_planes) {
             let Some(plane) = slot else { continue };
             let owner = plane.owner;
             let heard = plane.heard();
@@ -1810,7 +1855,7 @@ impl Tools {
             .map(|far| (far, Use::TakePlanks));
         // Those who help leave them alone.
         let lying = self.slots.iter();
-        let lying = lying.filter(|slot| slot.owner == owner && who.is_main());
+        let lying = lying.filter(|slot| slot.owner == owner && slot.act.is_none() && who.is_main());
         let lying = lying.filter_map(|slot| {
             let (at, what) = slot.gadget.key(slot.item)?;
             Some((within(at, HOLD_REACH)?, what))
@@ -1892,7 +1937,8 @@ impl Tools {
             }
             return;
         };
-        if job.kind == JobKind::Hole && self.hands[i].planks == 0 {
+        let fast = self.repairs_fast(who);
+        if job.kind == JobKind::Hole && self.hands[i].planks == 0 && fast.is_none() {
             self.hands[i].work = None;
             if pressed {
                 self.refuse(who, Refusal::NoPlanks);
@@ -1900,6 +1946,7 @@ impl Tools {
             return;
         }
         let step = STEP * if self.fed(owner) > 0.0 { HELPS } else { 1.0 };
+        let step = step * fast.unwrap_or(1.0);
         match Work::go_on(&mut self.hands[i].work, job, step) {
             Progress::Nothing => {}
             Progress::Hammer => self.events.push(Event::Hammered { owner, at: job.at }),
@@ -1922,7 +1969,11 @@ impl Tools {
         let at = job.at;
         match job.kind {
             JobKind::Hole => {
-                self.hands[who.index()].planks -= 1;
+                if self.repairs_fast(who).is_some() {
+                    self.patch_beside(owner, &job);
+                } else {
+                    self.hands[who.index()].planks -= 1;
+                }
                 self.orders.push(Order::Patch { owner, job: job.id });
                 self.events.push(Event::Nailed { owner, at });
             }

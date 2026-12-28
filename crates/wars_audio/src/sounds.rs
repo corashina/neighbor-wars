@@ -3,7 +3,7 @@
 use crate::dsp::{Biquad, Rng, SR, fade_out, samples};
 use crate::synth::{
     animals, blasts, defence, fight, garden, gift, house, machines, menu, neighbour, people,
-    support, weather,
+    special, support, weather,
 };
 
 /// How a sound sits in the mix.
@@ -312,6 +312,17 @@ sounds! {
     GiftShelter = "Parcel: shelter closes", spec(-18.0, 1, 26.0, 2, 0.3, 0.0), gift::shelter_closes;
     /// The house can break again.
     GiftShelterPops = "Parcel: shelter pops", spec(-24.0, 1, 24.0, 2, 0.3, 0.0), gift::shelter_pops;
+
+    /// The neighbour is about to do something big.
+    SpecialWarns = "Special move: watch out", spec(-15.0, 1, 30.0, 2, 0.5, 0.0), special::warns;
+    /// It comes closer. Its pitch says how close it is.
+    SpecialRolls = "Special move: drum roll", endless(-18.0, 30.0, 2), special::rolls;
+    /// A hit in the warning. It begins again soon.
+    SpecialDelayed = "Special move: falters", spec(-16.0, 1, 30.0, 2, 0.5, 0.0), special::delayed;
+    /// The move begins.
+    SpecialStarts = "Special move: here it comes", spec(-14.0, 1, 30.0, 2, 0.5, 0.0), special::starts;
+    /// The player has stopped it for good.
+    SpecialStopped = "Special move: stopped", spec(-16.0, 1, 40.0, 2, 0.5, 0.0), special::stopped;
 
     /// A vacuum cleaner. Its pitch says what it does.
     VacuumRuns = "Vacuum cleaner", endless(-19.0, 14.0, 2), machines::vacuum_runs;

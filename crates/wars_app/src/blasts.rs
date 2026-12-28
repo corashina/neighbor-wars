@@ -6,7 +6,7 @@ use wars_art::palette::{self, Rgb};
 use wars_core::BurstKind;
 use wars_render::Burst;
 use wars_sim::Vector;
-use wars_tools::{CloudKind, GiftMoment};
+use wars_tools::{CloudKind, GiftMoment, SpecialMoment};
 
 const WHITE: Rgb = palette::EYE_WHITE;
 const BLACK: Rgb = palette::INK;
@@ -453,6 +453,50 @@ pub fn gift(moment: GiftMoment) -> Option<(Burst, f32)> {
     };
     Some((Burst::Blast(sprays), up))
 }
+
+/// What becomes of the sign over somebody who warns of a special move: it bursts as the move begins,
+/// and goes up in smoke if something stops or delays it. How high above their feet, too.
+pub fn special(moment: SpecialMoment) -> Option<(Burst, f32)> {
+    let sprays = match moment {
+        SpecialMoment::Starts => STARTS,
+        SpecialMoment::Delayed | SpecialMoment::Stopped => FIZZLES,
+        SpecialMoment::Warns | SpecialMoment::Ends => return None,
+    };
+    Some((Burst::Blast(sprays), 3.0))
+}
+
+const STARTS: &[Spray] = &[
+    Spray {
+        colors: &[palette::HAZARD],
+        size: [0.8, 3.2],
+        life: 0.6,
+        ..RING
+    },
+    Spray {
+        count: 9,
+        colors: &[palette::ALERT, palette::HAZARD, BLACK],
+        size: [0.24, 0.16],
+        ..BITS
+    },
+];
+
+const FIZZLES: &[Spray] = &[
+    Spray {
+        count: 5,
+        colors: &[WHITE, palette::DUST],
+        size: [0.35, 0.8],
+        out: 1.0,
+        life: 0.9,
+        ..SMOKE
+    },
+    Spray {
+        count: 5,
+        colors: &[BLACK, palette::TRIM_CREAM],
+        size: [0.18, 0.12],
+        out: 2.0,
+        ..BITS
+    },
+];
 
 const LANDS: &[Spray] = &[
     Spray {

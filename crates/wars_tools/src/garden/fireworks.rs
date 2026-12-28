@@ -266,6 +266,14 @@ impl Gadget for Fireworks {
         }
     }
 
+    fn quit(&mut self) {
+        self.broke();
+    }
+
+    fn at_rest(&self) -> bool {
+        self.fuse.is_none() && self.waiting == 0 && self.rockets.is_empty()
+    }
+
     fn hurry(&mut self) {
         self.wait = Wait::default();
     }

@@ -15,7 +15,7 @@ use wars_levels::{House, Plot};
 use wars_render::{
     Action, Animal, AnimalAction, AnimalKind, Burst, Carried, Catapult, Frame, Hands, Hold,
     JUMP_SECONDS, Kind, Level, Loot, Mark, Person, Piece, PieceMaterial, Place, Plane, Renderer,
-    Site, Soil, Stats, Studio, Thing, ThingKind,
+    Sign, Site, Soil, Stats, Studio, Thing, ThingKind, WARN_SECONDS,
 };
 use wars_sim::{
     Doll, Event, Furniture, Intent, Missile, MissileKind, STEP, Sim, SoilMesh, Vector, Whirl,
@@ -522,6 +522,7 @@ impl Fight {
             seconds: self.clock - self.action.1,
             position: [x, 0.0, z],
             yaw: 0.0,
+            throws: None,
             limp: None,
         };
         // All stand in a bow, so that the outer ones are not too far away for a fine model.
@@ -545,6 +546,7 @@ impl Fight {
         } else {
             let doll = self.sim.doll(Owner::Neighbour);
             vec![Person {
+                throws: None,
                 limp: doll.map(|doll| limp::limp(doll, blend)),
                 ..person(self.who, NEIGHBOUR.x, NEIGHBOUR.z)
             }]
@@ -589,6 +591,15 @@ impl Fight {
             "garden" => Hold::Rock { pull: 0.0 },
             _ => Hold::Empty,
         };
+        let warns = people.iter().filter(|one| one.action == Action::Warn);
+        let signs: Vec<Sign> = warns
+            .map(|one| Sign {
+                at: one.position,
+                share: one.seconds / WARN_SECONDS,
+                color: palette::HAZARD,
+                tilt: 0.0,
+            })
+            .collect();
         self.renderer.frame(&Frame {
             size,
             eye: eye.to_array(),
@@ -597,6 +608,7 @@ impl Fight {
             dt,
             places: &places,
             people: &people,
+            signs: &signs,
             things: &self.things(scene, blend),
             catapults: &[own, theirs],
             planes: &planes,
@@ -714,6 +726,7 @@ fn action(name: &str) -> Option<Action> {
         "hold remote" => carry(Carried::Remote),
         "hold speaker" => carry(Carried::Speaker),
         "gloat" => Action::Gloat,
+        "warn" => Action::Warn,
         "give up" => Action::GiveUp,
         "dance" => Action::Dance,
         "fall" => Action::Fall,

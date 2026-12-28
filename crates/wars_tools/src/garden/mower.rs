@@ -286,6 +286,14 @@ impl Gadget for Mower {
         true
     }
 
+    fn quit(&mut self) {
+        self.cord = None;
+    }
+
+    fn at_rest(&self) -> bool {
+        self.drive.is_none() && self.cord.is_none()
+    }
+
     fn hurry(&mut self) {
         self.wait = Wait::default();
     }

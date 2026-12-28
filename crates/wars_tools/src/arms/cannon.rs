@@ -67,6 +67,15 @@ impl Cannon {
         }
     }
 
+    /// One very long round at one place, for a special move.
+    pub(crate) fn salvo(potatoes: u32, target: Vec3) -> Self {
+        Self {
+            potatoes,
+            target,
+            ..Self::new(Tuning::default())
+        }
+    }
+
     /// Where the next round goes.
     fn choose(cx: &mut Context, from: Vec3) -> Option<Vec3> {
         let machines = cx.foe_machines;
@@ -182,6 +191,14 @@ impl Gadget for Cannon {
         // The potatoes roll away.
         self.potatoes = 0;
         self.filling = self.fill;
+    }
+
+    fn quit(&mut self) {
+        self.broke();
+    }
+
+    fn at_rest(&self) -> bool {
+        self.potatoes == 0
     }
 
     fn hurry(&mut self) {

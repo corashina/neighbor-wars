@@ -440,6 +440,7 @@ fn gown_lag(action: Action, walk: f32, t: f32, s: &Stance) -> Turn {
         Action::Walk => (walk, 0.06),
         Action::Panic | Action::Run => (0.46, 0.07),
         Action::Gloat => (0.9, 0.06),
+        Action::Warn => (fight::RUB_SECONDS * 2.0, 0.04),
         Action::GiveUp => (fight::WAVE_SECONDS, 0.05),
         Action::Dance => (2.0 * fight::BEAT_SECONDS, 0.08),
         _ => (1.15, 0.025),
@@ -968,7 +969,7 @@ fn tail(action: Action, t: f32, lag: Quat) -> Turn {
     let (out, beat) = match action {
         Action::Run | Action::Panic => (0.80, 0.25),
         Action::Walk => (0.22, 0.56),
-        Action::Gloat => (0.35, 0.45),
+        Action::Gloat | Action::Warn => (0.35, 0.45),
         Action::Dance => (0.35, fight::BEAT_SECONDS),
         Action::Fall | Action::Hide => (0.0, 1.0),
         _ => (0.06, 2.6),
@@ -993,7 +994,9 @@ fn scowl(action: Action, t: f32, look: f32) -> Turn {
         Action::Walk => tilt(-0.008, 0.0),
         Action::Alert => tilt(0.035, 0.12 * look),
         Action::Panic => tilt(0.04, 0.10 * wave(t, 0.92, 0.0)),
-        Action::Aim | Action::Throw | Action::Repair | Action::Operate => tilt(-0.018, 0.0),
+        Action::Aim | Action::Throw | Action::Repair | Action::Operate | Action::Warn => {
+            tilt(-0.018, 0.0)
+        }
         Action::Fall | Action::Hide | Action::Run | Action::Dance | Action::GiveUp => {
             tilt(0.04, 0.05)
         }

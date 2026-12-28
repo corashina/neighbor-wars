@@ -5,7 +5,7 @@ use glam::{EulerRot, IVec3, Mat3, Mat4, Quat, Vec2, Vec3};
 use wars_art::ao::Baker;
 use wars_art::characters::{self, Action, Character, Kind, Limp};
 use wars_art::daylight::OPEN;
-use wars_art::effects::{Burst, Effects, MAX_SPRITES};
+use wars_art::effects::{Burst, Effects, MAX_SPRITES, Sign};
 use wars_art::foliage;
 use wars_art::garden::{self, Lot, Turf};
 use wars_art::home::Home;
@@ -14,6 +14,7 @@ use wars_art::palette::{self, Rgb};
 use wars_art::scenery::{self, Around};
 use wars_art::shader::{self, MAX_JOINTS, Mood, PATCHED, Placing};
 use wars_art::sky::Sky;
+use wars_art::things::ThingKind;
 use wars_art::weather::{FALL_FRAGMENT, fall_vertex};
 use wars_art::yard;
 
@@ -140,6 +141,8 @@ pub struct Person {
     pub position: [f32; 3],
     /// At 0 they face +Z, at a quarter turn (+PI / 2) they face +X.
     pub yaw: f32,
+    /// What they throw in place of a rock.
+    pub throws: Option<ThingKind>,
     /// Their body while somebody else moves it. Then only this counts, and not the action.
     pub limp: Option<Limp>,
 }
@@ -188,6 +191,8 @@ pub struct Frame<'a> {
     pub shelters: [f32; 2],
     /// Storms over one house each. Keep the same order from frame to frame.
     pub storms: &'a [Storm],
+    /// Over whoever is about to do something big. They cost no draw call.
+    pub signs: &'a [Sign],
 }
 
 impl Default for Frame<'_> {
@@ -213,6 +218,7 @@ impl Default for Frame<'_> {
             smoke: 0.0,
             shelters: [0.0; 2],
             storms: &[],
+            signs: &[],
         }
     }
 }
@@ -751,7 +757,7 @@ impl Renderer {
                 if let Some(thing) = p.action.holds(p.seconds).filter(|_| p.limp.is_none())
                     && let Some(hand) = character.in_hand(&joints)
                 {
-                    tools.push(held(thing, hand));
+                    tools.push(held(thing, p.throws, hand));
                 }
                 Some(Posed {
                     joints,
@@ -1311,8 +1317,11 @@ impl Renderer {
         let chimneys = self.scenery.as_ref().map_or(&[][..], |s| &s.chimneys);
         let mut sprites = scenery::smoke(chimneys, self.time, eye, dark);
         let near = self.effects.sprites(eye);
-        sprites.truncate(MAX_SPRITES - near.len());
+        // Signs come last, because no dust may hide them.
+        let near = &near[frame.signs.len().min(near.len())..];
+        sprites.truncate(MAX_SPRITES - near.len() - frame.signs.len());
         sprites.extend_from_slice(near);
+        sprites.extend(frame.signs.iter().map(Sign::sprite));
         if let Some(later) = &self.later {
             let [day, night] = [garden, tunnel].map(|m| {
                 Vec3::from(m.sun) * 0.7

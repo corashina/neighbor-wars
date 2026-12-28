@@ -4,6 +4,9 @@
 //!
 //! For each house a second line has the parcels of both sides, in how many fights the lead changed,
 //! and how often whoever led at half time won. With `all`, the last lines have the sums.
+//! Another line has the special move of the neighbour: in how many fights the warning came, how often
+//! a hit delayed it, how often it was stopped, and what it did on average when nobody stopped it.
+//! For one house, that is also compared with the same fights without the move.
 //! Usage: duel [id of a house | all] [fights] [beginner | average | skilled | stubborn | careless] [here | family | grandpa | son | with:<tools> | +<tools> | defended] [toughness]
 //!
 //! The person who lives in the house plays it, with the tools that they bring. The player lives in
@@ -23,7 +26,7 @@ use wars_rival::{Character, Command, Foe, Rival, Scene, Yard};
 use wars_sim::{Burst, Event as Seen, Missile, MissileKind, RoomStatus, Sim, Strike, Whirl};
 use wars_tools::{
     BurstKind, Event, Flyer, GiftMoment, Help, Item, Job, JobKind, Kit, Load, Moment, Order, STEP,
-    Tool, Tools, Vec3, Wall, Way, World,
+    Special, SpecialMoment, SpecialMove, Tool, Tools, Vec3, Wall, Way, World,
 };
 
 const WIN: f32 = 0.7;
@@ -193,6 +196,143 @@ struct Count {
     /// Blocks, the perfect ones first, and the coins for them.
     blocks: [u32; 3],
     parcel: Parcels,
+    special: Move,
+}
+
+/// What became of the special move of one side in one fight.
+#[derive(Clone, Copy, Default)]
+struct Move {
+    warned: bool,
+    delays: u32,
+    /// It was as it is here when it began.
+    began: Option<SpecialMove>,
+    stopped: bool,
+    ended: bool,
+    /// Seconds since it ended or was stopped.
+    since: f32,
+    /// Shares of the other house that it broke, and of the own one that it won back.
+    broke: f32,
+    healed: f32,
+    stole: u32,
+    /// Seconds since the start of the fight when it began.
+    at: f32,
+    /// Seconds from there until its damage is done.
+    took: f32,
+}
+
+/// What a move has sent does its damage until so many seconds after the end.
+const AFTER: f32 = 6.0;
+
+impl Move {
+    fn note(&mut self, moment: SpecialMoment, now: Option<SpecialMove>) {
+        match moment {
+            SpecialMoment::Warns => self.warned = true,
+            SpecialMoment::Delayed => self.delays += 1,
+            SpecialMoment::Starts => self.began = now,
+            SpecialMoment::Stopped => self.stopped = true,
+            SpecialMoment::Ends => self.ended = true,
+        }
+    }
+
+    /// Lets one step pass, with what broke in it and by what, and what the own side repaired.
+    fn step(&mut self, by: &str, broke: f32, healed: f32) {
+        let over = self.stopped || self.ended;
+        if self.began.is_none() || self.since >= AFTER {
+            return;
+        }
+        self.took += STEP;
+        if over {
+            self.since += STEP;
+        } else {
+            self.healed += healed;
+        }
+        if self.is_from(by) {
+            self.broke += broke;
+        }
+    }
+
+    fn is_from(&self, by: &str) -> bool {
+        let Some(one) = self.began else { return false };
+        let names: &[&str] = match one.shows() {
+            Special::Gnomes => &["gnomes"],
+            Special::Slingshot => &["flower pots"],
+            Special::Catapult => &["stones"],
+            Special::Dogs | Special::Repairs => &[],
+            Special::Cannon => &["potatoes"],
+            Special::Laser => &["beams"],
+            Special::Goats => &["goats", "swings"],
+            Special::Calls => &["planes", "swings"],
+            Special::Copy => match one.copies {
+                Some(Item::BowlingBall) => &["bowling balls"],
+                Some(Item::FryingPan) => &["pans"],
+                Some(Item::Fireworks) => &["rockets"],
+                Some(Item::Lawnmower) => &["mowers"],
+                Some(Item::Washer) => &["swings"],
+                Some(Item::WaterTruck) => &["floods"],
+                Some(Item::Thundercloud) => &["lightning", "thundercloud"],
+                Some(Item::Hail) => &["hailstones", "hail"],
+                Some(item) => return item.id() == by,
+                None => &[],
+            },
+        };
+        names.contains(&by)
+    }
+
+    /// Nobody stopped it, and the fight went on for long enough to see what it did.
+    fn is_whole(&self) -> bool {
+        self.ended && self.since >= AFTER
+    }
+}
+
+/// The special moves of one side in some fights.
+fn moves(all: &[Outcome], side: usize) -> String {
+    let all: Vec<_> = all.iter().map(|one| one.counts[side].special).collect();
+    let count = |is: fn(&Move) -> bool| all.iter().filter(|one| is(one)).count();
+    let whole: Vec<_> = all.iter().filter(|one| one.is_whole()).collect();
+    let mean = |of: fn(&Move) -> f32| {
+        whole.iter().map(|one| of(one)).sum::<f32>() / whole.len().max(1) as f32
+    };
+    let most = whole.iter().map(|one| one.broke).fold(0.0, f32::max);
+    let delays: u32 = all.iter().map(|one| one.delays).sum();
+    let mut copies: BTreeMap<&str, u32> = BTreeMap::new();
+    for item in all.iter().filter_map(|one| one.began?.copies) {
+        *copies.entry(item.id()).or_default() += 1;
+    }
+    let copies = if copies.is_empty() {
+        String::new()
+    } else {
+        format!(", copied {copies:?}")
+    };
+    format!(
+        "warned in {}, delayed {delays} times, began in {}, stopped in {}; {} whole ones broke {:.1} \
+         points on average and {:.1} at most, won back {:.1}, stole {:.1} things{copies}",
+        count(|one| one.warned),
+        count(|one| one.began.is_some()),
+        count(|one| one.stopped),
+        whole.len(),
+        100.0 * mean(|one| one.broke),
+        100.0 * most,
+        100.0 * mean(|one| one.healed),
+        mean(|one| one.stole as f32),
+    )
+}
+
+/// How many points more the player loses because of the moves that nobody stopped. The second fights
+/// have the same seeds and no such move, so each pair is the same until the warning.
+fn net(with: &[Outcome], without: &[Outcome]) -> f32 {
+    let pairs = with.iter().zip(without);
+    let nets: Vec<_> = pairs
+        .filter(|(one, _)| one.counts[1].special.is_whole())
+        .filter_map(|(one, other)| {
+            let Move { at, took, .. } = one.counts[1].special;
+            let lost = |of: &Outcome| {
+                let place = |seconds: f32| (seconds / STEP) as usize;
+                Some(of.lost.get(place(at + took) - 1)? - of.lost.get(place(at))?)
+            };
+            Some(lost(one)? - lost(other)?)
+        })
+        .collect();
+    100.0 * nets.iter().sum::<f32>() / nets.len().max(1) as f32
 }
 
 /// What became of the parcels of one side.
@@ -356,6 +496,8 @@ struct Outcome {
     counts: [Count; 2],
     /// Both damages every [`NOTED`] seconds.
     course: Vec<[f32; 2]>,
+    /// The damage of the player in every step.
+    lost: Vec<f32>,
 }
 
 impl Outcome {
@@ -394,6 +536,9 @@ fn fight(
     let mut tools = Tools::with_kits(Owner::BOTH.map(wars_tools::Yard::new), kits, seed as u32);
     for owner in Owner::BOTH {
         tools.stare(owner, people[owner.index()].machines_stare);
+        if let Some((special, warns)) = people[owner.index()].special {
+            tools.set_special(owner, special, warns);
+        }
     }
     let yard = |owner: Owner| {
         let [x, z] = plot.half;
@@ -428,7 +573,9 @@ fn fight(
 
     let mut coins = [0.0_f32; 2];
     let mut before = [0.0_f32; 2];
+    let mut last = [0.0_f32; 2];
     let mut course = Vec::new();
+    let mut lost = Vec::new();
     let mut counts = [Count::default(), Count::default()];
     // What hit each house last, to say what the damage came from.
     let mut last_hit = ["nothing"; 2];
@@ -638,6 +785,25 @@ fn fight(
             if let Event::Gift { owner, moment, .. } = *seen {
                 counts[owner.index()].parcel.note(moment);
             }
+            if let Event::Special { owner, moment, .. } = *seen {
+                let now = tools.special(owner);
+                let special = &mut counts[owner.index()].special;
+                special.note(moment, now);
+                if moment == SpecialMoment::Starts {
+                    special.at = step as f32 * STEP;
+                }
+            }
+            if let Event::Used {
+                owner,
+                item: Item::Dog,
+                moment: Moment::Works,
+                ..
+            } = *seen
+                && let Some(one) = tools.special(owner)
+                && one.shows() == Special::Dogs
+            {
+                counts[owner.index()].special.stole += 1;
+            }
             if let Event::Blocked {
                 owner,
                 coins,
@@ -755,8 +921,12 @@ fn fight(
             let more = (damage[foe] - before[foe]).max(0.0);
             coins[i] += more * COINS_FOR_A_HOUSE;
             counts[i].tools.entry(last_hit[foe]).or_default().1 += more;
+            let healed = (last[i] - damage[i]).max(0.0);
+            counts[i].special.step(last_hit[foe], more, healed);
         }
+        last = damage;
         before = [0, 1].map(|i| damage[i].max(before[i]));
+        lost.push(damage[0]);
         if step % (NOTED / STEP) as i32 == 0 {
             course.push(damage);
         }
@@ -768,6 +938,7 @@ fn fight(
                 damage,
                 counts,
                 course,
+                lost,
             };
         }
     }
@@ -893,20 +1064,32 @@ fn measure(
     }
     let family = &family;
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
-    let mut all: Vec<Outcome> = std::thread::scope(|scope| {
-        let them = &them;
-        let runs: Vec<_> = (0..threads)
-            .map(|t| {
-                scope.spawn(move || {
-                    let seeds = (0..fights).filter(|s| s % threads == t);
-                    seeds
-                        .map(|seed| fight(campaign, houses, [player, them], kits, family, seed))
-                        .collect::<Vec<_>>()
+    let run = |them: &Character| -> Vec<Outcome> {
+        let mut all: Vec<_> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..threads)
+                .map(|t| {
+                    scope.spawn(move || {
+                        let seeds = (0..fights).filter(|s| s % threads == t);
+                        let people = [player, them];
+                        let fight = |seed| fight(campaign, houses, people, kits, family, seed);
+                        seeds.map(|seed| (seed, fight(seed))).collect::<Vec<_>>()
+                    })
                 })
-            })
-            .collect();
-        let done = runs.into_iter().map(|r| r.join().expect("no panic"));
-        done.flatten().collect()
+                .collect();
+            let done = runs.into_iter().map(|r| r.join().expect("no panic"));
+            done.flatten().collect()
+        });
+        all.sort_by_key(|(seed, _)| *seed);
+        all.into_iter().map(|(_, end)| end).collect()
+    };
+    let mut all = run(&them);
+    let special = moves(&all, 1);
+    let net = details.then(|| {
+        let plain = Character {
+            special: None,
+            ..them.clone()
+        };
+        net(&all, &run(&plain))
     });
     let tally = Tally::of(&all);
     all.sort_by(|a, b| a.seconds.total_cmp(&b.seconds));
@@ -919,6 +1102,10 @@ fn measure(
     );
     let tools: Vec<_> = yours.items().map(Item::id).collect();
     println!("    player has {family:?} {tools:?}\n{tally}");
+    println!("    special move of the neighbour: {special}");
+    if let Some(net) = net {
+        println!("    compared with the same fights without it: {net:.1} points more on average");
+    }
     if !details {
         return tally;
     }

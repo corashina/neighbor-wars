@@ -571,6 +571,16 @@ impl Gadget for WeatherService {
         Readiness::Waiting(((gone - visit.age) / (visit.plan().lasts + CLEARS)).clamp(0.0, 1.0))
     }
 
+    fn quit(&mut self) {
+        if let Some(visit) = &mut self.visit {
+            visit.ends = visit.ends.min(visit.age);
+        }
+    }
+
+    fn at_rest(&self) -> bool {
+        self.visit.is_none()
+    }
+
     /// The place where it begins, and then where it is.
     fn threats(&self, out: &mut Vec<Threat>) {
         let left = |visit: &Visit| visit.plan().begins - visit.age;

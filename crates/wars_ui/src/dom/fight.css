@@ -52,9 +52,21 @@
 .wars-ui .threat .icon { width: 1.7em; height: 1.7em; }
 .wars-ui .threat .seconds { min-width: .7em; text-align: center; font-size: 1.35em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .wars-ui .threat[data-on-you] { background: var(--accent); color: var(--on-accent); }
-.wars-ui .threat + .threat { gap: .3em; padding-right: .5em; opacity: .92; }
-.wars-ui .threat + .threat p { display: none; }
-.wars-ui .threat + .threat .seconds { font-size: 1em; }
+.wars-ui .threat:not([hidden]) ~ .threat { gap: .3em; padding-right: .5em; opacity: .92; }
+.wars-ui .threat:not([hidden]) ~ .threat p { display: none; }
+.wars-ui .threat:not([hidden]) ~ .threat .seconds { font-size: 1em; }
+/* The special move of the neighbour comes first and is the largest. Its name stands above what stops
+   it, and the tool for that is on the ground that tools have in the row. */
+.wars-ui .special { gap: .6em; padding: .35em .8em .4em .5em; color: var(--ink); box-shadow: 0 0 0 .12em var(--ink), 0 0 0 .3em var(--on-panel); margin: .3em .45em .3em .3em; }
+.wars-ui .special:not([hidden]) ~ .threat { align-self: center; }
+.wars-ui .special p { flex-direction: column; max-width: 18em; white-space: pre-line; text-wrap: balance; }
+.wars-ui .special p b { font-size: 1.15em; }
+.wars-ui .special p span { font-weight: 600; }
+.wars-ui .special .icon { width: 2.2em; height: 2.2em; }
+.wars-ui .special .answer { flex: none; padding: .15em; background: var(--hand); border-radius: var(--radius-small); }
+.wars-ui .special .answer .icon { display: block; width: 1.9em; height: 1.9em; }
+.wars-ui .special .seconds { font-size: 1.8em; }
+.wars-ui .special .seconds:empty { display: none; }
 
 /* The row: everything that the player can use, side by side and all the same size */
 .wars-ui .middle { grid-area: middle; display: flex; flex-direction: column; align-items: center; gap: .4em; min-width: 0; max-width: 100%; }
@@ -161,10 +173,11 @@
 @keyframes knock-a { from { opacity: .7; } }
 @keyframes knock-b { from { opacity: .7; } }
 
-/* A block at the right moment, and what it paid */
+/* What the player did well, and what it paid */
 .wars-ui .praise { position: absolute; left: 50%; top: 36%; display: flex; align-items: center; gap: .35em; padding: .2em .8em .25em; font-size: 1.15em; font-weight: 700; translate: -50% 0; opacity: 0; }
 .wars-ui .praise b { color: var(--yellow); }
 .wars-ui .praise .icon { width: 1.2em; height: 1.2em; }
+.wars-ui .praise:not([data-pays]) :is(.icon, span) { display: none; }
 .wars-ui .praise[data-kick=a] { animation: praise-a 1.4s ease-out; }
 .wars-ui .praise[data-kick=b] { animation: praise-b 1.4s ease-out; }
 @keyframes praise-a { from, 75% { opacity: 1; } from { scale: .8; } 12% { scale: 1; } }

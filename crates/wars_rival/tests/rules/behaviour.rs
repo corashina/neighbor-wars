@@ -6,8 +6,8 @@ use common::{Plot, house, tools, yard};
 use wars_core::Owner;
 use wars_rival::{Character, Doing, Foe, Rival, Scene};
 use wars_tools::{
-    Event, Flyer, GiftMoment, Intent, Item, Job, JobKind, Kit, Load, Order, Person, STEP, Supply,
-    Tools, Vec3, World,
+    Event, Flyer, GiftMoment, Intent, Item, Job, JobKind, Kit, Load, Order, Person, STEP, Special,
+    SpecialState, Supply, Tools, Vec3, Weapon, World,
 };
 
 pub const ME: Owner = Owner::Neighbour;
@@ -426,5 +426,52 @@ fn whoever_is_far_behind_opens_the_parcel_and_uses_what_they_pick() {
         assert!(garden.tools.gift(ME).is_none());
         // They have no coins, so a call can only be the free one.
         assert!(!garden.tools.calls_free(ME), "still free in game {seed}");
+    }
+}
+
+#[test]
+fn everybody_warns_in_plain_sight_and_plays_their_part_in_the_special_move() {
+    for seed in 0..10 {
+        let homeowner = seed % 2 == 0;
+        let who = if homeowner {
+            Character::homeowner()
+        } else {
+            Character::gardener()
+        };
+        let (special, warns) = who.special.expect("each neighbour has one");
+        let mut garden = Garden::with(who, seed);
+        garden.tools.set_special(ME, special, warns);
+        // It can come while they do something else.
+        garden.run(12.0 + seed as f32);
+        for (id, x) in [(1, -3.0), (2, 0.0), (3, 3.0)] {
+            let at = Vec3::new(x, 1.0, -8.0);
+            garden.jobs.push(Job { id, at, ..hole() });
+        }
+        garden.damage = 0.4;
+        let (mut place, mut runs) = (None, 0);
+        let warned = garden.count(warns + 15.0, |g| {
+            let state = g.tools.special(ME).map(|one| one.state);
+            match state {
+                Some(SpecialState::Warns { left, of }) if left < of - STEP => {
+                    assert_eq!(g.doing(), Doing::Warning);
+                    assert!(!g.intent.fire && !g.intent.act);
+                    assert_eq!(*place.get_or_insert(g.at()), g.at(), "they stand still");
+                    assert!((-7.5..-0.3).contains(&g.at().z));
+                    true
+                }
+                Some(SpecialState::Runs { .. }) if special == Special::Gnomes => {
+                    // They decide before the tools move on, so they see it one step later.
+                    runs += 1;
+                    assert!(runs == 1 || g.doing() == Doing::Using(Weapon::Gnomes));
+                    false
+                }
+                _ => false,
+            }
+        });
+        let seconds = warned as f32 * STEP;
+        assert!((seconds - warns).abs() < 0.1, "in game {seed}: {seconds}");
+        assert_eq!(homeowner, runs > 1, "the homeowner throws");
+        assert_eq!(homeowner, !garden.jobs.is_empty(), "the gardener repairs");
+        assert_eq!(garden.tools.special(ME).is_some(), !homeowner);
     }
 }
