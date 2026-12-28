@@ -80,7 +80,7 @@ pub struct Character {
 }
 
 /// Share of the usual time that the tools of a slower neighbour need. See [`Character::slower`].
-pub const SLOWER_TOOLS: f32 = 1.25;
+pub const SLOWER_TOOLS: f32 = 1.5;
 
 impl Character {
     /// How much they like a tool, up to 1.
@@ -97,10 +97,10 @@ impl Character {
         Self {
             walk: self.walk * 0.85,
             run: self.run * 0.85,
-            rest: (self.rest.0 * 1.4, self.rest.1 * 1.4),
-            call_pause: self.call_pause * 1.4,
-            repair_pause: self.repair_pause.map(|pause| pause * 1.4),
-            reaction: self.reaction * 1.4,
+            rest: (self.rest.0 * 1.8, self.rest.1 * 1.8),
+            call_pause: self.call_pause * 1.8,
+            repair_pause: self.repair_pause.map(|pause| pause * 1.8),
+            reaction: self.reaction * 1.5,
             ..self
         }
     }

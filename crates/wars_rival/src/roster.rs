@@ -272,7 +272,7 @@ impl Character {
         Self {
             walk: 2.2,
             run: 3.8,
-            rest: (2.6, 1.0),
+            rest: (1.8, 0.7),
             eases: 1.0,
             spread: 2.3,
             learning: 0.5,
@@ -289,7 +289,7 @@ impl Character {
             cunning: 0.3,
             spite: 0.2,
             smashes: (0.8, 0.2),
-            call_pause: 85.0,
+            call_pause: 60.0,
             repair_pause: Some(20.0),
             timing: (0.35, 0.3),
             alertness: 0.7,
