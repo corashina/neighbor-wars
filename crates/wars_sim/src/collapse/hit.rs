@@ -181,7 +181,7 @@ impl Collapse {
     /// not flatten it, and a small house would fall even sooner.
     pub(super) fn holds(&self, piece: usize) -> f32 {
         let house = self.counted[self.structure.pieces[piece].owner.index()];
-        self.toughness(piece).min(1.0).sqrt() * (house / SMALL_HOUSE).min(1.0)
+        self.toughness(piece).min(1.0) * (house / SMALL_HOUSE).min(1.0)
     }
 
     fn cost_of(&self, i: usize, strength: impl Fn(&super::BondState) -> f32) -> f32 {

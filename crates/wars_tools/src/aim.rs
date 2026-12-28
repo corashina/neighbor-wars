@@ -122,6 +122,20 @@ pub(crate) fn flat_throw(from: Vec3, target: Vec3, speed: f32) -> Option<Aim> {
     })
 }
 
+/// How to throw a rock in a high and slow arc, so that everybody sees it coming.
+#[must_use]
+pub fn lob(from: Vec3, target: Vec3) -> Option<Aim> {
+    /// How much faster than the slowest throw that gets there.
+    const SPARE: f32 = 1.04;
+    let way = target - from;
+    // With this speed only an arc of about 45 degrees gets there.
+    let least = libm::sqrtf(GRAVITY * (way.y + way.length()).max(0.0));
+    let [slow, fast] = Rock::SPEED;
+    let speed = (least * SPARE).clamp(slow, fast);
+    let hold = (speed - slow) / (fast - slow) * Rock::FILL;
+    flat_throw(from, target, speed).map(|aim| Aim { hold, ..aim })
+}
+
 /// Where something will land, and after how many seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Landing {

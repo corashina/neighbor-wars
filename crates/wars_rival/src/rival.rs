@@ -6,7 +6,7 @@ use wars_core::{DOWN, Owner};
 use wars_tools::{
     Aim, Control, Gift, GiftState, Intent, Item, Job, JobKind, MOST_CARRIED, Person, Readiness,
     STEP, Supply, Threat, Tool, Use, Vec3, Way, Weapon, Who, World,
-    aim::{aim, aim_slower},
+    aim::{aim, aim_slower, lob},
 };
 
 use crate::animals::{ANIMALS, Outing, can_scare};
@@ -1435,7 +1435,13 @@ impl Rival {
                 let from = body.map_or(self.at + EYES, |body| weapon.muzzle(body.at));
                 let target = low(weapon, target);
                 let pace = machine.map_or(1.0, |item| scene.tools.load_pace(self.owner, item));
-                let Some(aim) = aim_slower(weapon, from, target, pace) else {
+                let shows = weapon == Weapon::Rocks && self.who.shows_rocks.is_some();
+                let aim = if shows {
+                    lob(from, target)
+                } else {
+                    aim_slower(weapon, from, target, pace)
+                };
+                let Some(aim) = aim else {
                     // Out of reach, so aim somewhere else next time.
                     self.house_practice.shots = self.who.stubborn;
                     return false;
@@ -1467,7 +1473,11 @@ impl Rival {
             shot.aim.hold
         };
         let hold = ((hold / STEP).round() as u32).max(1);
-        let ready = weapon != Weapon::Phone || scene.tools.can_mark(self.me);
+        let shown = match (weapon, self.who.shows_rocks) {
+            (Weapon::Rocks, Some(seconds)) => shot.aimed.is_some_and(|at| now - at >= seconds),
+            _ => true,
+        };
+        let ready = shown && (weapon != Weapon::Phone || scene.tools.can_mark(self.me));
         match (shot.pressed, shot.released) {
             (None, _) if !self.is_clear(self.at, task.target) => return false,
             (None, _) if aimed && ready => {

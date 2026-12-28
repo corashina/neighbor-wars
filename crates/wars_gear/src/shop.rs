@@ -2,15 +2,12 @@
 
 use crate::progress::Progress;
 use std::fmt;
-use wars_levels::{Campaign, Goods, GoodsKind, Improvement, Neighbour};
+use wars_levels::{Campaign, Goods, GoodsKind, Improvement, Neighbour, Stock};
 
 /// The shop with everything on its shelves.
 #[derive(Debug, Clone, Default)]
 pub struct Shop {
-    places: usize,
-    /// How many of the places can go to machines.
-    machines: usize,
-    goods: Vec<Goods>,
+    stock: Stock,
     neighbours: Vec<Neighbour>,
     /// Only machines need a place. See [`Shop::for_free_play`].
     only_machines: bool,
@@ -108,11 +105,10 @@ impl Shop {
     /// nobody pays for one that is still being built.
     #[must_use]
     pub fn new(campaign: &Campaign, known: impl Fn(&str) -> bool) -> Self {
-        let goods = campaign.stock.goods.iter();
+        let mut stock = campaign.stock.clone();
+        stock.goods.retain(|one| known(&one.id));
         Self {
-            places: campaign.stock.places,
-            machines: campaign.stock.machines,
-            goods: goods.filter(|one| known(&one.id)).cloned().collect(),
+            stock,
             neighbours: campaign.neighbours.clone(),
             only_machines: false,
         }
@@ -128,14 +124,49 @@ impl Shop {
         }
     }
 
-    /// How many things that need a place a player takes along.
+    /// How many things that need a place this player takes along.
     #[must_use]
-    pub fn places(&self) -> usize {
+    pub fn places(&self, progress: &Progress) -> usize {
         if self.only_machines {
-            self.machines
+            self.stock.machines
         } else {
-            self.places
+            self.stock.places(self.wins(progress))
         }
+    }
+
+    /// How many of the places can go to machines.
+    #[must_use]
+    pub fn machines(&self, progress: &Progress) -> usize {
+        if self.only_machines {
+            self.stock.machines
+        } else {
+            self.stock.machines_among(self.places(progress))
+        }
+    }
+
+    /// The most places that anybody can have.
+    #[must_use]
+    pub fn most_places(&self) -> usize {
+        if self.only_machines {
+            self.stock.machines
+        } else {
+            self.stock.places(usize::MAX)
+        }
+    }
+
+    /// Wins that this player still needs for one more place. `None` for somebody who has all.
+    #[must_use]
+    pub fn next_place(&self, progress: &Progress) -> Option<usize> {
+        let wins = self.wins(progress);
+        let next = self.stock.more_after.iter().find(|after| **after > wins);
+        next.filter(|_| !self.only_machines)
+            .map(|after| after - wins)
+    }
+
+    /// How many of the neighbours this player has beaten.
+    fn wins(&self, progress: &Progress) -> usize {
+        let beaten = |one: &&Neighbour| progress.house(&one.house).is_some_and(|p| p.completed);
+        self.neighbours.iter().filter(beaten).count()
     }
 
     /// Whether one more of the goods could come along.
@@ -143,14 +174,14 @@ impl Shop {
     pub fn has_room(&self, progress: &Progress, goods: &Goods) -> bool {
         let packed = || self.packed(progress);
         let machine = |one: &Goods| one.kind == GoodsKind::Machine;
-        packed().count() < self.places()
-            && !(machine(goods) && packed().filter(|one| machine(one)).count() >= self.machines)
+        let full = packed().filter(|one| machine(one)).count() >= self.machines(progress);
+        packed().count() < self.places(progress) && !(machine(goods) && full)
     }
 
     /// One of the goods.
     #[must_use]
     pub fn goods(&self, id: &str) -> Option<&Goods> {
-        self.goods.iter().find(|one| one.id == id)
+        self.stock.goods.iter().find(|one| one.id == id)
     }
 
     /// Whether the player has nothing yet but could buy something, so the shop comes before the
@@ -164,7 +195,10 @@ impl Shop {
 
     /// Everything on the shelves, also what is not for sale yet.
     pub fn offers<'a>(&'a self, progress: &'a Progress) -> impl Iterator<Item = Offer<'a>> + Clone {
-        self.goods.iter().map(|goods| self.offer(goods, progress))
+        self.stock
+            .goods
+            .iter()
+            .map(|goods| self.offer(goods, progress))
     }
 
     fn offer<'a>(&'a self, goods: &'a Goods, progress: &Progress) -> Offer<'a> {
@@ -195,7 +229,7 @@ impl Shop {
     fn lock(&self, goods: &Goods, progress: &Progress) -> Option<Lock<'_>> {
         let beaten = |house: &str| progress.house(house).is_some_and(|past| past.completed);
         let mut lovers = self.neighbours.iter().filter(|n| n.favourite == goods.id);
-        let wins = self.neighbours.iter().filter(|n| beaten(&n.house)).count();
+        let wins = self.wins(progress);
         let more = goods.after.map(|after| after.saturating_sub(wins));
         if more == Some(0) || lovers.clone().any(|one| beaten(&one.house)) {
             return None;
@@ -239,7 +273,7 @@ impl Shop {
 
     /// The tools that come along to the next fight, in the order of the shelves.
     pub fn packed<'a>(&'a self, progress: &'a Progress) -> impl Iterator<Item = &'a Goods> {
-        let (mut room, mut garden) = (self.places(), self.machines);
+        let (mut room, mut garden) = (self.places(progress), self.machines(progress));
         self.tools(progress).filter(move |goods| {
             let machine = goods.kind == GoodsKind::Machine;
             let fits = room > 0 && (garden > 0 || !machine);
@@ -264,14 +298,16 @@ impl Shop {
 
     /// What the player has and what needs no place, such as the family.
     pub fn always<'a>(&'a self, progress: &'a Progress) -> impl Iterator<Item = &'a Goods> {
-        self.goods
+        self.stock
+            .goods
             .iter()
             .filter(|one| !self.needs_place(one) && level(one, progress) > 0)
     }
 
     /// The tools that the player has and that need a place, in the order of the shelves.
     pub fn tools<'a>(&'a self, progress: &'a Progress) -> impl Iterator<Item = &'a Goods> {
-        self.goods
+        self.stock
+            .goods
             .iter()
             .filter(|one| self.needs_place(one) && level(one, progress) > 0)
     }
@@ -296,9 +332,35 @@ impl Shop {
         Ok(())
     }
 
+    /// Leaves everything at home that has no place. A save from the time with ten places keeps the
+    /// tools for which its owner has paid the most.
+    pub fn settle(&self, progress: &mut Progress) {
+        let paid = |goods: &Goods| {
+            let better = usize::from(level(goods, progress)).saturating_sub(1);
+            let more = goods.improvements.iter().take(better).map(|one| one.price);
+            goods.price + more.sum::<u32>()
+        };
+        let wanted = |goods: &&Goods| !progress.at_home.contains(&goods.id);
+        let mut along: Vec<_> = self.tools(progress).filter(wanted).collect();
+        along.sort_by_key(|goods| std::cmp::Reverse(paid(goods)));
+        let (mut room, mut garden) = (self.places(progress), self.machines(progress));
+        let stays = along.into_iter().filter(|goods| {
+            let machine = goods.kind == GoodsKind::Machine;
+            let fits = room > 0 && (garden > 0 || !machine);
+            room -= usize::from(fits);
+            garden -= usize::from(fits && machine);
+            !fits
+        });
+        let stays: Vec<_> = stays.map(|goods| goods.id.clone()).collect();
+        progress.at_home.extend(stays);
+    }
+
     /// The id and the highest level of everything on the shelves.
     pub fn best(&self) -> impl Iterator<Item = (String, u8)> {
-        self.goods.iter().map(|one| (one.id.clone(), highest(one)))
+        self.stock
+            .goods
+            .iter()
+            .map(|one| (one.id.clone(), highest(one)))
     }
 
     /// How much better than a new one the player's tool is.
@@ -318,7 +380,7 @@ impl Shop {
         before: &'a Progress,
         after: &'a Progress,
     ) -> impl Iterator<Item = &'a Goods> {
-        self.goods.iter().filter(|goods| {
+        self.stock.goods.iter().filter(|goods| {
             level(goods, after) == 0
                 && self.lock(goods, before).is_some()
                 && self.lock(goods, after).is_none()
@@ -377,17 +439,23 @@ mod tests {
             beaten: String::new(),
             gloats: String::new(),
             brings: Vec::new(),
+            lends: None,
+            teaches: None,
         };
         Shop {
-            places: 2,
-            machines: 2,
-            goods: vec![
-                goods("catapult", GoodsKind::Machine, 0, Some(0)),
-                goods("plane", GoodsKind::Call, 100, Some(0)),
-                goods("laser", GoodsKind::Machine, 200, None),
-                goods("dog", GoodsKind::Animal, 50, Some(2)),
-                goods("mirror", GoodsKind::Shield, 50, Some(0)),
-            ],
+            stock: Stock {
+                start_coins: 0,
+                places: 2,
+                more_after: Vec::new(),
+                machines: 5,
+                goods: vec![
+                    goods("catapult", GoodsKind::Machine, 0, Some(0)),
+                    goods("plane", GoodsKind::Call, 100, Some(0)),
+                    goods("laser", GoodsKind::Machine, 200, None),
+                    goods("dog", GoodsKind::Animal, 50, Some(2)),
+                    goods("mirror", GoodsKind::Shield, 50, Some(0)),
+                ],
+            },
             neighbours: vec![
                 lives("shed", "rocks"),
                 lives("cabin", "laser"),
@@ -475,11 +543,8 @@ mod tests {
     }
 
     #[test]
-    fn a_full_garden_takes_no_more_machines() {
-        let shop = Shop {
-            machines: 1,
-            ..shop()
-        };
+    fn at_most_half_of_the_places_go_to_machines() {
+        let shop = shop();
         let mut progress = player(1000, &["shed", "cabin", "cottage"]);
         shop.buy(&mut progress, "laser").unwrap();
         assert_eq!(packed(&shop, &progress), ["catapult"]);
@@ -489,5 +554,54 @@ mod tests {
         shop.pack(&mut progress, "catapult").unwrap();
         shop.pack(&mut progress, "laser").unwrap();
         assert_eq!(packed(&shop, &progress), ["plane", "laser"]);
+    }
+
+    #[test]
+    fn wins_bring_more_places() {
+        let campaign = wars_levels::campaign().expect("the data loads");
+        let shop = Shop::new(&campaign, |_| true);
+        let found = (0..=10).map(|wins| {
+            let won: Vec<_> = campaign.houses[..wins]
+                .iter()
+                .map(|h| h.id.as_str())
+                .collect();
+            let player = player(0, &won);
+            let next = shop.next_place(&player);
+            (shop.places(&player), shop.machines(&player), next)
+        });
+        let found: Vec<_> = found.collect();
+        assert_eq!(found[0], (4, 2, Some(1)));
+        assert_eq!(found[1], (5, 2, Some(2)));
+        assert_eq!(found[6], (7, 3, Some(1)));
+        assert_eq!(found[7], (8, 4, None));
+        assert_eq!(found[10], (shop.most_places(), 4, None));
+    }
+
+    #[test]
+    fn a_save_with_ten_tools_keeps_the_dearest_and_loses_none() {
+        let campaign = wars_levels::campaign().expect("the data loads");
+        let shop = Shop::new(&campaign, |_| true);
+        let mut progress = player(0, &["garden_shed"]);
+        let all = [
+            "catapult",
+            "plane",
+            "gnomes",
+            "mattress",
+            "pizza",
+            "laser",
+            "crane",
+            "slingshot",
+            "cannon",
+            "hose",
+        ];
+        progress.tools = all.map(|id| (id.to_owned(), 1)).into();
+        progress.tools.insert("gnomes".to_owned(), 2);
+        shop.settle(&mut progress);
+        assert_eq!(progress.tools.len(), all.len());
+        let along = packed(&shop, &progress);
+        assert_eq!(along, ["gnomes", "cannon", "hose", "laser", "crane"]);
+        let before = progress.clone();
+        shop.settle(&mut progress);
+        assert_eq!(progress, before, "the choice stays");
     }
 }

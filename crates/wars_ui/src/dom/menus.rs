@@ -13,7 +13,7 @@ use crate::settings::Settings;
 use crate::street;
 use crate::text::arsenal::READY;
 use crate::text::{self, KeyLayout, button, heading};
-use wars_gear::{Progress, Shop};
+use wars_gear::{Diary, Progress, Shop};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element, HtmlElement};
 
@@ -52,6 +52,11 @@ pub(super) struct Content {
     /// Id of the tool that the player has bought with the last press.
     pub just_bought: Option<String>,
     pub report: Option<HouseReport>,
+    /// The player's fights, for a report about them.
+    pub diary: Diary,
+    /// The errors of this and earlier visits, and whether the report is in the clipboard.
+    pub errors: String,
+    pub copied: bool,
     pub settings: Settings,
     pub layout: KeyLayout,
     pub listening: Option<GameAction>,
@@ -118,6 +123,7 @@ pub(super) fn draw(
         Screen::Settings => settings::draw(parent, content, controls),
         Screen::Confirm(question) => confirm(parent, question, content, controls),
         Screen::Result(_) => result(parent, content, controls),
+        Screen::Report => report(parent, content, controls),
         Screen::Notice(kind) => notice(parent, kind, controls),
     }
 }
@@ -317,6 +323,36 @@ fn confirm(
     Ok(())
 }
 
+/// The text is there to read, so that nobody sends what they have not seen.
+fn report(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn {
+    let page = panel(parent, "note dialog", heading::REPORT)?;
+    page.set_attribute("role", "dialog")?;
+    add_text(&page, "h1", "", heading::REPORT)?;
+    let Player {
+        houses, progress, ..
+    } = &content.street;
+    let text = text::report::report(
+        &content.diary,
+        &content.errors,
+        houses,
+        progress,
+        &content.shop,
+    );
+    let field = add_text(&page, "textarea", "report", &text)?;
+    field.set_attribute("readonly", "")?;
+    field.set_attribute("rows", "12")?;
+    field.set_attribute("aria-label", heading::REPORT)?;
+    let hint = if content.copied {
+        text::report::COPIED
+    } else {
+        text::report::COPY_IT
+    };
+    add_text(&page, "p", "", hint)?.set_attribute("role", "status")?;
+    let row = add(&page, "div", "row")?;
+    controls.button(&row, "button main", button::UNDERSTOOD, Command::Back)?;
+    Ok(())
+}
+
 fn notice(parent: &Element, notice: Notice, controls: &mut Controls) -> Drawn {
     let (title, body) = text::notice(notice);
     let page = panel(parent, "note dialog", title)?;
@@ -385,6 +421,16 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
             add_text(&sum, "span", "", &coins.to_string())?;
         }
     }
+    if report.place {
+        let news = add(&page, "div", "news")?;
+        add_text(&news, "b", "", heading::NEW_PLACE)?;
+        add_text(
+            &news,
+            "span",
+            "",
+            &text::new_place(content.shop().places(content.progress())),
+        )?;
+    }
     if !report.news.is_empty() {
         let news = add(&page, "div", "news")?;
         add_text(&news, "b", "", heading::NEWS)?;
@@ -396,7 +442,8 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     }
 
     // Another choice of tools may help, but only somebody with many of them has a choice.
-    let choice = content.shop().tools(content.progress()).count() > content.shop().places();
+    let choice = content.shop().tools(content.progress()).count()
+        > content.shop().places(content.progress());
     let again = if choice {
         Command::MeetAgain
     } else {

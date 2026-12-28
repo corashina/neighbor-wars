@@ -81,6 +81,8 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.wars_rival]
 opt-level = "s"
+[profile.release.package.wars_tools]
+opt-level = "s"
 [profile.release.package.wars_feel]
 opt-level = "s"
 [profile.release.package.serde]

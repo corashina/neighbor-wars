@@ -26,6 +26,7 @@ pub fn house_cards(campaign: &Campaign, progress: &Progress) -> Vec<HouseCard> {
     houses
         .map(|house| {
             let neighbour = campaign.neighbour(&house.id).cloned();
+            let lent = neighbour.as_ref().and_then(|n| n.lends.clone());
             let (who, quarrel, says, favourite) = neighbour.map_or_else(Default::default, |n| {
                 (n.who, n.quarrel, n.says, n.favourite)
             });
@@ -38,6 +39,7 @@ pub fn house_cards(campaign: &Campaign, progress: &Progress) -> Vec<HouseCard> {
                 quarrel,
                 says,
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
+                lent,
                 prize: pay(campaign, progress, house, share, 0, true).prize,
                 locked: !open,
             };
@@ -53,6 +55,7 @@ pub fn free_cards(campaign: &Campaign) -> Vec<HouseCard> {
     let mut cards = house_cards(campaign, &Progress::default());
     for card in &mut cards {
         card.locked = false;
+        card.lent = None;
     }
     cards
 }
@@ -67,7 +70,11 @@ pub fn kits(
     house: &House,
     mode: Mode,
 ) -> [Kit; 2] {
+    let neighbour = campaign.neighbour(&house.id);
     let mut goods: Vec<_> = shop.packed(progress).chain(shop.always(progress)).collect();
+    let lent = neighbour.and_then(|one| one.lends.as_deref());
+    let lent = lent.filter(|id| mode == Mode::Street && goods.iter().all(|one| one.id != *id));
+    goods.extend(lent.and_then(|id| shop.goods(id)));
     // The order of the shop is also the order of the row and of the number keys.
     let place = |id: &str| campaign.stock.goods.iter().position(|one| one.id == id);
     goods.sort_by_key(|one| place(&one.id));
@@ -78,7 +85,6 @@ pub fn kits(
         }
         Some((Item::from_id(&one.id)?, tuning))
     });
-    let neighbour = campaign.neighbour(&house.id);
     let brings = neighbour.into_iter().flat_map(|one| &one.brings);
     // The data names tools that are still to come.
     let theirs = brings.filter_map(|id| Item::from_id(id));

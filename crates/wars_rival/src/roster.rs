@@ -36,25 +36,23 @@ impl Character {
         found.map_or_else(Self::pensioner, |one| one.1())
     }
 
-    /// 1. Throws whatever is at hand. Weak point: never repairs.
+    /// 1. Throws whatever is at hand. Weak point: never repairs. The first fight teaches the player
+    ///    to throw and to step aside, so many rocks go for the player, and each one is easy to see.
     #[must_use]
     pub fn homeowner() -> Self {
         Self {
             walk: 1.5,
             run: 3.0,
             rest: (4.8, 3.4),
-            spread: 4.2,
-            learning: 0.7,
+            spread: 2.6,
+            learning: 0.6,
+            shows_rocks: Some(0.9),
             likes_rocks: 0.8,
-            likes: &[
-                ("gnomes", 0.8),
-                ("paint_balloon", 0.75),
-                ("trampoline", 0.5),
-            ],
+            likes: &[("gnomes", 0.8), ("trampoline", 0.5)],
             cunning: 0.15,
             spite: 0.05,
             smashes: (0.3, 1.5),
-            player_pause: 14.0,
+            player_pause: 8.0,
             repair_pause: None,
             timing: (0.1, 0.25),
             alertness: 0.5,
@@ -65,7 +63,8 @@ impl Character {
         .without_machine_love()
     }
 
-    /// 2. Weak point: takes very long to step aside. The wooden walls help too.
+    /// 2. Weak point: takes very long to step aside. The wooden walls help too. This fight teaches the
+    ///    player to close holes, so the slingshot goes for the ground floor.
     #[must_use]
     pub fn camper() -> Self {
         Self {
@@ -77,11 +76,10 @@ impl Character {
             likes_rocks: 0.6,
             likes: &[
                 ("slingshot", 0.95),
-                ("catapult", 0.7),
-                ("gnomes", 0.5),
+                ("paint_balloon", 0.6),
                 ("butterfly_net", 0.5),
             ],
-            cunning: 0.2,
+            cunning: 0.5,
             smashes: (0.4, 1.0),
             alertness: 0.7,
             reaction: 2.4,
@@ -92,7 +90,8 @@ impl Character {
         .without_machine_love()
     }
 
-    /// 3. Weak point: watches the catapult after loading it, and never steps aside for that time.
+    /// 3. Weak point: watches the catapult after loading it, and never steps aside for that time. This
+    ///    fight teaches the player to block, so three stones come down at one place before the next.
     #[must_use]
     pub fn pensioner() -> Self {
         Self {
@@ -101,6 +100,7 @@ impl Character {
             rest: (1.4, 0.7),
             spread: 2.0,
             learning: 0.55,
+            shows_rocks: None,
 
             likes_rocks: 0.5,
             likes: &[
@@ -123,7 +123,7 @@ impl Character {
             gloat: 2.5,
             nerves: 2,
             stubborn: 5,
-            machines_stare: 1,
+            machines_stare: 3,
 
             admires_machine: 4.0,
             breaks: None,
@@ -369,6 +369,11 @@ impl Character {
     fn without_machine_love(self) -> Self {
         Self {
             admires_machine: 0.0,
+            machines_stare: if self.machines_stare == Self::pensioner().machines_stare {
+                1
+            } else {
+                self.machines_stare
+            },
             ..self
         }
     }

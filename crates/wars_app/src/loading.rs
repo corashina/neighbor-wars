@@ -4,7 +4,7 @@
 
 use wars_art::scenery::Scenery;
 use wars_guide::Lessons;
-use wars_levels::{House, Rules};
+use wars_levels::{House, Rules, Topic};
 use wars_sim::{Sim, SimBuilder};
 use wars_tools::Kit;
 
@@ -30,6 +30,8 @@ pub struct Start {
     pub family: Vec<Helper>,
     /// Decides what happens by chance in the fight.
     pub seed: u64,
+    /// What this fight teaches, if it is one of the first ones.
+    pub topic: Option<Topic>,
     /// What the player knows already.
     pub lessons: Lessons,
 }
@@ -129,9 +131,10 @@ impl Loading {
                         kits,
                         family,
                         seed,
+                        topic,
                         lessons,
                     } = start;
-                    let mut playing = Playing::new(*sim, houses, rules, kits, seed, lessons);
+                    let mut playing = Playing::new(*sim, houses, rules, kits, seed, topic, lessons);
                     playing.invite(&family);
                     (Stage::Draw, Progress::Ready(Box::new(playing)))
                 }

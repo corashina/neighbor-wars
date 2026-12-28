@@ -13,10 +13,17 @@ pub struct Neighbour {
     pub who: String,
     /// Id of the tool they like best. Beating them puts it into the shop.
     pub favourite: String,
-    /// Ids of the tools they take into the fight, at most [`Stock::places`]. The
-    /// file may name tools that the game does not have yet.
+    /// Ids of the tools they take into the fight. The file may name tools that the game does not
+    /// have yet.
     #[serde(default)]
     pub brings: Vec<String>,
+    /// Id of a tool that the player gets for this fight, without a place and for nothing, because
+    /// the fight teaches how to use it.
+    #[serde(default)]
+    pub lends: Option<String>,
+    /// What a new player learns in this fight.
+    #[serde(default)]
+    pub teaches: Option<Topic>,
     /// What they have against the player, before the first rock flies.
     pub quarrel: String,
     /// What they say before a fight, in their own words. It gives their weak point away.
@@ -27,18 +34,48 @@ pub struct Neighbour {
     pub gloats: String,
 }
 
+/// What one of the first fights is about, in the order of these fights.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Topic {
+    /// Throwing rocks, and stepping aside when one comes back.
+    Dodging,
+    /// Closing holes with planks.
+    Repairing,
+    /// Stopping an attack at the right moment.
+    Blocking,
+}
+
 /// Everything the shop sells.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stock {
     /// Coins of a new player, for a few first tools of their own choice.
     pub start_coins: u32,
-    /// Tools that a player takes into a fight. Rocks and the family need no place.
+    /// Tools that a new player takes into a fight. At most half of them can be machines. Rocks, planks
+    /// and the family need no place.
     pub places: usize,
-    /// How many of them can be machines, because the garden has no more room.
+    /// There is one more place after each of these numbers of wins.
+    pub more_after: Vec<usize>,
+    /// Machines for which the garden has room. Only free play fills it.
     pub machines: usize,
     /// In the order of the shelves.
     pub goods: Vec<Goods>,
+}
+
+impl Stock {
+    /// Tools that a player with so many wins takes into a fight.
+    #[must_use]
+    pub fn places(&self, wins: usize) -> usize {
+        let more = self.more_after.iter().filter(|after| **after <= wins);
+        self.places + more.count()
+    }
+
+    /// How many of these can be machines.
+    #[must_use]
+    pub fn machines_among(&self, places: usize) -> usize {
+        (places / 2).min(self.machines)
+    }
 }
 
 /// One tool or shield.
@@ -185,6 +222,9 @@ pub(crate) fn shop_problems(campaign: &Campaign) -> Vec<String> {
             before = next;
         }
     }
+    if !campaign.stock.more_after.is_sorted_by(|a, b| a < b) {
+        found.push("the wins that bring a place are out of order".to_owned());
+    }
     for house in &campaign.houses {
         let living = neighbours.iter().filter(|n| n.house == house.id).count();
         if living != 1 {
@@ -192,7 +232,7 @@ pub(crate) fn shop_problems(campaign: &Campaign) -> Vec<String> {
         }
     }
     for one in neighbours {
-        for id in &one.brings {
+        for id in one.brings.iter().chain(&one.lends) {
             if !goods.iter().any(|tool| tool.id == *id) {
                 found.push(format!("{}: nobody knows the tool {id}", one.house));
             }

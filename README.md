@@ -71,7 +71,7 @@ This needs Chrome or Chromium. What each picture shows is in `crates/wars_art_vi
 | `crates/wars_tools` | Rules of all tools, from rocks to bees, and of repairs |
 | `crates/wars_rival` | The neighbour played by the computer |
 | `crates/wars_levels` | The ten houses, their neighbours, the shop's goods, the plot and all numbers, as data |
-| `crates/wars_gear` | Coins, results, the shop, the ten tools you take along, and saves |
+| `crates/wars_gear` | Coins, results, the shop, the tools you take along, saves, and the diary for a tester's report |
 | `crates/wars_ui`, `crates/wars_guide` | Menus and display, and hints for new players |
 | `crates/wars_art`, `crates/wars_homes`, `crates/wars_render` | Models, the look of each house, and drawing |
 | `crates/wars_audio*` | Sounds and music made from code |

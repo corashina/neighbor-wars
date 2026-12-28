@@ -2,7 +2,8 @@
 
 use std::f32::consts::TAU;
 
-use wars_sim::{Event as Seen, Owner, STEP, Sim, Vector, Who};
+use wars_core::GRAVITY;
+use wars_sim::{Event as Seen, Flying, Missile, MissileKind, Owner, STEP, Sim, Vector, Who};
 use wars_tools::{
     Catapult, CatapultState, Event, Gift, GiftMoment, GiftState, Item, JobKind, Refusal, Supply,
     Tools,
@@ -18,6 +19,11 @@ const TOO_CLOSE: f32 = 0.5;
 /// Holes higher above the feet than this are out of reach from the same floor, in metres.
 const REACHABLE: f32 = 3.0;
 
+/// A rock that comes down this close to the player is meant for them, and a step this long gets them out
+/// of its way, in metres.
+const AT_THE_PLAYER: f32 = 1.2;
+const STEP_ASIDE: f32 = 0.8;
+
 /// Nobody walks or falls this far in one step, in metres.
 const LEAP: f32 = 1.0;
 
@@ -26,14 +32,16 @@ const LEAP: f32 = 1.0;
 pub enum Deed {
     /// A rock of theirs hit the other house.
     HitHouse,
-    PickedUpStone,
     Loaded,
     Called,
     Nailed,
     TookPlanks,
     Propped,
     Fixed,
-    WasHit,
+    /// A rock came down where they had stood.
+    SteppedAside,
+    /// They stopped something with a tool of defence.
+    Blocked,
     /// They wanted to nail planks without having one.
     LackedPlanks,
     /// They went back to their garden at once.
@@ -54,6 +62,8 @@ const DEEDS: usize = Deed::OpenedTools as usize + 1;
 pub struct Facts {
     last_yaw: Option<f32>,
     last_feet: Vector,
+    /// A rock that flies at the player: which one, and where they stood then.
+    rock: Option<(u32, Vector)>,
     /// Seconds since each deed.
     since: [f32; DEEDS],
 
@@ -66,7 +76,8 @@ pub struct Facts {
     /// How many tools the player has brought.
     pub tools: usize,
     pub has_catapult: bool,
-    pub has_trampoline: bool,
+    /// The number of the key that takes the trampoline.
+    pub trampoline_key: Option<usize>,
     /// The tool in the hand.
     pub chosen: Option<Item>,
     /// The number of the key that takes the plane. A plane without a key is only in the window with
@@ -110,6 +121,7 @@ impl Facts {
         Self {
             last_yaw: None,
             last_feet: sim.person().feet,
+            rock: None,
             since: [f32::INFINITY; DEEDS],
             turned: 0.0,
             walked: 0.0,
@@ -117,7 +129,7 @@ impl Facts {
             plane_price: 0,
             tools: 0,
             has_catapult: false,
-            has_trampoline: false,
+            trampoline_key: None,
             chosen: None,
             plane_key: None,
             family_key: None,
@@ -145,6 +157,7 @@ impl Facts {
         }
         self.coins = coins;
         self.follow_person(sim, yaw);
+        self.follow_rocks(sim);
         self.follow_tools(tools, events);
         self.look_around(sim, tools);
     }
@@ -170,21 +183,49 @@ impl Facts {
                     material: Some(_),
                     ..
                 } if Owner::of_side(at.z) == Owner::Neighbour => self.note(Deed::HitHouse),
-                Seen::KnockedOver { who: Who::You, .. } => self.note(Deed::WasHit),
+                Seen::KnockedOver { who: Who::You, .. } => self.rock = None,
                 _ => {}
             }
         }
+    }
+
+    /// Notices a rock that would hit the player if they stayed, and whether they got out of its way.
+    fn follow_rocks(&mut self, sim: &Sim) {
+        let feet = sim.person().feet;
+        if let Some((id, stood)) = self.rock {
+            let still_flies = |one: &Flying| one.id == id && one.lies.is_none();
+            if !sim.flying().iter().any(still_flies) {
+                self.rock = None;
+                if feet.distance(stood) > STEP_ASIDE {
+                    self.note(Deed::SteppedAside);
+                }
+            }
+            return;
+        }
+        let coming = sim.flying().iter().find(|one| {
+            let Missile {
+                kind,
+                owner,
+                at,
+                velocity,
+                ..
+            } = one.missile;
+            // How long it falls until it is as low as the player's belt.
+            let (down, drop) = (velocity.y, at.y - feet.y - BELT);
+            let seconds = (down + (down * down + 2.0 * GRAVITY * drop).max(0.0).sqrt()) / GRAVITY;
+            let lands = at + velocity * seconds;
+            let miss = (lands.x - feet.x).hypot(lands.z - feet.z);
+            let theirs = kind == MissileKind::Rock && owner == Owner::Neighbour;
+            theirs && one.lies.is_none() && miss < AT_THE_PLAYER
+        });
+        self.rock = coming.map(|one| (one.id, feet));
     }
 
     fn follow_tools(&mut self, tools: &Tools, events: &[Event]) {
         const YOU: Owner = Owner::You;
         for event in events {
             let deed = match *event {
-                Event::PickedUp {
-                    owner: YOU,
-                    supply: Supply::Stones,
-                    ..
-                } => Deed::PickedUpStone,
+                Event::Blocked { owner: YOU, .. } => Deed::Blocked,
                 Event::Filled {
                     owner: YOU,
                     item: Item::Catapult,
@@ -224,11 +265,11 @@ impl Facts {
         let kit = tools.kit(YOU);
         self.tools = kit.items().count();
         self.has_catapult = kit.has(Item::Catapult);
-        self.has_trampoline = kit.has(Item::Trampoline);
         self.chosen = tools.chosen(YOU);
         let keys = GameAction::TOOLS.len();
-        let mut row = kit.items().take(keys);
-        self.plane_key = row.position(|item| item == Item::Plane);
+        let key_of = |tool: Item| kit.items().take(keys).position(|item| item == tool);
+        self.plane_key = key_of(Item::Plane);
+        self.trampoline_key = key_of(Item::Trampoline);
         self.plane_price = tools.price(YOU, Item::Plane);
         self.loaded = catapult.loads;
         self.stones = tools.carries(YOU, Supply::Stones);
