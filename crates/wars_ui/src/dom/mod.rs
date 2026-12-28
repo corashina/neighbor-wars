@@ -40,13 +40,14 @@ use menus::{Content, Player};
 use std::cell::RefCell;
 use std::rc::Rc;
 pub use store::LocalStore;
-use wars_gear::save::{self, Loaded, SaveDocument};
-use wars_gear::{Progress, Shop};
+use wars_gear::diary::ERRORS_KEY;
+use wars_gear::save::{self, Loaded, SaveDocument, SaveStore};
+use wars_gear::{Diary, Progress, Shop};
 use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, KeyboardEvent,
-    MouseEvent, Window, console,
+    Document, Element, Event, EventTarget, HtmlDocument, HtmlElement, HtmlInputElement,
+    HtmlTextAreaElement, KeyboardEvent, MouseEvent, Window, console,
 };
 
 const STYLE: &str = concat!(
@@ -166,6 +167,9 @@ impl Ui {
                 family: FamilyView::default(),
                 just_bought: None,
                 report: None,
+                diary: Diary::default(),
+                errors: String::new(),
+                copied: false,
                 settings: Settings::default(),
                 layout: KeyLayout::new(),
                 listening: None,
@@ -255,6 +259,18 @@ impl Ui {
                 place,
             };
             state.draw(false)
+        });
+    }
+
+    /// Takes over what a report tells about the player's fights, and saves it.
+    pub fn keep_diary(&self, diary: &Diary) {
+        self.with(|state| {
+            state.content.diary = diary.clone();
+            // A report is not worth a message to somebody who may never want one.
+            if let Err(error) = save::save(&mut LocalStore, diary) {
+                console::warn_1(&error.to_string().into());
+            }
+            Ok(())
         });
     }
 
@@ -547,7 +563,32 @@ impl State {
         } else if self.mouse_locked {
             self.document.exit_pointer_lock();
         }
+        if self.screens.top() == Screen::Report {
+            let errors = LocalStore.read(ERRORS_KEY).ok().flatten();
+            self.content.errors = errors.unwrap_or_default();
+            self.content.copied = false;
+            self.draw(true)?;
+            return self.copy_report();
+        }
         self.draw(true)
+    }
+
+    /// Puts the report on the screen into the clipboard. The browser allows that only while it handles
+    /// the player's click. The newer way to copy is closed to a page inside another page.
+    fn copy_report(&mut self) -> Result<(), JsValue> {
+        let field = self.menus.query_selector("textarea.report")?;
+        let Some(field) = field.and_then(|field| field.dyn_into::<HtmlTextAreaElement>().ok())
+        else {
+            return Ok(());
+        };
+        field.select();
+        let document = self.document.dyn_ref::<HtmlDocument>();
+        self.content.copied = document.is_some_and(|d| d.exec_command("copy").unwrap_or(false));
+        if self.content.copied {
+            return self.draw(false);
+        }
+        // The text stays selected, so that the player can copy it with the keyboard.
+        Ok(())
     }
 
     /// Draws the menus again. `entering` plays the entrance of a new screen.
@@ -992,11 +1033,17 @@ impl State {
         {
             event.prevent_default();
             return self.run(Command::Back);
-        } else if Self::control_at(event).is_none() {
+        } else if Self::control_at(event).is_none() && !Self::is_text(event) {
             // A click beside the buttons must not take the focus away.
             event.prevent_default();
         }
         Ok(())
+    }
+
+    /// Whether an event happened on text that the player may select.
+    fn is_text(event: &Event) -> bool {
+        let target = event.target();
+        target.is_some_and(|target| target.has_type::<HtmlTextAreaElement>())
     }
 
     fn mouse_up(&mut self, event: &Event) -> Result<(), JsValue> {

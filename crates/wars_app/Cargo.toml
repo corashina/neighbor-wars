@@ -33,6 +33,7 @@ wasm-bindgen = { workspace = true }
 web-sys = { workspace = true, features = [
     "Document",
     "Element",
+    "ErrorEvent",
     "Event",
     "EventTarget",
     "HtmlCanvasElement",

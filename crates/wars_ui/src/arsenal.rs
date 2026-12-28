@@ -7,7 +7,7 @@ use crate::family::{FamilyView, Task};
 use crate::fight::ToolValues;
 use crate::screens::{Command, Pick};
 use crate::text::{self, arsenal as words};
-use wars_gear::{Progress, Shop};
+use wars_gear::{Progress, Shop, shop::Offer};
 use wars_levels::{Goods, GoodsKind, Role};
 use wars_tools::{Item, Tool};
 
@@ -20,10 +20,12 @@ pub enum CellState {
     Stays,
     /// Every place is taken, so something else has to stay at home first.
     NoPlace,
-    /// The same, because the garden has no room for one more machine.
-    NoGarden,
+    /// The same, because no more than this many of the tools can be machines.
+    NoGarden(usize),
     /// It comes along without a place.
     Always,
+    /// The same, but only to this fight, which teaches how to use it.
+    Lent,
     /// During a fight: how it is doing.
     Fight(ToolValues),
     /// The planks, and how many the player carries.
@@ -97,9 +99,11 @@ impl Cell {
     pub fn command(&self) -> Option<Command> {
         match &self.state {
             CellState::Comes | CellState::Stays => Some(Command::Pack(self.id.clone())),
-            CellState::NoPlace | CellState::NoGarden | CellState::Always | CellState::Helps(_) => {
-                None
-            }
+            CellState::NoPlace
+            | CellState::NoGarden(_)
+            | CellState::Always
+            | CellState::Lent
+            | CellState::Helps(_) => None,
             CellState::Fight(values) => Some(Command::Take(Pick::Tool(values.tool))),
             CellState::Planks(_) => Some(Command::Take(Pick::Planks)),
         }
@@ -130,20 +134,22 @@ pub struct Arsenal {
 }
 
 impl Arsenal {
-    /// Before a fight.
-    pub fn before_a_fight(shop: &Shop, progress: &Progress) -> Self {
+    /// Before a fight. `lent` is the id of a tool that comes along to this one in any case.
+    pub fn before_a_fight(shop: &Shop, progress: &Progress, lent: Option<&str>) -> Self {
         let packed: Vec<&Goods> = shop.packed(progress).collect();
         let state = |goods: &Goods| {
             if !shop.needs_place(goods) {
                 CellState::Always
             } else if packed.iter().any(|one| one.id == goods.id) {
                 CellState::Comes
+            } else if lent == Some(goods.id.as_str()) {
+                CellState::Lent
             } else if shop.has_room(progress, goods) {
                 CellState::Stays
-            } else if packed.len() < shop.places()
+            } else if packed.len() < shop.places(progress)
                 || packed.iter().all(|one| one.kind == GoodsKind::Machine)
             {
-                CellState::NoGarden
+                CellState::NoGarden(shop.machines(progress))
             } else {
                 CellState::NoPlace
             }
@@ -151,11 +157,15 @@ impl Arsenal {
         let mut arsenal = Self::default();
         // The fight hands out the keys in this order too.
         let mut keys = GameAction::TOOLS.into_iter();
-        for offer in shop.offers(progress).filter(|offer| offer.level > 0) {
+        let has = |offer: &Offer<'_>| offer.level > 0 || lent == Some(offer.goods.id.as_str());
+        for offer in shop.offers(progress).filter(has) {
             let mut cell = Cell::of(offer.goods, state(offer.goods));
             let list = if offer.goods.kind == GoodsKind::Family {
                 &mut arsenal.family
-            } else if !matches!(cell.state, CellState::Comes | CellState::Always) {
+            } else if !matches!(
+                cell.state,
+                CellState::Comes | CellState::Always | CellState::Lent
+            ) {
                 &mut arsenal.home
             } else {
                 cell.key = keys.next();
@@ -269,8 +279,8 @@ mod tests {
     #[test]
     fn every_tool_is_there_once_and_says_what_it_does_and_how() {
         for shop in [shop(), shop().for_free_play()] {
-            let arsenal = Arsenal::before_a_fight(&shop, &everything(&shop));
-            assert_eq!(arsenal.row.len(), GameAction::TOOLS.len());
+            let player = everything(&shop);
+            let arsenal = Arsenal::before_a_fight(&shop, &player, None);
             assert_eq!(arsenal.before().count(), Item::ALL.len());
             for cell in arsenal.before() {
                 assert!(!cell.about.is_empty(), "{}", cell.id);
@@ -280,17 +290,32 @@ mod tests {
     }
 
     #[test]
+    fn a_lent_tool_comes_along_without_a_place() {
+        let shop = shop();
+        let row = |player: &Progress| {
+            let arsenal = Arsenal::before_a_fight(&shop, player, Some("trampoline"));
+            let states = arsenal.row.into_iter().map(|cell| (cell.id, cell.state));
+            states.collect::<Vec<_>>()
+        };
+        let lent = ("trampoline".to_owned(), CellState::Lent);
+        assert_eq!(row(&Progress::default()), std::slice::from_ref(&lent));
+        let full = row(&everything(&shop));
+        assert_eq!(full.len(), 5, "four places and what is lent");
+        assert!(full.contains(&lent));
+    }
+
+    #[test]
     fn says_why_a_tool_has_to_stay() {
         let shop = shop();
         let state = |shop: &Shop, id: &str| {
-            let arsenal = Arsenal::before_a_fight(shop, &everything(shop));
+            let arsenal = Arsenal::before_a_fight(shop, &everything(shop), None);
             let mut home = arsenal.home.into_iter();
             home.find(|cell| cell.id == id).unwrap().state
         };
         assert_eq!(state(&shop, "goats"), CellState::NoPlace);
         assert_eq!(
             state(&shop.for_free_play(), "magnet"),
-            CellState::NoGarden,
+            CellState::NoGarden(5),
             "free play counts only machines"
         );
     }

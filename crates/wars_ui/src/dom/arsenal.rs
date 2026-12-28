@@ -34,11 +34,14 @@ pub(super) fn meet(
     top_row(&page, words::READY, "", content, controls)?;
 
     let (progress, shop) = (content.progress(), content.shop());
-    let arsenal = Arsenal::before_a_fight(shop, progress);
+    let arsenal = Arsenal::before_a_fight(shop, progress, house.lent.as_deref());
     let looks_at = content.looks_at.as_deref();
     let mut all = arsenal.before();
+    let is_lent = |cell: &&Cell| cell.state == CellState::Lent;
     let chosen = all
         .position(|cell| looks_at == Some(cell.id.as_str()))
+        // The player has not asked for it, so the screen tells about it first.
+        .or_else(|| arsenal.before().position(|cell| is_lent(&cell)))
         .or_else(|| arsenal.before().position(|cell| cell.key.is_some()))
         .unwrap_or(0);
     let is_chosen = |cell: &Cell| arsenal.before().nth(chosen) == Some(cell);
@@ -72,13 +75,25 @@ pub(super) fn meet(
     let head = add(&along, "div", "head")?;
     add_text(&head, "h2", "", words::ALONG)?;
     let taken = shop.packed(progress).count();
-    let taken = words::places(taken, shop.places(), content.is_free());
+    let places = shop.places(progress);
+    let lent = arsenal.row.iter().filter(is_lent).count();
+    let taken = words::places(taken, places, content.is_free());
     add_text(&head, "p", "taken", &taken)?.set_attribute("role", "status")?;
+    if lent > 0 {
+        add_text(&head, "p", "", words::PLUS_LENT)?;
+    } else if let Some(wins) = shop.next_place(progress) {
+        add_text(&head, "p", "", &words::next_place(wins))?;
+    }
     let row = add(&along, "div", "packed")?;
     for cell in &arsenal.row {
         tile(&row, cell, is_chosen(cell), content, controls)?;
     }
-    for _ in arsenal.row.len()..GameAction::TOOLS.len() {
+    let slots = if content.is_free() {
+        GameAction::TOOLS.len()
+    } else {
+        places + lent
+    };
+    for _ in arsenal.row.len()..slots {
         add(&row, "i", "slot")?;
     }
     for cell in &arsenal.family {
@@ -218,7 +233,7 @@ fn tile(
     let state = match cell.state {
         CellState::Comes => "comes",
         CellState::Stays => "stays",
-        CellState::NoPlace | CellState::NoGarden => "no-room",
+        CellState::NoPlace | CellState::NoGarden(_) => "no-room",
         _ => "always",
     };
     tile.set_attribute("data-state", state)?;

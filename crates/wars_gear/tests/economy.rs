@@ -111,19 +111,40 @@ fn a_player_without_coins_can_earn_their_way_on() {
     }
 }
 
+/// Coins for a tool or a relative with every improvement.
+fn whole_price(one: &Goods) -> u32 {
+    one.price + one.improvements.iter().map(|more| more.price).sum::<u32>()
+}
+
 #[test]
-fn ten_wins_pay_for_about_two_thirds_of_the_shop() {
+fn ten_wins_pay_for_about_half_of_the_shop() {
     let mut player = Player::new(ALL_TOOLS, 1);
-    let goods = &player.campaign.stock.goods;
-    let price =
-        |one: &Goods| one.price + one.improvements.iter().map(|more| more.price).sum::<u32>();
-    let all: u32 = goods.iter().map(price).sum();
+    let all: u32 = player.campaign.stock.goods.iter().map(whole_price).sum();
     player.progress.tools.insert("plane".to_owned(), 1);
     for number in 0..10 {
         player.fight(number, 0.7);
     }
     let share = player.progress.money as f32 / all as f32;
-    assert!((0.6..0.75).contains(&share), "{share}");
+    assert!((0.45..0.6).contains(&share), "{share}");
+}
+
+/// Otherwise there would be nothing left to decide, because only a few tools fit into a fight.
+#[test]
+fn coins_run_out_before_every_place_has_the_best_tool() {
+    let mut player = Player::new(ALL_TOOLS, 1);
+    for number in 0..8 {
+        player.fight(number, 0.7);
+        let (shop, progress) = (&player.shop, &player.progress);
+        let offers = shop.offers(progress);
+        let open = offers.filter(|one| !matches!(one.state, OfferState::Locked(_)));
+        let (mut tools, family): (Vec<_>, Vec<_>) = open
+            .map(|one| one.goods)
+            .partition(|one| shop.needs_place(one));
+        tools.sort_by_key(|one| std::cmp::Reverse(whole_price(one)));
+        let best = tools.into_iter().take(shop.places(progress));
+        let price: u32 = best.chain(family).map(whole_price).sum();
+        assert!(progress.money < price, "win {}: {price}", number + 1);
+    }
 }
 
 #[test]

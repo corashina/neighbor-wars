@@ -19,6 +19,10 @@ pub struct Character {
     /// Share of the miss that is left with each further shot at the same spot.
     pub learning: f32,
 
+    /// Holds each rock up for so many seconds, and then throws it in a high and slow arc. So a player
+    /// can learn to step aside. `None` for everybody who throws at once.
+    pub shows_rocks: Option<f32>,
+
     /// How much they like to throw rocks, up to 1. They never do what they like 0.
     pub likes_rocks: f32,
     /// The same for tools, by [`Item::id`]. They leave a tool alone that is not in the list. The
@@ -89,6 +93,7 @@ impl Character {
             rest: (1.2, 0.9),
             spread: 1.8,
             learning: 0.6,
+            shows_rocks: None,
             likes_rocks: 0.5,
             likes: PLAYER,
             cunning: 0.5,

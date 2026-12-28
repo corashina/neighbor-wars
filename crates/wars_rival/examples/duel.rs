@@ -21,12 +21,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use wars_core::{Owner, Parcel, Relative, Who};
-use wars_levels::{Campaign, House, PartKind, Plot};
+use wars_levels::{Campaign, House, Improvement, PartKind, Plot};
 use wars_rival::{Character, Command, Foe, Rival, Scene, Yard};
 use wars_sim::{Burst, Event as Seen, Missile, MissileKind, RoomStatus, Sim, Strike, Whirl};
 use wars_tools::{
     BurstKind, Event, Flyer, GiftMoment, Help, Item, Job, JobKind, Kit, Load, Moment, Order, STEP,
-    Special, SpecialMoment, SpecialMove, Tool, Tools, Vec3, Wall, Way, World,
+    Special, SpecialMoment, SpecialMove, Tool, Tools, Tuning, Vec3, Wall, Way, World,
 };
 
 const WIN: f32 = 0.7;
@@ -944,8 +944,9 @@ fn fight(
     }
 }
 
-/// What a player can have bought when they have beaten so many neighbours: of all that is in the
-/// shop and that the prizes pay for, the ten tools that they like best.
+/// What a player can have bought when they have beaten so many neighbours, of all that is in the shop
+/// and that the prizes pay for: first the tools that they like best, for all their places, and then
+/// improvements of these.
 fn bought(campaign: &Campaign, beaten: usize, family: &[Relative]) -> (Kit, Vec<Relative>) {
     let player = Character::average();
     let goods = campaign.stock.goods.iter().filter(|one| {
@@ -969,13 +970,48 @@ fn bought(campaign: &Campaign, beaten: usize, family: &[Relative]) -> (Kit, Vec<
     }
     let items = goods
         .iter()
-        .filter_map(|one| Some((Item::from_id(&one.id)?, one.price)));
+        .filter_map(|one| Some((Item::from_id(&one.id)?, *one)));
     let mut liked: Vec<_> = items
         .filter(|(item, _)| player.likes(*item) > 0.0)
         .collect();
     liked.sort_by(|(a, _), (b, _)| player.likes(*b).total_cmp(&player.likes(*a)));
-    let kit = liked.into_iter().filter(|(_, price)| pay(*price));
-    (Kit::new(kit.map(|(item, _)| item)), come)
+    let mut room = campaign.stock.places(beaten);
+    let mut garden = campaign.stock.machines_among(room);
+    let mut kit = Vec::new();
+    for (item, one) in liked {
+        let machine = item.way() == Way::Machine;
+        if room > 0 && (garden > 0 || !machine) && pay(one.price) {
+            room -= 1;
+            garden -= usize::from(machine);
+            kit.push((item, one, Improvement::NONE));
+        }
+    }
+    let most = kit.iter().map(|(_, one, _)| one.improvements.len()).max();
+    for level in 0..most.unwrap_or(0) {
+        for (_, one, better) in &mut kit {
+            let next = one.improvements.get(level);
+            if let Some(next) = next.filter(|next| pay(next.price)) {
+                *better = *next;
+            }
+        }
+    }
+    let tuned = kit.into_iter().map(|(item, _, better)| {
+        let tuning = Tuning {
+            wait: better.wait,
+            health: better.health,
+            price: better.call_price,
+            amount: better.amount,
+        };
+        (item, tuning)
+    });
+    (Kit::tuned(tuned), come)
+}
+
+/// The same tools, and these.
+fn with(kit: Kit, more: &[Item]) -> Kit {
+    let more = more.iter().filter(|item| !kit.has(**item));
+    let more = more.map(|item| (*item, Tuning::default()));
+    Kit::tuned(kit.items().map(|item| (item, kit.tuning(item))).chain(more))
 }
 
 fn main() {
@@ -1044,11 +1080,12 @@ fn measure(
         Some(ids) => Kit::new(ids.split(',').filter_map(Item::from_id)),
         None => yours,
     };
+    let lent = neighbour.lends.as_deref().and_then(Item::from_id);
+    let yours = with(yours, lent.into_iter().collect::<Vec<_>>().as_slice());
     // Such as "+trampoline,net": both sides have these tools too.
     let more = how.and_then(|how| how.strip_prefix('+')).unwrap_or("");
     let more: Vec<_> = more.split(',').filter_map(Item::from_id).collect();
-    let with_more = |kit: Kit| Kit::new(kit.items().chain(more.iter().copied()));
-    let mut kits = [yours, Kit::new(brings)].map(with_more);
+    let mut kits = [yours, Kit::new(brings)].map(|kit| with(kit, &more));
     if how == Some("here") {
         houses[1] = houses[0];
     }

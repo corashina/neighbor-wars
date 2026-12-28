@@ -34,7 +34,7 @@ impl FreePlay {
         // What stays has to be at home, or it would move up as soon as another tool goes.
         let stays = ids.into_iter().enumerate().filter(|(place, id)| {
             let comes = self.along.as_ref().map(|along| along.contains(id));
-            !comes.unwrap_or(*place < shop.places())
+            !comes.unwrap_or(*place < shop.places(&player))
         });
         player.at_home = stays.map(|(_, id)| id).collect();
         player
@@ -78,7 +78,7 @@ mod tests {
         let mut player = free.player(&shop);
         shop.pack(&mut player, "catapult").expect("it stays");
         assert!(!packed(&shop, &player).contains(&"catapult".to_owned()));
-        assert_eq!(packed(&shop, &player).len(), shop.places() - 1);
+        assert_eq!(packed(&shop, &player).len(), shop.places(&player) - 1);
         shop.pack(&mut player, "magnet").expect("there is room");
         free.sky = Some("farmhouse".to_owned());
         free.remember(&shop, &player);

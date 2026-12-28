@@ -2,11 +2,12 @@
 
 use wars_art::scenery::Kind;
 use wars_core::{Owner, Relative};
+use wars_gear::diary::{End, Fought};
 use wars_gear::save::SaveDocument;
 use wars_gear::save::{self, Loaded};
-use wars_gear::{FreePlay, Progress, Shop};
+use wars_gear::{Diary, FreePlay, Progress, Shop};
 use wars_guide::Lessons;
-use wars_levels::{Campaign, House, Rules};
+use wars_levels::{Campaign, House, Rules, Topic};
 use wars_tools::{Help, Item, Kit};
 use wars_ui::dom::{LocalStore, Ui};
 use wars_ui::fight::{FightView, left};
@@ -22,6 +23,9 @@ use crate::{Controls, Display, Fight, Helper, Playing, career};
 /// The player sees a lost fight for this many seconds before the result covers it. A win has an end
 /// of its own, see [`Fight::triumph`].
 const SEE_THE_END: f32 = 4.0;
+
+/// Frames between two saves of the diary, about five seconds.
+const SAVE_EVERY: u32 = 300;
 
 /// Seconds from the end of the fight to its result.
 fn wait(winner: Owner) -> f32 {
@@ -54,6 +58,9 @@ pub struct Menus {
     free: FreePlay,
     mode: Mode,
     lessons: Lessons,
+    diary: Diary,
+    /// The frames until the diary is saved again.
+    save_in: u32,
     /// The house being fought at, as its place in the campaign.
     house: Option<usize>,
     /// The result of this fight is saved, and the player sees it or has seen it.
@@ -70,7 +77,8 @@ impl Menus {
         ui.fill_shop(shop.clone());
         let free_shop = shop.clone().for_free_play();
         let progress = ui.load::<Progress>();
-        let progress = progress.unwrap_or_else(|| Progress::new(campaign.stock.start_coins));
+        let mut progress = progress.unwrap_or_else(|| Progress::new(campaign.stock.start_coins));
+        shop.settle(&mut progress);
         ui.show_progress(&progress, career::house_cards(&campaign, &progress));
         let free: FreePlay = load_quietly();
         let menus = Self {
@@ -82,10 +90,13 @@ impl Menus {
             free,
             mode: Mode::default(),
             lessons: load_quietly(),
+            diary: load_quietly(),
+            save_in: 0,
             house: None,
             finished: false,
         };
         menus.free_changed();
+        menus.ui.keep_diary(&menus.diary);
         Ok(menus)
     }
 
@@ -235,6 +246,8 @@ impl Menus {
             }
             UiAction::LeaveHouse => {
                 self.house = None;
+                self.diary.leave();
+                self.ui.keep_diary(&self.diary);
                 Some(Request::Leave)
             }
             UiAction::Buy(id) => {
@@ -279,13 +292,24 @@ impl Menus {
             }
             UiAction::Take(pick) => Some(Request::Take(pick)),
             UiAction::SettingsChanged => Some(Request::Settings),
-            UiAction::Pause | UiAction::Resume => None,
+            UiAction::Pause => {
+                // The player may be on the way to their report.
+                self.save_in = 0;
+                None
+            }
+            UiAction::Resume => None,
         }
     }
 
     fn start(&mut self, number: usize) -> Request {
         self.house = Some(number);
         self.finished = false;
+        self.diary.begin(Fought {
+            house: self.house(number).id.clone(),
+            free: self.mode == Mode::Free,
+            ..Fought::default()
+        });
+        self.ui.keep_diary(&self.diary);
         Request::Start(number)
     }
 
@@ -306,6 +330,7 @@ impl Menus {
         if self.ui.explains_tools() {
             playing.guide.tools_opened();
         }
+        self.write_down(playing);
         let intent = controls.intent();
         let news = playing.news();
         let fight = &mut playing.fight;
@@ -325,6 +350,33 @@ impl Menus {
             fight.end_triumph();
             self.finish(winner, fight);
         }
+    }
+
+    /// Keeps the diary up to date, now and then in the browser too, in case the page is closed.
+    fn write_down(&mut self, playing: &Playing) {
+        let Some(now) = self.diary.now() else {
+            return;
+        };
+        self.save_in = self.save_in.saturating_sub(1);
+        let winner = playing.fight.winner();
+        if self.save_in > 0 && winner.is_none() {
+            return;
+        }
+        self.save_in = SAVE_EVERY;
+        playing.note(now);
+        now.end = match winner {
+            Some((Owner::You, _)) => End::Won,
+            Some((Owner::Neighbour, _)) => End::Lost,
+            None => End::None,
+        };
+        self.ui.keep_diary(&self.diary);
+    }
+
+    /// What the fight at this house teaches. Free play teaches nothing on purpose.
+    pub fn topic(&self, number: usize) -> Option<Topic> {
+        let street = self.mode == Mode::Street;
+        let house = self.campaign.houses.get(number).filter(|_| street)?;
+        self.campaign.neighbour(&house.id)?.teaches
     }
 
     /// What the player has learnt so far.
@@ -364,6 +416,7 @@ impl Menus {
             kept: 0,
             prize: 0,
             last: false,
+            place: false,
             news: Vec::new(),
         };
         if self.mode == Mode::Free {
@@ -385,6 +438,7 @@ impl Menus {
         report.prize = pay.prize;
         report.last = career::beat_everybody(&self.campaign, &self.progress)
             && !career::beat_everybody(&self.campaign, &before);
+        report.place = self.shop.places(&self.progress) > self.shop.places(&before);
         report.news = news.map(|one| [one.id.clone(), one.name.clone()]).collect();
         self.progress_changed();
         self.ui.show_result(report);

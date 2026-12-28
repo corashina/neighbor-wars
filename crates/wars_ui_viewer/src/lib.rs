@@ -96,6 +96,7 @@ pub fn start() -> Result<(), JsValue> {
                 quarrel: neighbour.quarrel.clone(),
                 says: neighbour.says.clone(),
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
+                lent: neighbour.lends.clone(),
                 prize: house.payout,
                 locked: number > BEATEN,
             })
@@ -281,6 +282,7 @@ impl Preview {
             kept: (theirs * 500.0) as u32,
             prize: if ending == Ending::Won { 400 } else { 0 },
             last: self.name == "street",
+            place: ending == Ending::Won,
             news: if ending == Ending::Won {
                 [["dog", "Dog"], ["hose", "Garden hose"]]
                     .map(|one| one.map(str::to_owned))

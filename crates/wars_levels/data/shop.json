@@ -1,6 +1,7 @@
 {
   "start_coins": 300,
-  "places": 10,
+  "places": 4,
+  "more_after": [1, 3, 5, 7],
   "machines": 5,
   "goods": [
     { "id": "catapult", "name": "Catapult", "role": "attack", "kind": "machine", "price": 120, "after": 0,

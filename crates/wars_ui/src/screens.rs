@@ -33,6 +33,8 @@ pub enum Screen {
     Confirm(Question),
     /// How the fight ended.
     Result(Ending),
+    /// What a tester copies and sends to whoever makes the game.
+    Report,
     /// Something the player should know about their save.
     Notice(Notice),
 }
@@ -164,6 +166,7 @@ pub enum Command {
     OpenArsenal,
     Take(Pick),
     OpenSettings,
+    OpenReport,
     /// Get ready for a house, by its place in the list.
     Meet(usize),
     /// Get ready for the last house again.
@@ -258,7 +261,10 @@ impl Screens {
 
     /// The menu to show, dimmed and out of reach, behind a question or notice.
     pub fn behind_top(&self) -> Option<Screen> {
-        if !matches!(self.top(), Screen::Confirm(_) | Screen::Notice(_)) {
+        if !matches!(
+            self.top(),
+            Screen::Confirm(_) | Screen::Report | Screen::Notice(_)
+        ) {
             return None;
         }
         let below = self.stack.len().checked_sub(2)?;
@@ -350,6 +356,7 @@ impl Screens {
                 }
             }
             Command::OpenSettings => self.open(Screen::Settings, button),
+            Command::OpenReport => self.open(Screen::Report, button),
             Command::Meet(house) => {
                 (self.last_met, self.picked, self.looks_at) = (house, Some(house), None);
                 self.open(Screen::Meet(house), button);
@@ -491,7 +498,7 @@ impl Screens {
 }
 
 /// A house as the player sees it when picking one.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HouseCard {
     /// The house's permanent id.
     pub id: String,
@@ -505,6 +512,8 @@ pub struct HouseCard {
     pub says: String,
     /// Id and name of the tool they like best.
     pub favourite: Option<(String, String)>,
+    /// Id of a tool that the player gets for this fight only.
+    pub lent: Option<String>,
     /// Coins for beating them now.
     pub prize: u32,
     /// Whether it can't be played yet.
@@ -532,6 +541,8 @@ pub struct HouseReport {
     pub prize: u32,
     /// This was the last neighbour who was still unbeaten.
     pub last: bool,
+    /// This win brought one more place for a tool.
+    pub place: bool,
     /// The id and the name of everything that this win brought into the shop.
     pub news: Vec<[String; 2]>,
 }

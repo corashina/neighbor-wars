@@ -5,6 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 use wars_art::scenery::{Kind, Scenery};
 use wars_audio::{Ear, Scene};
 use wars_core::{AutoResolution, FixedStep, Owner};
+use wars_gear::diary::{ERRORS_KEY, with_error};
 use wars_gear::save::SaveStore;
 use wars_sim::Sim;
 use wars_tools::{Kit, Tool};
@@ -12,8 +13,8 @@ use wars_ui::dom::LocalStore;
 use wars_ui::screens::Pick;
 use wasm_bindgen::{convert::FromWasmAbi, prelude::*};
 use web_sys::{
-    Document, Event, EventTarget, HtmlCanvasElement, HtmlElement, WebGl2RenderingContext,
-    WebGlContextAttributes, WebGlPowerPreference, Window,
+    Document, ErrorEvent, Event, EventTarget, HtmlCanvasElement, HtmlElement,
+    WebGl2RenderingContext, WebGlContextAttributes, WebGlPowerPreference, Window,
 };
 
 use crate::light::LightWorker;
@@ -123,7 +124,9 @@ pub fn bring_special() {
 fn start() -> Result<(), JsValue> {
     // Without this, a crash shows only "unreachable" and a function number.
     std::panic::set_hook(Box::new(|panic| {
-        web_sys::console::error_1(&panic.to_string().into());
+        let error = panic.to_string();
+        web_sys::console::error_1(&error.as_str().into());
+        remember_error(&error);
     }));
 
     // The sound worker loads the same file, and a worker has no window.
@@ -175,10 +178,27 @@ fn start() -> Result<(), JsValue> {
     };
     PAGE.set(Some(page));
     listen_to_player(&window, &document)?;
+    listen(&window, "error", |event: ErrorEvent| {
+        // A crash of the game has written itself down, in better words.
+        if !event.message().contains("unreachable") {
+            remember_error(&event.message());
+        }
+    })?;
+    listen(&canvas, "webglcontextlost", |_: Event| {
+        remember_error("The graphics card was reset");
+    })?;
     listen(&window, "resize", |_: Event| {
         with_page(|page| page.measure_in = 0);
     })?;
     start_frames(window)
+}
+
+/// Keeps an error for the report of a tester. It must not need the page, which may be broken.
+fn remember_error(error: &str) {
+    let old = LocalStore.read(ERRORS_KEY).ok().flatten();
+    let all = with_error(&old.unwrap_or_default(), error);
+    // Without a store there is no report either.
+    let _ = LocalStore.write(ERRORS_KEY, &all);
 }
 
 /// What this PC could draw the last time. Without a memory it starts with the richest picture.
@@ -397,6 +417,7 @@ impl Page {
             kits: self.menus.kits(number),
             family: self.menus.family(),
             seed: self.steps_run,
+            topic: self.menus.topic(number),
             lessons: self.menus.lessons(),
         });
         self.loading = Some(loading);
