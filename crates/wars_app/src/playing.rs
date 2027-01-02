@@ -8,16 +8,16 @@ use wars_audio_events::{SoundLink, ear};
 use wars_core::{Owner, Relative, Who};
 use wars_feel::Feel;
 use wars_gear::diary::Fought;
-use wars_guide::{Guide, Lessons};
-use wars_levels::{House, Rules, Topic};
+use wars_guide::Guide;
+use wars_levels::{House, Rules};
 use wars_sim::Sim;
-use wars_tools::{Event, Help, Item, Kit, Moment, STEP, Tool};
+use wars_tools::{Event, Help, Item, Moment, STEP, Tool};
 use wars_ui::GameAction;
 use wars_ui::fight::{News, Praise, Refusal};
 use wars_ui::guide::{GuideView, Tip};
 
 use crate::{
-    Fight, Helper, Intent, display,
+    Fight, Helper, Intent, Start, display,
     hands::Follow,
     lead::{self, Lead},
     neighbours,
@@ -47,23 +47,20 @@ pub struct Playing {
 }
 
 impl Playing {
-    /// `sim` must be new and have the same `houses`: yours and the neighbour's. `kits` are what you
-    /// and the neighbour bring. `seed` decides what
-    /// happens by chance, `topic` is what the fight teaches, and `lessons` is what the player knows
-    /// already.
+    /// `sim` must be new and have the same `houses`: yours and the neighbour's.
     #[must_use]
-    pub fn new(
-        sim: Sim,
-        houses: [&House; 2],
-        rules: &Rules,
-        kits: [Kit; 2],
-        seed: u64,
-        topic: Option<Topic>,
-        lessons: Lessons,
-    ) -> Self {
+    pub fn new(sim: Sim, houses: [&House; 2], rules: &Rules, start: Start) -> Self {
+        let Start {
+            kits,
+            rival,
+            family,
+            seed,
+            topic,
+            lessons,
+        } = start;
         let mut sound = SoundLink::new(&sim, rules.win_share);
         sound.person = neighbours::voice(&houses[Owner::Neighbour.index()].id);
-        Self {
+        let mut playing = Self {
             feel: Feel::default(),
             hands: Follow::default(),
             lead: Lead::default(),
@@ -76,8 +73,10 @@ impl Playing {
             rocks: 0,
             used: BTreeMap::new(),
             news: Vec::new(),
-            fight: Fight::new(sim, houses, rules, kits, seed),
-        }
+            fight: Fight::against(rival, sim, houses, rules, kits, seed),
+        };
+        playing.invite(&family);
+        playing
     }
 
     /// Moves the fight on by one step. `director` hears what happens, if there is sound.

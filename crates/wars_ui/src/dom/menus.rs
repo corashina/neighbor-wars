@@ -178,6 +178,20 @@ pub(super) fn prize(parent: &Element, house: &HouseCard) -> Drawn {
     Ok(())
 }
 
+/// Lets the player make a neighbour slower, or as fast as before, if the game offers that.
+pub(super) fn offer(parent: &Element, house: &HouseCard, controls: &mut Controls) -> Drawn {
+    let Some(slower) = house.slower else {
+        return Ok(());
+    };
+    let offer = add(parent, "div", "offer")?;
+    let words = text::offers_slower(&house.who);
+    add_text(&offer, "p", "", &words)?;
+    let command = Command::SlowDown(house.id.clone(), !slower);
+    let label = text::slower(&house.who);
+    let switch = settings::switch(&offer, &label, slower, command, controls)?;
+    switch.set_attribute("aria-description", &words)
+}
+
 /// What the player knows about a house: a sign and a few words.
 fn state(house: &HouseCard, content: &Content) -> Option<(pictures::Icon, String)> {
     let progress = content.progress();
@@ -440,6 +454,10 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
             add_text(&one, "span", "", name)?;
         }
     }
+    let mut houses = content.player().houses.iter();
+    if let Some(house) = houses.find(|house| !won && house.id == report.id) {
+        offer(&page, house, controls)?;
+    }
 
     // Another choice of tools may help, but only somebody with many of them has a choice.
     let choice = content.shop().tools(content.progress()).count()
@@ -461,8 +479,8 @@ fn result(parent: &Element, content: &Content, controls: &mut Controls) -> Drawn
     };
     controls.first = controls.list.len() + buttons.len() - 1;
     let row = add(&page, "div", "row")?;
-    for (index, (label, command)) in buttons.into_iter().enumerate() {
-        let class = if index == controls.first {
+    for (label, command) in buttons {
+        let class = if controls.list.len() == controls.first {
             "button main"
         } else {
             "button"

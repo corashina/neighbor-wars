@@ -279,6 +279,16 @@ pub fn favourite(tool: &str) -> String {
     format!("Loves: {}", tool.to_lowercase())
 }
 
+/// After two lost fights in a row against a neighbour.
+pub fn offers_slower(who: &str) -> String {
+    format!("{who} can slow down until you win. Same prize.")
+}
+
+/// The switch for that.
+pub fn slower(who: &str) -> String {
+    format!("Slower {who}")
+}
+
 /// Something that a neighbour says.
 pub fn says(words: &str) -> String {
     format!("\u{201c}{words}\u{201d}")

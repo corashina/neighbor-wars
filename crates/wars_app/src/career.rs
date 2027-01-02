@@ -5,6 +5,7 @@ use wars_core::Relative;
 use wars_gear::progress::HouseResult;
 use wars_gear::{Progress, Shop};
 use wars_levels::{Campaign, House, Improvement, Pay};
+use wars_rival::{Character, SLOWER_TOOLS};
 use wars_tools::{Item, Kit, Tuning};
 use wars_ui::screens::{HouseCard, Mode};
 
@@ -40,6 +41,10 @@ pub fn house_cards(campaign: &Campaign, progress: &Progress) -> Vec<HouseCard> {
                 says,
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 lent,
+                slower: progress
+                    .house(&house.id)
+                    .filter(|past| past.offers_slower())
+                    .map(|past| past.slower),
                 prize: pay(campaign, progress, house, share, 0, true).prize,
                 locked: !open,
             };
@@ -56,6 +61,7 @@ pub fn free_cards(campaign: &Campaign) -> Vec<HouseCard> {
     for card in &mut cards {
         card.locked = false;
         card.lent = None;
+        card.slower = None;
     }
     cards
 }
@@ -88,11 +94,38 @@ pub fn kits(
     let brings = neighbour.into_iter().flat_map(|one| &one.brings);
     // The data names tools that are still to come.
     let theirs = brings.filter_map(|id| Item::from_id(id));
+    let slow = Tuning {
+        wait: SLOWER_TOOLS,
+        ..Tuning::default()
+    };
+    let their_tuning = if is_slower(progress, house, mode) {
+        slow
+    } else {
+        Tuning::default()
+    };
     let yours = match mode {
         Mode::Street => Kit::tuned(yours),
         Mode::Free => Kit::everything(yours),
     };
-    [yours, Kit::new(theirs)]
+    [yours, Kit::tuned(theirs.map(|item| (item, their_tuning)))]
+}
+
+/// How the neighbour of this house fights.
+#[must_use]
+pub fn rival(progress: &Progress, house: &House, mode: Mode) -> Character {
+    let who = Character::of(&house.id);
+    if is_slower(progress, house, mode) {
+        who.slower()
+    } else {
+        who
+    }
+}
+
+/// Whether the player has asked for a slower neighbour, after two lost fights in a row. Free play has
+/// no such offer.
+#[must_use]
+pub fn is_slower(progress: &Progress, house: &House, mode: Mode) -> bool {
+    mode == Mode::Street && progress.house(&house.id).is_some_and(|past| past.slower)
 }
 
 /// Who of the family comes along to a fight: everybody whose help the player has bought.
@@ -191,6 +224,31 @@ mod tests {
         );
         assert_eq!((paid.total(), progress.money), (120, 120));
         assert!(house_cards(&campaign, &progress)[1].locked);
+    }
+
+    #[test]
+    fn a_slower_neighbour_pays_the_same_prize() {
+        let campaign = campaign();
+        let shop = shop(&campaign);
+        let last = campaign.houses.last().expect("there are ten");
+        let mut progress = Progress::default();
+        let prize = |progress: &Progress| pay(&campaign, progress, last, 0.7, 0, true).prize;
+        let before = prize(&progress);
+        for _ in 0..2 {
+            finish(&campaign, &mut progress, last, 0.4, 0, false);
+        }
+        progress.slow_down(&last.id, true);
+        assert_eq!(prize(&progress), before);
+
+        let wait = |mode: Mode| {
+            let kit = kits(&campaign, &shop, &progress, last, mode)[1];
+            kit.tuning(Item::Catapult).wait
+        };
+        assert!(wait(Mode::Street) > 1.0);
+        assert_eq!(wait(Mode::Free), 1.0, "free play has no such offer");
+        let usual = Character::of(&last.id);
+        assert!(rival(&progress, last, Mode::Street).rest > usual.rest);
+        assert_eq!(rival(&progress, last, Mode::Free), usual);
     }
 
     #[test]

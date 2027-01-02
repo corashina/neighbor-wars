@@ -78,6 +78,7 @@ pub fn start() -> Result<(), JsValue> {
                 let won = HouseRecord {
                     completed: true,
                     best_collapse_percent: 74,
+                    ..HouseRecord::default()
                 };
                 (house.id.clone(), won)
             })
@@ -97,6 +98,7 @@ pub fn start() -> Result<(), JsValue> {
                 says: neighbour.says.clone(),
                 favourite: goods.map(|one| (one.id.clone(), one.name.clone())),
                 lent: neighbour.lends.clone(),
+                slower: None,
                 prize: house.payout,
                 locked: number > BEATEN,
             })

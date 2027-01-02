@@ -5,7 +5,7 @@ use super::album::{self, Kind, photo};
 use super::build::{Control, Controls, add, add_text, mark_chosen};
 use super::fight::Place;
 use super::goods::{self, CloseUp};
-use super::menus::{Content, Drawn, panel, prize, scroller, top_row};
+use super::menus::{Content, Drawn, offer, panel, prize, scroller, top_row};
 use super::pictures;
 use crate::arsenal::{Arsenal, Cell, CellState};
 use crate::controls::GameAction;
@@ -212,6 +212,7 @@ fn neighbour(
         goods::picture(&line, id, content.photos)?;
         add_text(&line, "span", "", &text::favourite(name))?;
     }
+    offer(&says, house, controls)?;
     if content.is_free() {
         surroundings(&says, &house.id, content, controls)?;
     }

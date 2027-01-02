@@ -13,6 +13,21 @@ pub struct HouseRecord {
     pub completed: bool,
     /// The most of it ever collapsed, 0 to 100.
     pub best_collapse_percent: u8,
+    /// Fights lost here since the last win.
+    pub lost_in_a_row: u8,
+    /// The player has accepted the offer of a slower neighbour. It ends with the next win.
+    pub slower: bool,
+}
+
+/// After so many lost fights in a row the game offers to make a neighbour slower.
+const TOO_MANY: u8 = 2;
+
+impl HouseRecord {
+    /// Whether the game offers to make this neighbour slower.
+    #[must_use]
+    pub fn offers_slower(&self) -> bool {
+        self.lost_in_a_row >= TOO_MANY
+    }
 }
 
 /// How one fight ended.
@@ -59,6 +74,11 @@ impl Progress {
         self.money = self.money.saturating_add(result.payout);
         let record = self.houses.entry(result.house_id.to_owned()).or_default();
         record.completed |= result.completed;
+        if result.completed {
+            (record.lost_in_a_row, record.slower) = (0, false);
+        } else {
+            record.lost_in_a_row = record.lost_in_a_row.saturating_add(1);
+        }
         let collapsed = if result.collapsed.is_finite() {
             result.collapsed.clamp(0.0, 1.0)
         } else {
@@ -67,6 +87,14 @@ impl Progress {
         // Rounding down never shows a win too early.
         let percent = (collapsed * 100.0 + 1e-3) as u8;
         record.best_collapse_percent = record.best_collapse_percent.max(percent);
+    }
+
+    /// Accepts the offer of a slower neighbour, or takes that back. Does nothing without an offer.
+    pub fn slow_down(&mut self, house_id: &str, slower: bool) {
+        let record = self.houses.get_mut(house_id);
+        if let Some(record) = record.filter(|record| record.offers_slower()) {
+            record.slower = slower;
+        }
     }
 
     /// The best result on a house, if it has been played.
@@ -159,9 +187,28 @@ mod tests {
             progress.house("brick_cottage"),
             Some(&HouseRecord {
                 completed: true,
-                best_collapse_percent: 92
+                best_collapse_percent: 92,
+                lost_in_a_row: 1,
+                slower: false,
             })
         );
+    }
+
+    #[test]
+    fn a_slower_neighbour_is_offered_after_two_losses_and_until_the_next_win() {
+        let mut progress = Progress::default();
+        let slower = |progress: &mut Progress| {
+            progress.slow_down("brick_cottage", true);
+            progress.house("brick_cottage").is_some_and(|h| h.slower)
+        };
+        progress.finish_house(result(false, 0.3, 0));
+        assert!(!slower(&mut progress), "one loss is no reason");
+        progress.finish_house(result(false, 0.3, 0));
+        assert!(slower(&mut progress));
+        progress.finish_house(result(false, 0.3, 0));
+        assert!(progress.house("brick_cottage").unwrap().slower);
+        progress.finish_house(result(true, 0.7, 0));
+        assert!(!slower(&mut progress));
     }
 
     #[test]

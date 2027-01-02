@@ -427,6 +427,7 @@ impl Page {
         let mut loading = self.begin(number);
         loading.start(Start {
             kits: self.menus.kits(number),
+            rival: self.menus.rival(number),
             family: self.menus.family(),
             seed: self.steps_run,
             topic: self.menus.topic(number),

@@ -8,6 +8,7 @@ use wars_gear::save::{self, Loaded};
 use wars_gear::{Diary, FreePlay, Progress, Shop};
 use wars_guide::Lessons;
 use wars_levels::{Campaign, House, Rules, Topic};
+use wars_rival::Character;
 use wars_tools::{Help, Item, Kit};
 use wars_ui::dom::{LocalStore, Ui};
 use wars_ui::fight::{FightView, left};
@@ -115,6 +116,11 @@ impl Menus {
                 career::kits(campaign, shop, &self.free.player(shop), house, self.mode)
             }
         }
+    }
+
+    /// How the neighbour at this place in the campaign fights.
+    pub fn rival(&self, number: usize) -> Character {
+        career::rival(&self.progress, self.house(number), self.mode)
     }
 
     /// Who of the family comes along to the next fight.
@@ -284,6 +290,11 @@ impl Menus {
                 }
                 None
             }
+            UiAction::SlowDown(id, slower) => {
+                self.progress.slow_down(&id, slower);
+                self.progress_changed();
+                None
+            }
             UiAction::ResetProgress => {
                 self.progress = Progress::new(self.campaign.stock.start_coins);
                 self.learnt(&Lessons::default());
@@ -307,6 +318,7 @@ impl Menus {
         self.diary.begin(Fought {
             house: self.house(number).id.clone(),
             free: self.mode == Mode::Free,
+            slower: career::is_slower(&self.progress, self.house(number), self.mode),
             ..Fought::default()
         });
         self.ui.keep_diary(&self.diary);

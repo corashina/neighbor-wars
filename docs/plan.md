@@ -211,7 +211,7 @@ Each has a favourite tool and a weak point **[T]**. The list below is **[C]**, e
 | 6 | Garden villa | Gardener | Water truck | Forgets to repair |
 | 7 | Town house | TV fan | Laser | A mirror |
 | 8 | Farmhouse | Farmer | Moles, goats, lawnmower | A hose scares the animals away |
-| 9 | Glass villa | Millionaire | Plane, crane | Glass walls |
+| 9 | Glass villa | Millionaire | Plane, crane, laser | Glass walls, never throws |
 | 10 | Mansion | Pest controller | Everything | None that stays the same |
 
 **How the neighbour behaves**

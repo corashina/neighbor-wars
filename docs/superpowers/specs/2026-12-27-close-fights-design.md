@@ -1,6 +1,6 @@
 # Closer and more exciting fights
 
-Status: Tomasz agreed to all of it on 27 December 2026. Step 1 is being built.
+Status: Tomasz agreed to all of it on 27 December 2026. Steps 1 to 3 are in the game.
 
 Marks, as in [docs/plan.md](../../plan.md):
 - **[T]** Tomasz decided or agreed to it.
@@ -228,3 +228,35 @@ The same rule holds for both sides, and for the machines and calls of a special 
 - `window.loseRoom(yours, kind)` lets a side feel a loss while the room still stands, for pictures. `kind` is the place in `RoomKind::ALL`.
 
 Measured in 80 scripted fights: the player lost the kitchen in 1, the living room in 0, the bathroom in 17 and the bedroom in 23. The neighbours lost them in 8, 10, 28 and 48. Kitchen and living room are mostly on the ground floor and seldom fall before the fight is decided.
+
+## 11. Contract of step 4
+
+What is not marked **[T]** in section 7 is a choice of the game designer.
+
+**How the later neighbours get close.** Neighbours five to ten hurry when they are behind, and take it easy when they are ahead (`Character::rest` and `Character::eases`). Both begin at any lead and are full at 30 points. Calls follow the same rule. They play by the player's rules in every other way: their aim, tools, waits and coins do not change. The first four never take it easy, because they seldom lead.
+
+**What they bring now.**
+
+| Neighbour | Changed | Why |
+|---|---|---|
+| Walter | Gnomes and a lawnmower instead of the hose | He spent all his coins on the water truck, which breaks little |
+| Valentine | Fireworks and a laser instead of the magnet and the trampoline | Never throws rocks, so machines have to do the damage |
+| Ron | A magnet instead of the laser | He won three of four fights |
+
+`toughness` counts for both houses. It sets how long a fight is and hardly who wins it.
+
+**The offer.** `HouseRecord::lost_in_a_row` counts the fights that were lost against one neighbour since the last win there. From two on, the result and the screen before the next fight show a switch. It is off until the player turns it on, and the next win takes it away. A fight that the player leaves does not count. A slower neighbour walks, runs, reacts and rests at a slower pace (`Character::slower`), and their tools need half as much time again (`SLOWER_TOOLS`). In 16 scripted fights each, the average player beats Ron 7 times, and 12 times once he is slower.
+
+**Prizes.** They stay. Ten wins pay 13,900 coins with what is left of the damage, and everything in the shop costs 26,600. The bonus for more than 70% is small now, because the prize is fixed at the moment of the win.
+
+**Measured**, 16 scripted fights of the average player against each neighbour:
+
+| | Before step 4 (8 each) | Now | Goal |
+|---|---|---|---|
+| Wins against neighbours 1 to 4 | 32 of 32 | 64 of 64 | easy |
+| 5 Kev, 6 Walter, 7 Marcel | 7, 8, 7 of 8 | 12, 14, 11 of 16 | harder and harder |
+| 8 Bogdan, 9 Valentine, 10 Ron | 4, 8, 2 of 8 | 11, 10, 7 of 16 | about half against the last |
+| The lead changes | 12 of 80 | 47 of 160 | 1 of 3 |
+| Whoever leads at half time wins | 68 of 80 | 121 of 160 | 7 of 10 |
+
+The lead never changes in the first four fights, because they stay easy. In fights five to ten it changes in 47 of 96, and the leader at half time wins 57 of 96. With 16 fights for each neighbour, two or three wins more or less are chance.
